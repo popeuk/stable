@@ -238,7 +238,8 @@ export function servir(c: Config): void {
       qui = relu;
     }
     if (!ecurieOuverte(espace, qui)) {
-      horsEquipe.poser(cleRefus, true);
+      // La minute court depuis le premier refus : un membre qui relit souvent n'est pas refusé plus longtemps.
+      horsEquipe.poserSiAbsent(cleRefus, true);
       return rep(403, { code: "hors_equipe", message: "Tu ne fais plus partie de cette équipe." });
     }
     // `userId` est l'écurie des tiroirs lus et écrits ; c'est aussi elle qui

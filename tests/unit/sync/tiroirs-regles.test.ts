@@ -116,4 +116,17 @@ describe("la fonction tiroirs : ses garde-fous", () => {
     // Une minute après : on relit de nouveau.
     expect(relire("t1", 40, 60_000)).toBe(true);
   });
+
+  it("un second refus ne prolonge pas la minute : elle court depuis le premier", () => {
+    const enMemoire = { id: 7, espaces: [32] };
+    const refusees = new Memoire<true>(RELU_REFUS_MS);
+    const relire = (t: number) => relireAvant403(40, enMemoire, true, !!refusees.lire("t1|40", t));
+    refusees.poserSiAbsent("t1|40", true, 0);
+    // Refusé de nouveau 30 s plus tard (sans relecture) : la clé n'est pas reposée.
+    expect(relire(30_000)).toBe(false);
+    refusees.poserSiAbsent("t1|40", true, 30_000);
+    expect(relire(59_000)).toBe(false);
+    // À 61 s du premier refus, la relecture a lieu.
+    expect(relire(61_000)).toBe(true);
+  });
 });

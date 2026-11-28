@@ -77,7 +77,8 @@ export function relireAvant403(espace: number, qui: { id: number; espaces: numbe
 
 /**
  * Un 403 « hors de l'équipe » se garde 1 minute par jeton et par écurie
- * (`Memoire`, clé « jeton|écurie ») : pendant ce temps, `relireAvant403`
+ * (`Memoire.poserSiAbsent`, clé « jeton|écurie ») : la minute court depuis
+ * le premier refus, un refus suivant ne la prolonge pas. Pendant ce temps, `relireAvant403`
  * reçoit `refusRecent` et ne redemande pas `/moi` à chaque appel refusé.
  */
 export const RELU_REFUS_MS = 60_000;
@@ -151,6 +152,10 @@ export class Memoire<T> {
   poser(cle: string, v: T, maintenant = Date.now()) {
     if (this.m.size >= this.taille) this.m.clear();
     this.m.set(cle, { v, jusqua: maintenant + this.ms });
+  }
+  /** Pose seulement si rien n'est gardé pour `cle` : l'échéance court depuis la première pose, sans se prolonger. */
+  poserSiAbsent(cle: string, v: T, maintenant = Date.now()) {
+    if (this.lire(cle, maintenant) === undefined) this.poser(cle, v, maintenant);
   }
 }
 
