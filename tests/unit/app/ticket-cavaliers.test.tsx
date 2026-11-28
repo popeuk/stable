@@ -47,7 +47,7 @@ describe("Fiche cheval : ses cavaliers et ses pensions (28 novembre 2026)", () =
     params = new URLSearchParams("id=h1");
     st().startEmpty();
     useDataStore.setState({
-      horses: [horse({ ownerName: "Margot Roy" }), horse({ id: "h2", name: "Sirius" })],
+      horses: [horse({ ownerName: "Margot Roy" }), horse({ id: "h2", name: "Sirius" }), horse({ id: "h3", name: "Bijou", ownerName: "Margot Roy" }), horse({ id: "h4", name: "Ancien", isArchived: true })],
       people: [
         { id: "p-claire", name: "Claire Martin", role: "cavalier", active: true },
         { id: "p-margot", name: "Margot Roy", role: "proprietaire", active: true },
@@ -106,7 +106,7 @@ describe("Fiche cheval : ses cavaliers et ses pensions (28 novembre 2026)", () =
     expect(lignes[1].querySelector(".spn-t small")?.textContent).toMatch(/^Léa Petit · jusqu’au 31 déc\.? 2026$/);
     expect(lignes[2].querySelector(".spn-t small")?.textContent).toMatch(/^Margot Roy · jusqu’au 28 nov\.? 2026$/);
     expect(lignes[0].getAttribute("href")).toBe(`/client?c=${idDuNom("Claire Martin")}`);
-    expect(b.textContent).not.toContain("Ajoute sa pension");
+    expect(b.textContent).not.toContain("depuis la fiche de son cavalier");
   });
 
   it("une pension sans payeur se lit « sans payeur » et n'ouvre rien", async () => {
@@ -130,7 +130,35 @@ describe("Fiche cheval : ses cavaliers et ses pensions (28 novembre 2026)", () =
     params = new URLSearchParams("vue=chevaux");
     await monter(Chevaux);
     const textes = [...boite.querySelectorAll<HTMLElement>(".ch-cav")].map((s) => s.textContent);
-    expect(textes).toContain("Margot Roy, propriétaire · Claire Martin, demi-pension · Léa Petit");
-    expect(textes).toContain("Aucun cavalier lié");
+    // Le propriétaire est déjà écrit sur la ligne du cheval : pas redit.
+    expect(textes).toContain("Claire Martin, demi-pension · Léa Petit");
+    // Sirius n'a personne ; Bijou n'a que son propriétaire (déjà dit) : aucune ligne.
+    expect(textes.filter((t) => t === "Aucun cavalier lié")).toHaveLength(1);
+    const ligne = (nom: string) => [...boite.querySelectorAll<HTMLElement>("a.li")].find((a) => a.querySelector("b")?.textContent === nom)!;
+    expect(ligne("Sirius").querySelector(".ch-cav")?.textContent).toBe("Aucun cavalier lié");
+    expect(ligne("Bijou").querySelector(".ch-cav")).toBeNull();
+  });
+
+  it("un lien propriétaire sans ownerName reste visible dans la liste", async () => {
+    useDataStore.setState({ horseLinks: [{ id: "p-margot|h2", personId: "p-margot", horseId: "h2", role: "proprietaire" }] });
+    params = new URLSearchParams("vue=chevaux");
+    await monter(Chevaux);
+    const sirius = [...boite.querySelectorAll<HTMLElement>("a.li")].find((a) => a.querySelector("b")?.textContent === "Sirius")!;
+    expect(sirius.querySelector(".ch-cav")?.textContent).toBe("Margot Roy, propriétaire");
+  });
+
+  it("un cheval parti n'invite pas à ajouter une pension", async () => {
+    params = new URLSearchParams("id=h4");
+    await monter(Ticket);
+    expect(boite.textContent).not.toContain("depuis la fiche de son cavalier");
+  });
+
+  it("une pension sans payeur noté se lit au nom du propriétaire du cheval, et les puces portent le nom en entier", async () => {
+    useDataStore.setState({ pensions: [pension({ personId: undefined })] });
+    await monter(Ticket);
+    const l = bloc("Ses pensions")!.querySelector<HTMLElement>(".hc-pn")!;
+    expect(l.querySelector(".spn-t small")?.textContent).toBe("Margot Roy");
+    expect(l.getAttribute("href")).toBe(`/client?c=${idDuNom("Margot Roy")}`);
+    expect([...boite.querySelectorAll(".hc-puce")].map((a) => a.getAttribute("aria-label"))).toEqual(["Margot Roy", "Claire Martin", "Léa Petit"]);
   });
 });

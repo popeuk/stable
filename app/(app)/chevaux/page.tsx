@@ -63,7 +63,11 @@ function Vues() {
   const deLAdresse: Vue = useSearchParams().get("vue") === "chevaux" ? "chevaux" : "clients";
   // Le temps que l'adresse change, on montre déjà la vue touchée ; remis à zéro dès qu'elle bouge.
   const [demandee, setDemandee] = useState<Vue | null>(null);
-  useEffect(() => setDemandee(null), [deLAdresse]);
+  const [precedente, setPrecedente] = useState(deLAdresse);
+  if (precedente !== deLAdresse) {
+    setPrecedente(deLAdresse);
+    setDemandee(null);
+  }
   const vue = demandee ?? deLAdresse;
   const choisir = (v: Vue) => {
     setDemandee(v);

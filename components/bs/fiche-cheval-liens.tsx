@@ -33,9 +33,15 @@ export function cavaliersDe(data: Donnees, horseId: string): { id: string; nom: 
 const enCours = (p: PensionContrat, today: string) => !p.endDate || p.endDate >= today;
 const jour = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 
-/** Dans la liste des chevaux : « Margot, propriétaire · Claire », ou « Aucun cavalier lié ». */
+/**
+ * Dans la liste des chevaux : « Claire Martin, demi-pension · Léa Petit ». Le propriétaire
+ * déjà écrit sur la ligne (ownerName) n'est pas redit ; « Aucun cavalier lié » seulement sans aucun lien.
+ */
 export function CavaliersEnPetit({ data, horseId }: { data: Donnees; horseId: string }) {
-  const liste = cavaliersDe(data, horseId);
+  const tous = cavaliersDe(data, horseId);
+  const dit = data.horses.find((h) => h.id === horseId)?.ownerName?.trim().toLocaleLowerCase("fr");
+  const liste = tous.filter((c) => !(c.role === "proprietaire" && dit && c.nom.trim().toLocaleLowerCase("fr") === dit));
+  if (tous.length && !liste.length) return null;
   return (
     <small className="ch-cav">
       {liste.length ? liste.map((c) => (c.role === "cavalier" ? c.nom : `${c.nom}, ${DIT[c.role]}`)).join(" · ") : "Aucun cavalier lié"}
@@ -52,6 +58,7 @@ export function SesCavaliersEtPensions({ horseId }: { horseId: string }) {
   const data = { horses, people, horseLinks };
   const today = localToday();
   const cavaliers = cavaliersDe(data, horseId);
+  const parti = !!horses.find((h) => h.id === horseId)?.isArchived;
   const siennes = (pensions ?? []).filter((p) => p.horseId === horseId && enCours(p, today)).sort((a, b) => a.startDate.localeCompare(b.startDate));
 
   return (
@@ -61,7 +68,7 @@ export function SesCavaliersEtPensions({ horseId }: { horseId: string }) {
           <h3>Ses cavaliers</h3>
           <div className="hc-puces">
             {cavaliers.map((c) => (
-              <Link key={c.id} href={adresseClient(c.nom)} className="hc-puce">
+              <Link key={c.id} href={adresseClient(c.nom)} className="hc-puce" aria-label={c.nom}>
                 <span className="hc-i" aria-hidden="true">
                   {prenomDe(c.nom).charAt(0).toLocaleUpperCase("fr")}
                 </span>
@@ -72,6 +79,7 @@ export function SesCavaliersEtPensions({ horseId }: { horseId: string }) {
           </div>
         </div>
       )}
+      {(siennes.length > 0 || !parti) && (
       <div className="cl-blk hc-blk">
         <h3>Ses pensions</h3>
         {siennes.map((p) => {
@@ -104,6 +112,7 @@ export function SesCavaliersEtPensions({ horseId }: { horseId: string }) {
         })}
         {siennes.length === 0 && <p className="cl-auto">Ajoute sa pension depuis la fiche de son cavalier.</p>}
       </div>
+      )}
     </>
   );
 }
