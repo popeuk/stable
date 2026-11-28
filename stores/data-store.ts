@@ -465,21 +465,34 @@ export const useDataStore = create<DataState>()(
         // Ses pensions saisies en cours s'arrêtent à sa sortie.
         const s = get();
         const fin = s.horses.find((h) => h.id === horseId)?.exitDate ?? date ?? localToday();
-        for (const p of s.pensions ?? []) if (p.horseId === horseId && (p.endDate == null || p.endDate > fin)) get().arreterPensionContrat(p.id, fin, localToday());
+        const fermees = (s.pensions ?? []).filter((p) => p.horseId === horseId && (p.endDate == null || p.endDate > fin)).map((p) => p.id);
+        for (const pid of fermees) get().arreterPensionContrat(pid, fin, localToday());
+        // Notées : à son retour, elles reprennent (une pension arrêtée par le gérant, non).
+        if (fermees.length) set((st) => ({ pensions: (st.pensions ?? []).map((p) => (fermees.includes(p.id) ? { ...p, finSortie: true } : p)) }));
       },
 
       restoreHorse: (horseId, date, infos) => {
         const today = localToday();
-        const sortie = get().horses.find((h) => h.id === horseId)?.exitDate;
+        const avant = get().horses.find((h) => h.id === horseId);
+        const sortie = avant?.exitDate;
         set((s) => {
           const horse = s.horses.find((h) => h.id === horseId);
           if (!horse) return s;
           const next = revenirLe(horse, date ?? today, today, infos);
           return { horses: s.horses.map((h) => (h.id === horseId ? next : h)) };
         });
-        // Les pensions arrêtées à sa sortie (archiveHorse) reprennent, le mois de sortie refait.
-        if (sortie && !get().horses.find((h) => h.id === horseId)?.exitDate)
-          for (const p of get().pensions ?? []) if (p.horseId === horseId && p.endDate === sortie) get().updatePensionContrat(p.id, { endDate: null }, today);
+        // Les pensions arrêtées par son départ (archiveHorse) reprennent. Son séjour reprend (retour le jour même ou
+        // le lendemain) : la pension se rouvre. Sinon elle reste finie et une pension aux mêmes termes commence au retour.
+        const apres = get().horses.find((h) => h.id === horseId);
+        if (sortie && apres && !apres.exitDate)
+          for (const p of get().pensions ?? []) {
+            if (p.horseId !== horseId || !p.finSortie || p.endDate !== sortie) continue;
+            const { id: pid, finSortie: _f, ...termes } = p;
+            void _f;
+            set((st) => ({ pensions: (st.pensions ?? []).map((x) => (x.id === pid ? { ...termes, id: pid } : x)) }));
+            if (apres.entryDate === avant?.entryDate) get().updatePensionContrat(pid, { endDate: null }, today);
+            else get().addPensionContrat({ ...termes, startDate: apres.entryDate ?? today, endDate: null }, today);
+          }
         // Sa pension du mois, s'il en a une et qu'elle n'est pas déjà là.
         get().runAutopilot(today);
       },

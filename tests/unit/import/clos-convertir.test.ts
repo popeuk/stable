@@ -297,10 +297,10 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     expect(rapport.remarques.join(" ")).not.toMatch(/Hugo|Anaïs|Romain/);
   });
 
-  it("dit que l'app ne postera pas la pension un mois où une recette de pension est notée à la main", () => {
+  it("dit qu'une recette de pension notée à la main s'ajoute à la pension saisie du mois", () => {
     const jeu = { ...JEU, mouvements: [...JEU.mouvements, { id: "m-pension-oct", date: "2026-10-05", sens: "recette", categorie: "pension", label: "Pension octobre", montant: 420, cheval_id: IDS.TEMPETE, mensuel: false, fin: null, tva: null }] };
     const { rapport } = convertirClos(jeu, NOW);
-    expect(rapport.remarques).toContain("Une recette de pension notée à la main existe un mois où le cheval a aussi sa pension saisie : l'app ne postera pas la pension ce mois-là (1 mois concerné(s)). Au Clos, les deux comptaient.");
+    expect(rapport.remarques).toContain("Une recette de pension notée à la main existe un mois où le cheval a aussi sa pension saisie : les deux comptent, comme au Clos (1 mois concerné(s)) ; doublon possible, à vérifier.");
     expect(rapport.remarques.join(" ")).not.toContain("doublon probable");
   });
 

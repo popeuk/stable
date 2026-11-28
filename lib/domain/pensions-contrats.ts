@@ -70,10 +70,10 @@ export function payeurDe(p: PensionContrat, data: Pick<StableData, "horses" | "p
  * Les recettes de pension manquantes, de `depuis` (AAAA-MM), ou du début
  * d'une pension s'il est plus ancien, au mois en cours.
  * Une pension déjà postée pour un mois ne l'est pas deux fois ; une ligne
- * supprimée par le gérant (dismissed) ne revient pas. Un mois où le cheval
- * a déjà une recette de pension sans contrat (postée par l'ancien autopilote
- * ou à la main), aucune pension saisie n'est postée, quel que soit leur
- * nombre : on ne double pas.
+ * supprimée par le gérant (dismissed) ne revient pas. Un mois où l'ancien
+ * prix de pension du cheval est déjà posté (rev-pension-), aucune pension
+ * saisie n'est postée, quel que soit leur nombre : on ne double pas. Une
+ * recette notée à la main s'ajoute.
  */
 export function ensurePensionsContrats(
   data: Pick<StableData, "horses" | "people" | "horseLinks" | "pensions" | "revenues"> & { revenueCategories: Category[] },
@@ -88,7 +88,7 @@ export function ensurePensionsContrats(
   if (!cat) return [];
   const skip = new Set(dismissed);
   const postees = new Set(data.revenues.filter((r) => r.pensionId).map((r) => `${r.pensionId}|${r.date.slice(0, 7)}`));
-  const anciennes = new Set(data.revenues.filter((r) => r.categoryId === cat.id && !r.pensionId).map((r) => `${r.horseId}|${r.date.slice(0, 7)}`));
+  const anciennes = new Set(data.revenues.filter((r) => r.id.startsWith("rev-pension-")).map((r) => `${r.horseId}|${r.date.slice(0, 7)}`));
 
   const out: Revenue[] = [];
   // Une pension commencée avant `depuis` rattrape ses mois depuis son début (24 au plus).
@@ -101,7 +101,7 @@ export function ensurePensionsContrats(
       const p = h.exitDate && !(c.endDate && c.endDate <= h.exitDate) ? { ...c, endDate: h.exitDate } : c;
       if (!pensionCourt(p, mk) || (mk === cur && p.startDate > today)) continue;
       if (postees.has(`${p.id}|${mk}`)) continue;
-      // Une recette « Pension » sans contrat ce mois-là (l'ancien autopilote ou à la main) : aucune pension saisie ne s'y ajoute.
+      // L'ancien prix de pension du cheval déjà posté ce mois-là : aucune pension saisie ne s'y ajoute (une recette notée à la main, si).
       if (anciennes.has(`${p.horseId}|${mk}`)) continue;
       const rid = pensionContratRevenueId(p.id, mk);
       if (skip.has(rid)) continue;

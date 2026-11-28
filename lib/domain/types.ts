@@ -413,6 +413,8 @@ export interface PensionContrat {
   startDate: ISODate;
   /** Le dernier jour compté ; absent ou nul = toujours en cours. */
   endDate?: ISODate | null;
+  /** Arrêtée par le départ du cheval (archiveHorse), pas par le gérant : reprise à son retour. */
+  finSortie?: boolean;
 }
 
 /**

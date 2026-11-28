@@ -131,12 +131,35 @@ describe("pensions, liens et prix dans le carnet (28 novembre 2026)", () => {
     expect(pc(pid).sort()).toEqual([["2026-09", 160], ["2026-10", 300], ["2026-11", 300]]);
   });
 
-  it("un cheval revenu retrouve ses pensions", () => {
+  it("un cheval revenu après une absence ne paie pas son absence", () => {
+    const pid = st().addPensionContrat({ horseId: "h1", personId: "p-margot", label: "Pension pré", amount: 300, vatRate: 10, startDate: "2026-08-01" }, TODAY);
+    st().archiveHorse("h1", "2026-09-10");
+    expect(pc(pid)).toEqual([["2026-08", 300], ["2026-09", 100]]);
+    st().restoreHorse("h1", "2026-11-20");
+    const [ancienne, nouvelle] = st().pensions ?? [];
+    expect(ancienne).toMatchObject({ id: pid, endDate: "2026-09-10" });
+    expect(nouvelle).toMatchObject({ horseId: "h1", personId: "p-margot", label: "Pension pré", amount: 300, vatRate: 10, startDate: "2026-11-20", endDate: null });
+    expect(pc(pid)).toEqual([["2026-08", 300], ["2026-09", 100]]);
+    expect(pc(nouvelle.id)).toEqual([["2026-11", 110]]);
+  });
+
+  it("une pension arrêtée par la gérante reste arrêtée au retour du cheval", () => {
+    const pid = st().addPensionContrat({ horseId: "h1", amount: 300, startDate: "2026-10-01" }, TODAY);
+    st().arreterPensionContrat(pid, "2026-11-10", TODAY);
+    st().archiveHorse("h1", "2026-11-10");
+    st().restoreHorse("h1", "2026-11-11");
+    expect(st().pensions).toEqual([expect.objectContaining({ id: pid, endDate: "2026-11-10" })]);
+    expect(pc(pid)).toEqual([["2026-10", 300], ["2026-11", 100]]);
+  });
+
+  it("un cheval revenu le lendemain retrouve ses pensions", () => {
     const pid = st().addPensionContrat({ horseId: "h1", amount: 300, startDate: "2026-10-01" }, TODAY);
     st().archiveHorse("h1", "2026-11-10");
     expect(pc(pid)).toEqual([["2026-10", 300], ["2026-11", 100]]);
     st().restoreHorse("h1", "2026-11-11");
     expect(st().pensions?.find((x) => x.id === pid)?.endDate).toBeNull();
+    expect(st().pensions?.find((x) => x.id === pid)?.finSortie).toBeUndefined();
+    expect(st().pensions).toHaveLength(1);
     expect(pc(pid)).toEqual([["2026-10", 300], ["2026-11", 300]]);
   });
 

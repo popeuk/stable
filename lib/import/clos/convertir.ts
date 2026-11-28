@@ -680,7 +680,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   const recurringRevenues: RecurringRevenue[] = [];
   const actifs = horses.filter((h) => !h.isArchived);
   let sportAValider = 0;
-  /** Les mois (cheval|mois) où une recette « Pension » notée à la main empêche l'app de poster la pension saisie. */
+  /** Les mois (cheval|mois) où une recette « Pension » notée à la main s'ajoute à la pension saisie. */
   const pensionSautee = new Set<string>();
   for (const m of mouvements) {
     const date = jour(m.date);
@@ -741,8 +741,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
       continue;
     }
     if (cle === "pension" && h) {
-      // La règle de l'app (ensurePensionsContrats) : un cheval qui a déjà une recette « Pension » sans contrat
-      // ce mois-là ne reçoit aucune de ses pensions saisies ce mois-là.
+      // La règle de l'app (ensurePensionsContrats) : une recette notée à la main s'ajoute aux pensions saisies du mois.
       const mk = date.slice(0, 7);
       if (pensions.some((p) => p.horseId === h.id && p.amount > 0 && pensionCourt(p, mk))) pensionSautee.add(`${h.id}|${mk}`);
     }
@@ -751,7 +750,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   }
   if (categoriesInconnues) c.remarques.push(`${categoriesInconnues} ${categoriesInconnues > 1 ? "frais ou recettes d'une catégorie inconnue au Clos : rangés" : "frais ou recette d'une catégorie inconnue au Clos : rangé"} en « Autre ».`);
   if (sportAValider) c.remarques.push(`${sportAValider} recette(s) « travail » ou « concours » rangée(s) en « Sport » : à valider.`);
-  if (pensionSautee.size) c.remarques.push(`Une recette de pension notée à la main existe un mois où le cheval a aussi sa pension saisie : l'app ne postera pas la pension ce mois-là (${pensionSautee.size} mois concerné(s)). Au Clos, les deux comptaient.`);
+  if (pensionSautee.size) c.remarques.push(`Une recette de pension notée à la main existe un mois où le cheval a aussi sa pension saisie : les deux comptent, comme au Clos (${pensionSautee.size} mois concerné(s)) ; doublon possible, à vérifier.`);
 
   /* ---- Le carnet de soins (un soin payé a sa dépense liée) ---- */
   const careEvents: CareEvent[] = [];

@@ -45,6 +45,12 @@ describe("les règles des pensions saisies", () => {
     expect(ensurePensionsContrats(d, "2026-12-02").map((r) => [r.id, r.amount])).toEqual([["rev-pc-pe-claire-2026-12", 200], ["rev-pc-pe-margot-2026-12", 190]]);
   });
 
+  it("une recette de pension notée à la main s'ajoute à la pension saisie", () => {
+    const main = { id: "r-main", stableId: "s", horseId: "h1", categoryId: "cat-pension", amount: 40, date: "2026-12-03", note: "Complément", source: "manual" as const };
+    const d = base({ revenues: [main], pensions: [{ ...pe, startDate: "2026-12-01" }] });
+    expect(ensurePensionsContrats(d, "2026-12-05").map((r) => [r.id, r.amount])).toEqual([["rev-pc-pe1-2026-12", 300]]);
+  });
+
   it("un cheval parti ne paie rien après sa sortie, le mois de sortie au prorata", () => {
     const d = base({ horses: [{ ...horse, isArchived: true, exitDate: "2026-10-10" }], pensions: [{ ...pe, amount: 310, startDate: "2026-09-01" }] });
     expect(ensurePensionsContrats(d, "2026-11-28").map((r) => [r.id, r.amount])).toEqual([["rev-pc-pe1-2026-09", 310], ["rev-pc-pe1-2026-10", 100]]);
