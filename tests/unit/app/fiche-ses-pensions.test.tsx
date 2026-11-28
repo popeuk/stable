@@ -16,6 +16,7 @@ vi.mock("next/navigation", () => ({
 import { SesPensions } from "@/components/bs/fiche-ses-pensions";
 import { useDataStore } from "@/stores/data-store";
 import { useUiStore } from "@/stores/ui-store";
+import { payeurDe } from "@/lib/domain/pensions-contrats";
 
 const TODAY = "2026-11-28";
 const NB = " ";
@@ -143,7 +144,17 @@ describe("Fiche client : ses pensions (28 novembre 2026)", () => {
     expect((champ(f, "Cheval") as HTMLSelectElement).value).toBe("h2");
     expect(f.querySelector(".spn-ancien")).toBeNull();
     await taper(champ(f, "Cheval"), "h1");
-    expect(f.querySelector(".spn-ancien")?.textContent).toBe(`Sa fiche indique déjà 420${NB}€ de pension : ce mois-ci et les suivants, seule celle-ci sera comptée. Les mois déjà notés restent tels quels.`);
+    expect(f.querySelector(".spn-ancien")?.textContent).toBe(`Sa fiche indique déjà 420${NB}€ de pension : les mois déjà notés gardent ce prix, celle-ci compte à partir du mois prochain.`);
+    // Un début passé : la phrase de rattrapage n'est pas dite, ces mois gardent l'ancien prix.
+    await taper(champ(f, "Depuis le"), "2026-09-10");
+    expect(f.textContent).not.toContain("Les mois passés");
+  });
+
+  it("le mot sur l'ancien prix se tait si le cheval a déjà une pension saisie", async () => {
+    useDataStore.setState({ horses: [horse({ pension: 420 })], horseLinks: [], pensions: [pension({ personId: "p-margot" })] });
+    await monter();
+    await clic(bouton(boite, /Ajouter une pension/));
+    expect(feuille()!.querySelector(".spn-ancien")).toBeNull();
   });
 
   it("sans cheval dans l'écurie : la phrase du Clos, pas de bouton", async () => {
@@ -184,7 +195,7 @@ describe("Fiche client : ses pensions (28 novembre 2026)", () => {
       invoices: [facture(["rev-pc-pc2-2026-03"])],
     });
     await monter();
-    const croix = [...boite.querySelectorAll('[aria-label="Supprimer cette pension"]')];
+    const croix = [...boite.querySelectorAll('[aria-label^="Supprimer "]')];
     expect(croix).toHaveLength(1);
     await clic(croix[0] as HTMLElement);
     expect(boite.querySelector(".spn-li .pp-conf")?.textContent).toContain("Ses recettes non facturées seront retirées.");
@@ -199,6 +210,9 @@ describe("Fiche client : ses pensions (28 novembre 2026)", () => {
     useDataStore.setState({ pensions: [pension({ personId: "p-parti" }), pension({ id: "pc2", horseId: "h2", personId: undefined })], horseLinks: [{ id: "p-claire|h2", personId: "p-claire", horseId: "h2", role: "demi-pension" }, { id: "p-claire|h1", personId: "p-claire", horseId: "h1", role: "cavalier" }] });
     await monter();
     expect(lignes().map((l) => l[1])).toEqual(["depuis le 12 sept. 2026 · TVA à renseigner · payée par le propriétaire du cheval", "depuis le 12 sept. 2026 · TVA à renseigner · sans payeur"]);
+    // Ce que l'écran dit est ce que le magasin poste : la propriétaire paie.
+    expect(payeurDe(st().pensions![0], st())).toBe("Margot");
+    expect(payeurDe(st().pensions![1], st())).toBeUndefined();
   });
 
   it("de bout en bout : une pension commencée le mois d'avant poste les deux mois", async () => {
@@ -214,5 +228,73 @@ describe("Fiche client : ses pensions (28 novembre 2026)", () => {
       [`rev-pc-${id}-2026-10`, 154.84, "Claire"],
       [`rev-pc-${id}-2026-11`, 300, "Claire"],
     ]);
+  });
+
+  it("une fin à venir : la pension court encore, « Arrêter » propose la date posée, pas de croix", async () => {
+    useDataStore.setState({ pensions: [pension({ endDate: "2026-12-31" }), pension({ id: "pc2", horseId: "h2", endDate: TODAY })] });
+    await monter();
+    expect(lignes().map((l) => l[1])).toEqual(["depuis le 12 sept. 2026 · jusqu’au 31 déc. 2026 · TVA à renseigner", "depuis le 12 sept. 2026 · jusqu’au 28 nov. 2026 · TVA à renseigner"]);
+    expect(boite.querySelectorAll(".spn-li.finie")).toHaveLength(0);
+    expect(boite.querySelectorAll('[aria-label^="Supprimer "]')).toHaveLength(0);
+    await clic(boite.querySelector<HTMLElement>('[aria-label="Arrêter Pension · Tornade"]')!);
+    expect((champ(feuille()!, "Dernier jour") as HTMLInputElement).value).toBe("2026-12-31");
+  });
+
+  it("arrêter avant le début est refusé", async () => {
+    useDataStore.setState({ pensions: [pension({ startDate: "2026-10-01" })] });
+    await monter();
+    await clic(bouton(boite, /Arrêter Pension/));
+    const f = feuille()!;
+    await taper(champ(f, "Dernier jour"), "2026-09-15");
+    expect(bouton(f, /^Arrêter$/).disabled).toBe(true);
+    await taper(champ(f, "Dernier jour"), "2026-10-01");
+    expect(bouton(f, /^Arrêter$/).disabled).toBe(false);
+  });
+
+  it("arrêter dans un mois passé puis Annuler rend tous les mois", async () => {
+    await act(async () => void st().addPensionContrat({ horseId: "h1", personId: "p-claire", amount: 300, startDate: "2026-09-01" }, TODAY));
+    const id = st().pensions![0].id;
+    const mois = () => st().revenues.filter((r) => r.pensionId === id).map((r) => [r.date.slice(0, 7), r.amount]).sort();
+    await monter();
+    await clic(bouton(boite, /Arrêter Pension/));
+    await taper(champ(feuille()!, "Dernier jour"), "2026-10-10");
+    await clic(bouton(feuille()!, /^Arrêter$/));
+    expect(mois()).toEqual([["2026-09", 300], ["2026-10", 96.77]]);
+    expect(boite.querySelectorAll(".spn-li.finie")).toHaveLength(1);
+    await act(async () => useUiStore.getState().toast!.undo!());
+    expect(mois()).toEqual([["2026-09", 300], ["2026-10", 300], ["2026-11", 300]]);
+    expect(boite.querySelectorAll(".spn-li.finie")).toHaveLength(0);
+  });
+
+  it("la date de début : pas plus de 24 mois en arrière, pas de phrase de rattrapage dans le mois en cours", async () => {
+    await monter();
+    await clic(bouton(boite, /Ajouter une pension/));
+    const f = feuille()!;
+    expect(document.activeElement).toBe(f.querySelector("select"));
+    await taper(champ(f, "Prix par mois (TTC)"), "300");
+    await taper(champ(f, "Depuis le"), "2026-11-02");
+    expect(f.textContent).not.toContain("Les mois passés");
+    expect((champ(f, "Depuis le") as HTMLInputElement).min).toBe("2024-12-01");
+    await taper(champ(f, "Depuis le"), "2024-11-30");
+    expect(bouton(f, /Ajouter la pension/).disabled).toBe(true);
+    await taper(champ(f, "Depuis le"), "2024-12-01");
+    expect(bouton(f, /Ajouter la pension/).disabled).toBe(false);
+  });
+
+  it("de bout en bout : avec l'ancien prix de sa fiche, les mois notés le gardent, la pension compte au mois suivant", async () => {
+    useDataStore.setState({ horses: [horse({ pension: 590, ownerName: "Claire" })], horseLinks: [] });
+    st().runAutopilot("2026-10-05");
+    st().runAutopilot("2026-11-05");
+    await monter();
+    await clic(bouton(boite, /Ajouter une pension/));
+    const f = feuille()!;
+    expect(f.querySelector(".spn-ancien")).not.toBeNull();
+    await taper(champ(f, "Prix par mois (TTC)"), "320");
+    await taper(champ(f, "Depuis le"), "2026-10-16");
+    await clic(bouton(f, /Ajouter la pension/));
+    const du = () => st().revenues.filter((r) => r.horseId === "h1").map((r) => [r.date.slice(0, 7), r.amount, r.pensionId ? "saisie" : "fiche"]).sort();
+    expect(du()).toEqual([["2026-10", 590, "fiche"], ["2026-11", 590, "fiche"]]);
+    st().runAutopilot("2026-12-02");
+    expect(du()).toEqual([["2026-10", 590, "fiche"], ["2026-11", 590, "fiche"], ["2026-12", 320, "saisie"]]);
   });
 });

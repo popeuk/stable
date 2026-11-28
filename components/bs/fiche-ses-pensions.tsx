@@ -38,10 +38,10 @@ const TVAS: [string, string][] = [
 
 const jour = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 const tvaDite = (v: number | null | undefined) => (v == null ? "TVA à renseigner" : `TVA ${String(v).replace(".", ",")} %`);
-/** Il y a 24 mois : le rattrapage ne remonte pas plus loin. */
+/** Le premier jour du mois d'il y a 23 mois : le rattrapage compte 24 mois, celui-ci compris. */
 const plusTot = (today: string) => {
-  const y = Number(today.slice(0, 4)) - 2;
-  return `${y}${today.slice(4, 8)}01`;
+  const d = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 - 23, 1));
+  return d.toISOString().slice(0, 10);
 };
 
 export function SesPensions({ nom, pid }: { nom: string; /** L'id du client, créé au premier geste s'il n'existe que par son nom. */ pid: () => string }) {
@@ -68,8 +68,8 @@ export function SesPensions({ nom, pid }: { nom: string; /** L'id du client, cr�
 
   // Les siennes, et celles de ses chevaux dont le payeur n'existe plus (ou n'a jamais été dit).
   const sansPayeur = (p: PensionContrat) => !p.personId || !(people ?? []).some((x) => x.id === p.personId);
-  // Comme au Clos : une pension qui a une date de fin est finie (grisée), même si ce jour n'est pas encore passé.
-  const enCours = (p: PensionContrat) => !p.endDate;
+  // Le jour de fin compte encore : finie (grisée) seulement le lendemain.
+  const enCours = (p: PensionContrat) => !p.endDate || p.endDate >= today;
   const liste = (pensions ?? [])
     .filter((p) => (person && p.personId === person.id) || (sansPayeur(p) && siens.has(p.horseId)))
     .sort((a, b) => Number(enCours(b)) - Number(enCours(a)) || b.startDate.localeCompare(a.startDate));
@@ -108,7 +108,7 @@ export function SesPensions({ nom, pid }: { nom: string; /** L'id du client, cr�
               <div className="spn-t">
                 <b>{titre(p)}</b>
                 <small>
-                  {p.endDate ? `du ${jour(p.startDate)} au ${jour(p.endDate)}` : `depuis le ${jour(p.startDate)}`} · {tvaDite(p.vatRate)}
+                  {!p.endDate ? `depuis le ${jour(p.startDate)}` : finie ? `du ${jour(p.startDate)} au ${jour(p.endDate)}` : `depuis le ${jour(p.startDate)} · jusqu’au ${jour(p.endDate)}`} · {tvaDite(p.vatRate)}
                   {payeur}
                 </small>
               </div>
@@ -117,11 +117,11 @@ export function SesPensions({ nom, pid }: { nom: string; /** L'id du client, cr�
                 <small>/mois</small>
               </span>
               {!finie ? (
-                <button type="button" className="btn line spn-stop" onClick={() => (setASuppr(null), setArret(p))}>
+                <button type="button" className="btn line spn-stop" aria-label={`Arrêter ${titre(p)}`} onClick={() => (setASuppr(null), setArret(p))}>
                   Arrêter
                 </button>
               ) : !facturee(p) ? (
-                <button type="button" className="cl-rm" onClick={() => setASuppr(p.id)} aria-label="Supprimer cette pension">
+                <button type="button" className="cl-rm" onClick={() => setASuppr(p.id)} aria-label={`Supprimer ${titre(p)}`}>
                   <Ic n="x" className="" />
                 </button>
               ) : (
@@ -182,12 +182,14 @@ function Ajouter({
   const [tva, setTva] = useState("?");
   const h = choix.find((x) => x.id === hid) ?? choix[0];
   const montant = lireMontant(prix);
-  const ok = !!h && montant != null && montant > 0 && !!debut;
-  // L'ancien prix de pension de sa fiche ne se poste plus dès qu'une pension saisie existe pour lui.
+  const min = plusTot(today);
+  const ok = !!h && montant != null && montant > 0 && !!debut && debut >= min;
+  // L'ancien prix de sa fiche est déjà posté pour les mois notés (le mois en cours compris) : la pension saisie ne s'y ajoute pas
+  // (ensurePensionsContrats) et l'ancien prix ne se poste plus ensuite (ensurePensions).
   const ancien = h?.pension && h.pension > 0 && !pensions.some((p) => p.horseId === h.id) ? h.pension : 0;
 
   return (
-    <FeuilleBas titre={`Ajouter une pension à ${qui}`} onClose={onClose}>
+    <FeuilleBas titre={`Ajouter une pension à ${qui}`} onClose={onClose} premier="select">
       <div className="pad sc-form">
         <label className="field">
           <span>Cheval</span>
@@ -201,7 +203,7 @@ function Ajouter({
         </label>
         {ancien > 0 && (
           <p className="cl-hint spn-ancien">
-            Sa fiche indique déjà {eurc(ancien)} de pension : ce mois-ci et les suivants, seule celle-ci sera comptée. Les mois déjà notés restent tels quels.
+            Sa fiche indique déjà {eurc(ancien)} de pension : les mois déjà notés gardent ce prix, celle-ci compte à partir du mois prochain.
           </p>
         )}
         <label className="field">
@@ -222,9 +224,9 @@ function Ajouter({
         </label>
         <label className="field">
           <span>Depuis le</span>
-          <input className="input" type="date" value={debut} min={plusTot(today)} onChange={(e) => setDebut(e.target.value)} />
+          <input className="input" type="date" value={debut} min={min} onChange={(e) => setDebut(e.target.value)} />
         </label>
-        {debut && debut < today.slice(0, 7) + "-01" && <p className="cl-hint">Les mois passés depuis cette date sont comptés aussi, le premier au prorata.</p>}
+        {!ancien && debut && debut < today.slice(0, 7) + "-01" && <p className="cl-hint">Les mois passés depuis cette date sont comptés aussi, le premier au prorata.</p>}
         <div className="field">
           <span>TVA comprise</span>
           <Seg<string> label="TVA comprise" value={tva} onChange={setTva} options={TVAS} />
@@ -258,7 +260,7 @@ function Ajouter({
 }
 
 function Arreter({ p, titre, today, onClose, onOk }: { p: PensionContrat; titre: string; today: string; onClose: () => void; onOk: (fin: string) => void }) {
-  const [fin, setFin] = useState(p.startDate > today ? p.startDate : today);
+  const [fin, setFin] = useState(p.endDate ?? (p.startDate > today ? p.startDate : today));
   const ok = !!fin && fin >= p.startDate;
   return (
     <FeuilleBas titre="Arrêter cette pension" onClose={onClose}>

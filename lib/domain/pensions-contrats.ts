@@ -59,9 +59,10 @@ export function montantDuMois(p: Pick<PensionContrat, "amount" | "startDate" | "
   return { amount: r2((p.amount * n) / jours), debut, note: `Pension du ${j(debut)} au ${j(fin)} ${moisDit(y, m)}` };
 }
 
-/** Qui paie : la personne de la pension, sinon le propriétaire du cheval. */
+/** Qui paie : la personne de la pension, sinon (absente ou disparue) le propriétaire du cheval. */
 export function payeurDe(p: PensionContrat, data: Pick<StableData, "horses" | "people" | "horseLinks">): string | undefined {
-  if (p.personId) return (data.people ?? []).find((x) => x.id === p.personId)?.name;
+  const n = p.personId && (data.people ?? []).find((x) => x.id === p.personId)?.name;
+  if (n) return n;
   const proprio = liensDuCheval(data, p.horseId).find((l) => l.role === "proprietaire");
   return proprio ? (data.people ?? []).find((x) => x.id === proprio.personId)?.name : data.horses.find((h) => h.id === p.horseId)?.ownerName;
 }
