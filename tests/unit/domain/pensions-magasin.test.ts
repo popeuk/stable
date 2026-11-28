@@ -10,6 +10,7 @@ const mem = new Map<string, string>();
 
 const { useDataStore } = await import("@/stores/data-store");
 const { liensDuCheval } = await import("@/lib/domain/liens");
+const { fusionner3 } = await import("@/lib/account/fusion");
 
 const st = () => useDataStore.getState();
 const TODAY = "2026-11-28";
@@ -204,5 +205,90 @@ describe("pensions, liens et prix dans le carnet (28 novembre 2026)", () => {
     expect(pc(pid)).toEqual([["2026-09", 300]]);
     st().runAutopilot(TODAY);
     expect(pc(pid)).toEqual([["2026-09", 300]]);
+  });
+  /* ---- Revue finale (28 novembre 2026) ---- */
+
+  it("devenir propriétaire puis ne plus l'être le même jour ne met pas le passé à sa charge", () => {
+    const rec = (mois: string) => ({ id: `rev-pension-h2-${mois}`, stableId: "s", horseId: "h2", categoryId: "cat-pension", amount: 300, date: `${mois}-01`, source: "recurring" as const });
+    useDataStore.setState({ revenues: [rec("2026-10"), rec("2026-11")] });
+    st().relierCheval("p-margot", "h2", "proprietaire");
+    expect(st().horses.find((h) => h.id === "h2")?.ownerName).toBe("Margot");
+    st().relierCheval("p-margot", "h2", "demi-pension");
+    expect(st().horses.find((h) => h.id === "h2")?.ownerName).toBeUndefined();
+    expect(st().revenues.map((r) => [r.id, r.amount, r.payer])).toEqual([
+      ["rev-pension-h2-2026-10", 300, undefined],
+      ["rev-pension-h2-2026-11", 300, undefined],
+    ]);
+    expect(liensDuCheval(st(), "h2").map((l) => [l.personId, l.role])).toEqual([["p-margot", "demi-pension"]]);
+  });
+
+  it("une fin de pension prévue reste quand le cheval sort et revient le lendemain", () => {
+    const pid = st().addPensionContrat({ horseId: "h1", amount: 300, startDate: "2026-10-01", endDate: "2026-12-31" }, TODAY);
+    st().archiveHorse("h1", "2026-11-20");
+    st().restoreHorse("h1", "2026-11-21");
+    expect(st().pensions?.find((x) => x.id === pid)?.endDate).toBe("2026-12-31");
+    st().runAutopilot("2027-01-05");
+    expect(pc(pid)).toEqual([["2026-10", 300], ["2026-11", 300], ["2026-12", 300]]);
+  });
+
+  it("une fin de pension prévue suit la pension recréée au retour après une absence", () => {
+    st().addPensionContrat({ horseId: "h1", amount: 300, startDate: "2026-08-01", endDate: "2026-12-31" }, TODAY);
+    st().archiveHorse("h1", "2026-09-10");
+    st().restoreHorse("h1", "2026-11-20");
+    expect(st().pensions?.[1]).toMatchObject({ startDate: "2026-11-20", endDate: "2026-12-31" });
+  });
+
+  it("une pension notée avant ce changement (finSortie: true) se rouvre sans fin, comme avant", () => {
+    const pid = st().addPensionContrat({ horseId: "h1", amount: 300, startDate: "2026-10-01" }, TODAY);
+    st().archiveHorse("h1", "2026-11-10");
+    useDataStore.setState({ pensions: st().pensions!.map((p) => ({ ...p, finSortie: true })) });
+    st().restoreHorse("h1", "2026-11-11");
+    const p = st().pensions?.find((x) => x.id === pid);
+    expect(p?.endDate).toBeNull();
+    expect(p && "finSortie" in p).toBe(false);
+    expect(pc(pid)).toEqual([["2026-10", 300], ["2026-11", 300]]);
+  });
+
+  it("archiver ne pose pas de fin avant le début d'une pension qui commence après la sortie", () => {
+    const pid = st().addPensionContrat({ horseId: "h1", amount: 300, startDate: "2026-11-20" }, TODAY);
+    st().archiveHorse("h1", "2026-11-10");
+    const p = st().pensions?.find((x) => x.id === pid);
+    expect(p?.endDate ?? null).toBeNull();
+    expect(p && "finSortie" in p).toBe(false);
+    expect(pc(pid)).toEqual([]);
+  });
+
+  it("supprimer un cheval garde ses recettes facturées", () => {
+    const rec = (id: string) => ({ id, stableId: "s", horseId: "h1", categoryId: "cat-pension", amount: 300, date: "2026-10-01", source: "manual" as const });
+    useDataStore.setState({ revenues: [rec("r-facturee"), rec("r-libre")], invoices: [facture(["r-facturee"])] });
+    st().deleteHorse("h1");
+    expect(st().revenues.map((r) => r.id)).toEqual(["r-facturee"]);
+  });
+
+  it("deux appareils : l'arrêt de l'un et le prix de l'autre ne laissent pas de mois après la fin", () => {
+    const pid = st().addPensionContrat({ horseId: "h1", amount: 300, startDate: "2026-10-01" }, TODAY);
+    const copie = () => JSON.stringify({ version: 1, pensions: st().pensions, revenues: st().revenues });
+    const base = copie();
+    st().arreterPensionContrat(pid, "2026-10-10", TODAY);
+    const a = copie();
+    useDataStore.setState(JSON.parse(base));
+    st().updatePensionContrat(pid, { amount: 400 }, TODAY);
+    const b = copie();
+    const f = JSON.parse(fusionner3(base, a, b, false)!);
+    expect(f.pensions[0]).toMatchObject({ endDate: "2026-10-10", amount: 400 });
+    useDataStore.setState({ pensions: f.pensions, revenues: f.revenues });
+    st().runAutopilot(TODAY);
+    expect(pc(pid)).toEqual([["2026-10", 96.77]]);
+  });
+
+  it("l'autopilote retire les recettes de pension hors de leur période, jamais celles facturées", () => {
+    const rec = (id: string, pensionId: string, date: string) => ({ id, stableId: "s", horseId: "h1", categoryId: "cat-pension", amount: 300, date, source: "recurring" as const, pensionId });
+    useDataStore.setState({
+      pensions: [{ id: "pc1", horseId: "h1", amount: 300, startDate: "2026-10-01", endDate: "2026-10-31" }],
+      revenues: [rec("rev-pc-pc1-2026-10", "pc1", "2026-10-01"), rec("rev-pc-pc1-2026-11", "pc1", "2026-11-01"), rec("rev-pc-pc1-2026-09", "pc1", "2026-09-01"), rec("rev-pc-disparue-2026-11", "disparue", "2026-11-01"), rec("rev-pc-disparue-2026-10", "disparue", "2026-10-01")],
+      invoices: [facture(["rev-pc-pc1-2026-09", "rev-pc-disparue-2026-10"])],
+    });
+    st().runAutopilot(TODAY);
+    expect(st().revenues.map((r) => r.id).sort()).toEqual(["rev-pc-disparue-2026-10", "rev-pc-pc1-2026-09", "rev-pc-pc1-2026-10"]);
   });
 });

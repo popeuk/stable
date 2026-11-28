@@ -16,7 +16,7 @@ import { useDesk } from "@/components/bs/desk-hook";
 import { useAideIci } from "@/components/bs/nav";
 import { ChevauxDuClient } from "@/components/bs/choisir-proprio";
 import { useRouter, useSearchParams } from "next/navigation";
-import { accord, anciensEnMots, clientDues, prenomDe, type ClientDue } from "@/lib/domain/clients";
+import { anciensEnMots, clientDues, prenomDe, type ClientDue } from "@/lib/domain/clients";
 import { billsFor, cleClient, monthKey } from "@/lib/domain/billing";
 import { clientsAFairePayer } from "@/lib/domain/compte-auto";
 import { addMonths, currentPeriod, daysInMonth } from "@/lib/utils/period";
@@ -195,7 +195,7 @@ function Tete({ c }: { c: ClientDue }) {
   return h ? <Face horse={h} /> : <span className="ini">{ini(c.name)}</span>;
 }
 
-const quiEst = (c: ClientDue) => (c.role === "proprietaire" ? (c.horses.length ? c.horses.join(", ") : "propriétaire") : accord(c.name, "cavalier", "cavalière"));
+const quiEst = (c: ClientDue) => (c.role === "proprietaire" ? (c.horses.length ? c.horses.join(", ") : "propriétaire") : "cavalier");
 const sousLigne = (c: ClientDue) =>
   FACTURATION && c.due > 0 ? (c.horses.length ? `${c.horses.join(", ")} · ${c.paieALaSeance ? "à la séance" : "au mois"}` : c.paieALaSeance ? "à la séance" : quiEst(c)) : quiEst(c);
 

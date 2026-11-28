@@ -7,7 +7,7 @@ import { Face, Ic, ini } from "@/components/carnet/ui";
 import { useDataStore } from "@/stores/data-store";
 import { useUiStore } from "@/stores/ui-store";
 import { cleSouple, filtrerProprios, proprietaires } from "@/lib/domain/proprio";
-import { accord, prenomDe } from "@/lib/domain/clients";
+import { prenomDe } from "@/lib/domain/clients";
 import type { Horse } from "@/lib/domain/types";
 import { FeuilleBas } from "@/components/bs/feuille-bas";
 import { adresseChevalDe } from "@/lib/adresse-client";
@@ -124,7 +124,7 @@ export function ChoisirProprio({
             <button key={p.name} type="button" className="pp-c" onClick={() => pick(p.name)}>
               {p.name}
               {p.horses.length > 0 && <small>{p.horses.join(", ")}</small>}
-              {p.cavalier && !p.horses.length && <small>{accord(p.name, "cavalier", "cavalière")}</small>}
+              {p.cavalier && !p.horses.length && <small>cavalier</small>}
             </button>
           ))}
           {t && !exact && (

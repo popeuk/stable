@@ -1,6 +1,5 @@
 import type { Category, ISODate, PensionContrat, Revenue, StableData } from "@/lib/domain/types";
 import { moisEntre, moisDit } from "@/lib/domain/autopilot";
-import { liensDuCheval } from "@/lib/domain/liens";
 import { r2 } from "@/lib/utils/arrondi";
 
 /**
@@ -34,9 +33,22 @@ export function pensionsDuMois(data: Pick<StableData, "pensions">, monthKey: str
   return (data.pensions ?? []).filter((p) => p.amount > 0 && pensionCourt(p, monthKey));
 }
 
-/** Les chevaux qui ont une pension saisie : leur Horse.pension ne se poste plus (autopilot.ts). */
-export function chevauxAvecContrat(data: Pick<StableData, "pensions">): Set<string> {
-  return new Set((data.pensions ?? []).map((p) => p.horseId));
+/**
+ * Les recettes de pension (`rev-pc-`) hors de la période de leur pension, ou
+ * dont la pension n'existe plus : une fusion de deux appareils peut en laisser
+ * (l'un arrête, l'autre change le prix). À retirer, sauf facturées (`pris`) ;
+ * aucun montant n'est refait.
+ */
+export function horsDePeriode(data: Pick<StableData, "pensions" | "revenues">, pris: Map<string, string>): Set<string> {
+  const par = new Map((data.pensions ?? []).map((p) => [p.id, p]));
+  return new Set(
+    data.revenues
+      .filter((r) => {
+        const p = r.pensionId ? par.get(r.pensionId) : undefined;
+        return r.id.startsWith("rev-pc-") && !pris.has(r.id) && !(p && pensionCourt(p, r.date.slice(0, 7)));
+      })
+      .map((r) => r.id),
+  );
 }
 
 /**
@@ -59,12 +71,10 @@ export function montantDuMois(p: Pick<PensionContrat, "amount" | "startDate" | "
   return { amount: r2((p.amount * n) / jours), debut, note: `Pension du ${j(debut)} au ${j(fin)} ${moisDit(y, m)}` };
 }
 
-/** Qui paie : la personne de la pension, sinon (absente ou disparue) le propriétaire du cheval. */
-export function payeurDe(p: PensionContrat, data: Pick<StableData, "horses" | "people" | "horseLinks">): string | undefined {
+/** Qui paie : la personne de la pension, sinon (absente ou disparue) le propriétaire du cheval (ownerName, la seule règle). */
+export function payeurDe(p: PensionContrat, data: Pick<StableData, "horses" | "people">): string | undefined {
   const n = p.personId && (data.people ?? []).find((x) => x.id === p.personId)?.name;
-  if (n) return n;
-  const proprio = liensDuCheval(data, p.horseId).find((l) => l.role === "proprietaire");
-  return proprio ? (data.people ?? []).find((x) => x.id === proprio.personId)?.name : data.horses.find((h) => h.id === p.horseId)?.ownerName;
+  return n || data.horses.find((h) => h.id === p.horseId)?.ownerName;
 }
 
 /**

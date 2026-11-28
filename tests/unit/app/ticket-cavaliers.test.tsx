@@ -139,12 +139,19 @@ describe("Fiche cheval : ses cavaliers et ses pensions (28 novembre 2026)", () =
     expect(ligne("Bijou").querySelector(".ch-cav")).toBeNull();
   });
 
-  it("un lien propriétaire sans ownerName reste visible dans la liste", async () => {
+  it("un lien propriétaire noté sans ownerName ne fait pas de propriétaire (une seule règle : ownerName)", async () => {
     useDataStore.setState({ horseLinks: [{ id: "p-margot|h2", personId: "p-margot", horseId: "h2", role: "proprietaire" }] });
     params = new URLSearchParams("vue=chevaux");
     await monter(Chevaux);
     const sirius = [...boite.querySelectorAll<HTMLElement>("a.li")].find((a) => a.querySelector("b")?.textContent === "Sirius")!;
-    expect(sirius.querySelector(".ch-cav")?.textContent).toBe("Margot Roy, propriétaire");
+    expect(sirius.querySelector(".ch-cav")?.textContent).toBe("Aucun cavalier lié");
+  });
+
+  it("la liste des clients dit « cavalier », sans deviner le genre d'après le prénom", async () => {
+    params = new URLSearchParams("vue=clients");
+    await monter(Chevaux);
+    expect(boite.textContent).toContain("cavalier");
+    expect(boite.textContent).not.toContain("cavalière");
   });
 
   it("un cheval parti n'invite pas à ajouter une pension", async () => {

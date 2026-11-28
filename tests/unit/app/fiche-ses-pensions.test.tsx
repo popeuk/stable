@@ -206,13 +206,43 @@ describe("Fiche client : ses pensions (28 novembre 2026)", () => {
     expect(lignes().map((l) => l[0])).toEqual(["Pension · Sirius"]);
   });
 
-  it("une pension dont le payeur a disparu dit qui la paie", async () => {
+  it("une pension sans payeur ne se lit que sur la fiche du propriétaire du cheval, qui la paie", async () => {
     useDataStore.setState({ pensions: [pension({ personId: "p-parti" }), pension({ id: "pc2", horseId: "h2", personId: undefined })], horseLinks: [{ id: "p-claire|h2", personId: "p-claire", horseId: "h2", role: "demi-pension" }, { id: "p-claire|h1", personId: "p-claire", horseId: "h1", role: "cavalier" }] });
+    // Claire monte les deux chevaux sans en être propriétaire : rien sur sa fiche.
     await monter();
-    expect(lignes().map((l) => l[1])).toEqual(["depuis le 12 sept. 2026 · TVA à renseigner · payée par le propriétaire du cheval", "depuis le 12 sept. 2026 · TVA à renseigner · sans payeur"]);
+    expect(lignes()).toEqual([]);
+    await monter("Margot");
+    expect(lignes().map((l) => l[1])).toEqual(["depuis le 12 sept. 2026 · TVA à renseigner · payée par le propriétaire du cheval"]);
     // Ce que l'écran dit est ce que le magasin poste : la propriétaire paie.
     expect(payeurDe(st().pensions![0], st())).toBe("Margot");
     expect(payeurDe(st().pensions![1], st())).toBeUndefined();
+  });
+
+  it("le client se reconnaît sans tenir compte des majuscules ni des espaces", async () => {
+    useDataStore.setState({ pensions: [pension({})] });
+    await monter(" claire ");
+    expect(lignes().map((l) => l[0])).toEqual(["Pension · Tornade"]);
+  });
+
+  it("une pension qui commence plus tard dit « dès le »", async () => {
+    useDataStore.setState({ pensions: [pension({ startDate: "2026-12-15" })] });
+    await monter();
+    expect(lignes()[0][1]).toBe("dès le 15 déc. 2026 · TVA à renseigner");
+  });
+
+  it("la feuille prévient, sans bloquer, quand le client a déjà une pension en cours sur ce cheval", async () => {
+    useDataStore.setState({ pensions: [pension({ horseId: "h2" })] });
+    await monter();
+    await clic(bouton(boite, /Ajouter une pension/));
+    const f = feuille()!;
+    expect((champ(f, "Cheval") as HTMLSelectElement).value).toBe("h2");
+    expect(f.textContent).toContain("Claire a déjà une pension en cours sur Sirius.");
+    await taper(champ(f, "Cheval"), "h3");
+    expect(f.textContent).not.toContain("a déjà une pension en cours");
+    await taper(champ(f, "Cheval"), "h2");
+    await taper(champ(f, "Prix par mois (TTC)"), "100");
+    await clic(bouton(f, /Ajouter la pension/));
+    expect(st().pensions).toHaveLength(2);
   });
 
   it("de bout en bout : une pension commencée le mois d'avant poste les deux mois", async () => {

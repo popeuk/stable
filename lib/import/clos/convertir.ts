@@ -464,7 +464,8 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
       continue;
     }
     const proprio = liens.find((l) => l.cheval_id === h.id && l.lien === "proprietaire");
-    const owner = texte(h.client) ?? (proprio ? personneDe.get(proprio.client_id)?.name : undefined);
+    // Une seule règle dans l'app : ownerName. Le lien propriétaire du Clos l'emporte sur le nom écrit du cheval.
+    const owner = (proprio ? personneDe.get(proprio.client_id)?.name : undefined) ?? texte(h.client);
     const robe = texte(h.robe);
     const coat = robe ? ROBES[cleNom(robe)] : undefined;
     const notes = [texte(h.notes), robe && !coat ? `Robe : ${robe}` : undefined].filter(Boolean).join("\n");
@@ -507,6 +508,11 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     }
     const id = `${p.id}|${h.id}`;
     if (horseLinks.some((x) => x.id === id)) continue;
+    // Un lien propriétaire qui contredit ownerName (un second propriétaire) n'est pas noté.
+    if (role === "proprietaire" && cleClient(p.name) !== cleClient(h.ownerName ?? "")) {
+      c.laisser("clos_client_chevaux", "second propriétaire", id);
+      continue;
+    }
     horseLinks.push({ id, personId: p.id, horseId: h.id, role });
   }
   c.compter("horseLinks", horseLinks.length);

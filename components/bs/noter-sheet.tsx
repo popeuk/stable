@@ -27,7 +27,7 @@ import { seriesDates } from "@/lib/domain/seances";
 import type { CareKind } from "@/lib/domain/care";
 import type { Frequency } from "@/lib/domain/types";
 import { localToday } from "@/lib/utils/local-date";
-import { currentPeriod } from "@/lib/utils/period";
+import { currentPeriod, periodEnd } from "@/lib/utils/period";
 import { nomAffiche } from "@/lib/domain/noms-categories";
 
 /**
@@ -141,6 +141,8 @@ function NoterInner() {
   const [init] = useState(() => startFrom(prefill, h, today));
   // Corriger une ligne d'argent plutôt qu'en ajouter une.
   const edit = prefill.edit && init.d ? prefill.edit : undefined;
+  // Une ligne de pension (pensionId) reste dans son mois : hors de lui, l'autopilote reposterait ce mois-là en double.
+  const moisFige = edit?.t === "rev" ? data.revenues.find((r) => r.id === edit.id && r.pensionId)?.date.slice(0, 7) : undefined;
   const [screen, setScreen] = useState<Screen>(init.screen);
   const [prev, setPrev] = useState<Screen>("q");
   const [d, setD] = useState<Draft | null>(init.d);
@@ -481,7 +483,7 @@ function NoterInner() {
     const trouve = (cats: { id: string; name: string }[]) => cats.find((c) => norm(c.name) === norm(label));
     if (edit.t === "rev") {
       const cat = trouve(st.revenueCategories);
-      st.updateRevenue(edit.id, { amount: v, date: x.date, ...(horseId ? { horseId } : {}), ...(change ? (cat ? { categoryId: cat.id, note: undefined } : { note: label || undefined }) : {}) });
+      st.updateRevenue(edit.id, { amount: v, date: moisFige && !x.date.startsWith(moisFige) ? init.d!.date : x.date, ...(horseId ? { horseId } : {}), ...(change ? (cat ? { categoryId: cat.id, note: undefined } : { note: label || undefined }) : {}) });
     } else if (edit.t === "dir") {
       const cat = trouve(st.expenseCategories.filter((c) => c.isDirect));
       st.updateDirectExpense(edit.id, { amount: v, date: x.date, ...(horseId ? { horseId } : {}), ...(change ? { label: label || cat?.name || "Dépense", ...(cat ? { categoryId: cat.id } : {}) } : {}) });
@@ -1027,7 +1029,14 @@ function NoterInner() {
           {x.moneyRep === "once" && (
             <>
               <Q>Quel jour ?</Q>
-              <Quand passe date={x.date} today={today} onDate={(date) => set((y) => ({ ...y, date }))} />
+              {moisFige ? (
+                <>
+                  <input className="input nt-date" type="date" aria-label="Le jour" value={x.date} min={`${moisFige}-01`} max={periodEnd({ year: Number(moisFige.slice(0, 4)), month: Number(moisFige.slice(5, 7)) })} onChange={(e) => e.target.value.startsWith(moisFige) && set((y) => ({ ...y, date: e.target.value }))} />
+                  <p className="nt-hint">Une ligne de pension reste dans son mois. Pour changer ses dates, va sur la fiche du client, dans Ses pensions.</p>
+                </>
+              ) : (
+                <Quand passe date={x.date} today={today} onDate={(date) => set((y) => ({ ...y, date }))} />
+              )}
             </>
           )}
           {x.dansMois !== undefined && (

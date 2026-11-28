@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { Category, Horse, Person, PensionContrat, Revenue, Seance, StableData } from "@/lib/domain/types";
 import { avecLien, chevauxDe, liensDuCheval } from "@/lib/domain/liens";
 import { avecPrixClient, figerPrixPropres, prixPropre } from "@/lib/domain/prix-client";
-import { ensurePensionsContrats, montantDuMois, pensionCourt, pensionContratRevenueId } from "@/lib/domain/pensions-contrats";
+import { ensurePensionsContrats, montantDuMois, payeurDe, pensionCourt, pensionContratRevenueId } from "@/lib/domain/pensions-contrats";
 import { ensurePensions } from "@/lib/domain/autopilot";
 import { revenuesForSeance, seanceAmount } from "@/lib/domain/seances";
 import { tvaDans, tvaDuMois } from "@/lib/domain/tva";
@@ -37,6 +37,20 @@ describe("liens client et cheval", () => {
     const l = liensDuCheval(base({ horseLinks }), "h1");
     expect(l.map((x) => [x.personId, x.role])).toEqual([["p-claire", "proprietaire"], ["p-margot", "demi-pension"]]);
     expect(chevauxDe(base({ horseLinks }), "p-margot").map((x) => x.role)).toEqual(["demi-pension"]);
+  });
+  it("une seule règle du propriétaire : ownerName ; un lien « proprietaire » noté qui le contredit est ignoré", () => {
+    const horseLinks = avecLien(undefined, "p-margot", "h1", "proprietaire");
+    expect(liensDuCheval(base({ horseLinks }), "h1").map((x) => [x.personId, x.role])).toEqual([["p-claire", "proprietaire"]]);
+    expect(chevauxDe(base({ horseLinks }), "p-margot")).toEqual([]);
+    // Sans ownerName, le lien noté ne fait pas de propriétaire.
+    expect(liensDuCheval(base({ horseLinks, horses: [horse()] }), "h1")).toEqual([]);
+    // Celui qui correspond à ownerName reste.
+    const juste = avecLien(undefined, "p-claire", "h1", "proprietaire");
+    expect(liensDuCheval(base({ horseLinks: juste }), "h1")).toEqual(juste);
+    // Une pension sans payeur se paie par le propriétaire d'ownerName.
+    const pension: PensionContrat = { id: "pc1", horseId: "h1", amount: 300, startDate: "2026-10-01" };
+    expect(payeurDe(pension, base({ horseLinks }))).toBe("Claire");
+    expect(payeurDe(pension, base({ horseLinks, horses: [horse()] }))).toBeUndefined();
   });
   it("un seul lien par personne et par cheval, retiré avec un rôle nul", () => {
     let links = avecLien(undefined, "p-margot", "h1", "cavalier");

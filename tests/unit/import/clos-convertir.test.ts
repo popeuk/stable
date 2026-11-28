@@ -217,6 +217,20 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     expect(rapport.laisses.find((l) => l.table === "clos_mouvements")).toMatchObject({ nombre: 1, exemples: ["m-reel-3"] });
   });
 
+  it("le propriétaire du lien du Clos devient ownerName ; un second propriétaire n'est pas noté", () => {
+    const jeu = {
+      ...JEU,
+      chevaux: JEU.chevaux.map((h) => (h.id === IDS.TEMPETE ? { ...h, client: "Romain B." } : h)),
+      clientChevaux: [...JEU.clientChevaux, { client_id: IDS.ROMAIN, cheval_id: IDS.TEMPETE, lien: "proprietaire" }],
+    };
+    const { sauvegarde, rapport } = convertirClos(jeu, NOW);
+    const x = donnees(sauvegarde);
+    const tempete = x.horses.find((h) => h.id === `clos-chevaux-${IDS.TEMPETE}`)!;
+    expect(tempete.ownerName).toBe("Anaïs Perrin");
+    expect(x.horseLinks!.filter((l) => l.horseId === tempete.id).map((l) => [l.personId, l.role])).toEqual([[`clos-clients-${IDS.ANAIS}`, "proprietaire"]]);
+    expect(rapport.laisses.find((l) => l.table === "clos_client_chevaux" && l.raison === "second propriétaire")?.nombre).toBe(1);
+  });
+
   it("prend l'objectif de chiffre d'affaires du mois en cours, et lui seul", () => {
     const jeu = {
       ...JEU,

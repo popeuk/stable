@@ -67,23 +67,29 @@ describe("Fiche client : ses chevaux (28 novembre 2026)", () => {
   it("toucher un autre lien le change, avec Annuler", async () => {
     await monter("Claire");
     await clic(bouton(boite.querySelector('[aria-label="Lien avec Sirius"]')!, /Cavali/));
-    expect(lignes()).toEqual([["Sirius", "Cavalière"]]);
+    expect(lignes()).toEqual([["Sirius", "Cavalier"]]);
     expect(useUiStore.getState().toast?.html).toBe("Claire monte <strong>Sirius</strong>.");
     await act(async () => useUiStore.getState().toast!.undo!());
     expect(lignes()).toEqual([["Sirius", "Demi-pension"]]);
   });
 
-  it("devenir propriétaire écrit le propriétaire du cheval", async () => {
+  it("devenir propriétaire se confirme, puis écrit le propriétaire du cheval", async () => {
     await monter("Claire");
     await clic(bouton(boite.querySelector('[aria-label="Lien avec Sirius"]')!, /Propriétaire/));
+    expect(owner("h2")).toBeUndefined();
+    expect(boite.querySelector(".pp-conf")?.textContent).toContain("Claire en sera propriétaire à partir d’aujourd’hui.");
+    await clic(bouton(boite, /Oui, à Claire/));
     expect(owner("h2")).toBe("Claire");
     expect(lignes()).toEqual([["Sirius", "Propriétaire"]]);
     expect(useUiStore.getState().toast?.html).toMatch(/^<strong>Sirius<\/strong>\s:\sClaire en est propriétaire\.$/);
   });
 
-  it("la croix délie, avec Annuler", async () => {
+  it("la croix délie un propriétaire après confirmation, avec Annuler", async () => {
     await monter("Margot");
     await clic(bouton(boite, /Délier Tornade/));
+    expect(owner("h1")).toBe("Margot");
+    expect(boite.querySelector(".pp-conf")?.textContent).toContain("Margot n’en sera plus propriétaire à partir d’aujourd’hui.");
+    await clic(bouton(boite.querySelector(".pp-conf")!, /^Oui$/));
     expect(lignes()).toEqual([]);
     expect(owner("h1")).toBeUndefined();
     expect(useUiStore.getState().toast?.html).toBe("Le lien entre <strong>Tornade</strong> et Margot est retiré.");
@@ -97,10 +103,10 @@ describe("Fiche client : ses chevaux (28 novembre 2026)", () => {
     await clic(bouton(boite, /Relier un cheval/));
     const f = feuille()!;
     expect([...f.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Bijou", "Tornade"]);
-    expect(f.querySelector('[aria-label="Lien"] [aria-checked="true"]')?.textContent).toBe("Cavalière");
+    expect(f.querySelector('[aria-label="Lien"] [aria-checked="true"]')?.textContent).toBe("Cavalier");
     await clic(bouton(f, /^Relier$/));
     expect(feuille()).toBeNull();
-    expect(lignes()).toEqual([["Bijou", "Cavalière"], ["Sirius", "Demi-pension"]]);
+    expect(lignes()).toEqual([["Bijou", "Cavalier"], ["Sirius", "Demi-pension"]]);
     expect(st().horseLinks).toContainEqual({ id: "p-claire|h3", personId: "p-claire", horseId: "h3", role: "cavalier" });
   });
 
@@ -129,10 +135,45 @@ describe("Fiche client : ses chevaux (28 novembre 2026)", () => {
     await monter("Paul Martin");
     expect(lignes()).toEqual([["Tornade", "Propriétaire"]]);
     await clic(bouton(boite.querySelector('[aria-label="Lien avec Tornade"]')!, /Cavalier/));
+    await clic(bouton(boite.querySelector(".pp-conf")!, /^Oui$/));
     const p = st().people?.find((x) => x.name === "Paul Martin");
     expect(p).toBeDefined();
     expect(st().horseLinks).toContainEqual({ id: `${p!.id}|h1`, personId: p!.id, horseId: "h1", role: "cavalier" });
     expect(owner("h1")).toBeUndefined();
+  });
+
+  it("les flèches du clavier déplacent le choix sans écrire le propriétaire ; Annuler le remet", async () => {
+    await monter("Claire");
+    const seg = boite.querySelector<HTMLElement>('[aria-label="Lien avec Sirius"]')!;
+    const fleche = (key: string) => act(async () => void seg.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+    // Demi-pension, flèche à gauche : Propriétaire est choisi, rien n'est écrit.
+    await fleche("ArrowLeft");
+    expect(owner("h2")).toBeUndefined();
+    expect(lignes()).toEqual([["Sirius", "Propriétaire"]]);
+    expect(boite.querySelector(".pp-conf")).not.toBeNull();
+    // Revenir sur Demi-pension : plus rien à confirmer.
+    await fleche("ArrowRight");
+    expect(boite.querySelector(".pp-conf")).toBeNull();
+    expect(st().horseLinks).toContainEqual({ id: "p-claire|h2", personId: "p-claire", horseId: "h2", role: "demi-pension" });
+    await fleche("ArrowLeft");
+    await clic(bouton(boite.querySelector(".pp-conf")!, /Annuler/));
+    expect(lignes()).toEqual([["Sirius", "Demi-pension"]]);
+    expect(owner("h2")).toBeUndefined();
+  });
+
+  it("quitter le rôle de propriétaire se confirme ; reçu le jour même, le passé ne bouge pas", async () => {
+    useDataStore.setState({ revenues: [{ id: "rev-pension-h3-2026-10", stableId: "s", horseId: "h3", categoryId: "cat", amount: 300, date: "2026-10-01", source: "recurring" }] });
+    await monter("Margot");
+    await clic(bouton(boite, /Relier un cheval/));
+    const f = feuille()!;
+    await clic(bouton(f.querySelector('[aria-label="Lien"]')!, /Propriétaire/));
+    await clic(bouton(f, /^Relier$/));
+    expect(owner("h3")).toBe("Margot");
+    await clic(bouton(boite.querySelector('[aria-label="Lien avec Bijou"]')!, /Demi-pension/));
+    expect(owner("h3")).toBe("Margot");
+    await clic(bouton(boite.querySelector(".pp-conf")!, /^Oui$/));
+    expect(owner("h3")).toBeUndefined();
+    expect(st().revenues.map((r) => [r.id, r.amount, r.payer])).toEqual([["rev-pension-h3-2026-10", 300, undefined]]);
   });
 
   it("sans cheval libre : la phrase du Clos", async () => {

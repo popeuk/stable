@@ -8,7 +8,6 @@ import { Ic, Seg, eurc } from "@/components/carnet/ui";
 import { useDataStore } from "@/stores/data-store";
 import { useUiStore } from "@/stores/ui-store";
 import { chevauxDe } from "@/lib/domain/liens";
-import { payeurDe } from "@/lib/domain/pensions-contrats";
 import { recettesFacturees } from "@/lib/domain/factures-base";
 import { cleClient } from "@/lib/domain/billing";
 import { prenomDe } from "@/lib/domain/clients";
@@ -37,6 +36,8 @@ const TVAS: [string, string][] = [
 ];
 
 const jour = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+/** « depuis le 12 sept. », ou « dès le 15 déc. » pour une pension qui commence plus tard. */
+const depuis = (d: string, today: string) => `${d > today ? "dès" : "depuis"} le ${jour(d)}`;
 const tvaDite = (v: number | null | undefined) => (v == null ? "TVA à renseigner" : `TVA ${String(v).replace(".", ",")} %`);
 /** Le premier jour du mois d'il y a 23 mois : le rattrapage compte 24 mois, celui-ci compris. */
 const plusTot = (today: string) => {
@@ -57,7 +58,7 @@ export function SesPensions({ nom, pid }: { nom: string; /** L'id du client, cr�
   const [aSuppr, setASuppr] = useState<string | null>(null);
   const today = localToday();
   const qui = prenomDe(nom);
-  const person = (people ?? []).find((p) => p.name === nom);
+  const person = (people ?? []).find((p) => cleClient(p.name) === cleClient(nom));
   const data = { horses, people, horseLinks };
 
   const presents = horses.filter((h) => !h.isArchived);
@@ -66,12 +67,13 @@ export function SesPensions({ nom, pid }: { nom: string; /** L'id du client, cr�
   const parNom = (a: Horse, b: Horse) => a.name.localeCompare(b.name, "fr");
   const choix = [...presents.filter((h) => siens.has(h.id)).sort(parNom), ...presents.filter((h) => !siens.has(h.id)).sort(parNom)];
 
-  // Les siennes, et celles de ses chevaux dont le payeur n'existe plus (ou n'a jamais été dit).
+  // Les siennes, et celles des chevaux dont il est propriétaire (ownerName) quand le payeur n'existe plus ou n'a jamais été dit : il les paie.
   const sansPayeur = (p: PensionContrat) => !p.personId || !(people ?? []).some((x) => x.id === p.personId);
+  const proprio = (hid: string) => cleClient(horses.find((h) => h.id === hid)?.ownerName ?? "") === cleClient(nom);
   // Le jour de fin compte encore : finie (grisée) seulement le lendemain.
   const enCours = (p: PensionContrat) => !p.endDate || p.endDate >= today;
   const liste = (pensions ?? [])
-    .filter((p) => (person && p.personId === person.id) || (sansPayeur(p) && siens.has(p.horseId)))
+    .filter((p) => (person && p.personId === person.id) || (sansPayeur(p) && proprio(p.horseId)))
     .sort((a, b) => Number(enCours(b)) - Number(enCours(a)) || b.startDate.localeCompare(a.startDate));
   const pris = recettesFacturees(invoices);
   const facturee = (p: PensionContrat) => revenues.some((r) => r.pensionId === p.id && pris.has(r.id));
@@ -83,7 +85,7 @@ export function SesPensions({ nom, pid }: { nom: string; /** L'id du client, cr�
     const id = useDataStore.getState().addPensionContrat({ ...p, personId: pid() }, today);
     setAjout(false);
     const t = `${p.label || "Pension"} · ${horses.find((h) => h.id === p.horseId)?.name ?? ""}`;
-    say(`<strong>${esc(t)}</strong> : ${esc(eurc(p.amount))} par mois, depuis le ${esc(jour(p.startDate))}.`, () => useDataStore.getState().retirerPensionContrat(id, localToday()));
+    say(`<strong>${esc(t)}</strong> : ${esc(eurc(p.amount))} par mois, ${esc(depuis(p.startDate, today))}.`, () => useDataStore.getState().retirerPensionContrat(id, localToday()));
   };
   const arreter = (p: PensionContrat, fin: string) => {
     useDataStore.getState().arreterPensionContrat(p.id, fin, today);
@@ -101,14 +103,14 @@ export function SesPensions({ nom, pid }: { nom: string; /** L'id du client, cr�
       <h3>Ses pensions</h3>
       {liste.map((p) => {
         const finie = !enCours(p);
-        const payeur = sansPayeur(p) ? (payeurDe({ ...p, personId: undefined }, data) ? " · payée par le propriétaire du cheval" : " · sans payeur") : "";
+        const payeur = sansPayeur(p) ? " · payée par le propriétaire du cheval" : "";
         return (
           <div key={p.id} className={`spn-li${finie ? " finie" : ""}`}>
             <div className="spn-ln">
               <div className="spn-t">
                 <b>{titre(p)}</b>
                 <small>
-                  {!p.endDate ? `depuis le ${jour(p.startDate)}` : finie ? `du ${jour(p.startDate)} au ${jour(p.endDate)}` : `depuis le ${jour(p.startDate)} · jusqu’au ${jour(p.endDate)}`} · {tvaDite(p.vatRate)}
+                  {!p.endDate ? depuis(p.startDate, today) : finie ? `du ${jour(p.startDate)} au ${jour(p.endDate)}` : `${depuis(p.startDate, today)} · jusqu’au ${jour(p.endDate)}`} · {tvaDite(p.vatRate)}
                   {payeur}
                 </small>
               </div>
@@ -154,7 +156,7 @@ export function SesPensions({ nom, pid }: { nom: string; /** L'id du client, cr�
           Ajoute d’abord ses chevaux dans <Link href="/chevaux?vue=chevaux">Mon écurie, Chevaux</Link>.
         </p>
       )}
-      {ajout && <Ajouter qui={qui} choix={choix} pensions={pensions ?? []} today={today} onClose={() => setAjout(false)} onOk={ajouter} />}
+      {ajout && <Ajouter qui={qui} pid={person?.id} choix={choix} pensions={pensions ?? []} today={today} onClose={() => setAjout(false)} onOk={ajouter} />}
       {arret && <Arreter p={arret} titre={titre(arret)} today={today} onClose={() => setArret(null)} onOk={(fin) => arreter(arret, fin)} />}
     </div>
   );
@@ -162,6 +164,7 @@ export function SesPensions({ nom, pid }: { nom: string; /** L'id du client, cr�
 
 function Ajouter({
   qui,
+  pid,
   choix,
   pensions,
   today,
@@ -169,6 +172,8 @@ function Ajouter({
   onOk,
 }: {
   qui: string;
+  /** Sa fiche, s'il en a une : pour prévenir d'une seconde pension en cours sur le même cheval. */
+  pid?: string;
   choix: Horse[];
   pensions: PensionContrat[];
   today: string;
@@ -187,6 +192,7 @@ function Ajouter({
   // L'ancien prix de sa fiche est déjà posté pour les mois notés (le mois en cours compris) : la pension saisie ne s'y ajoute pas
   // (ensurePensionsContrats) et l'ancien prix ne se poste plus ensuite (ensurePensions).
   const ancien = h?.pension && h.pension > 0 && !pensions.some((p) => p.horseId === h.id) ? h.pension : 0;
+  const deja = !!h && !!pid && pensions.some((p) => p.horseId === h.id && p.personId === pid && (!p.endDate || p.endDate >= today));
 
   return (
     <FeuilleBas titre={`Ajouter une pension à ${qui}`} onClose={onClose} premier="select">
@@ -201,6 +207,11 @@ function Ajouter({
             ))}
           </select>
         </label>
+        {deja && (
+          <p className="cl-hint">
+            {qui} a déjà une pension en cours sur {h.name}.
+          </p>
+        )}
         {ancien > 0 && (
           <p className="cl-hint spn-ancien">
             Sa fiche indique déjà {eurc(ancien)} de pension : les mois où ce prix est déjà noté le gardent, celle-ci compte pour les autres.

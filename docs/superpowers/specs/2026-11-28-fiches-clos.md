@@ -98,9 +98,9 @@ Types (`lib/domain/types.ts`) :
 - `pensionContratRevenueId(pensionId, monthKey): string` = `rev-pc-${pensionId}-${monthKey}`
 - `pensionCourt(p: Pick<PensionContrat,"startDate"|"endDate">, monthKey): boolean`
 - `pensionsDuMois(data: Pick<StableData,"pensions">, monthKey): PensionContrat[]` (filtre `amount > 0`) : exporté, appelé nulle part.
-- `chevauxAvecContrat(data): Set<string>` : exporté, appelé nulle part (autopilot.ts refait le calcul lui-même, l. 53).
+- `chevauxAvecContrat` : retiré le 28 novembre 2026 (doublon ; autopilot.ts fait le calcul lui-même). À sa place, `horsDePeriode(data, pris): Set<string>` : les recettes `rev-pc-` non facturées hors de la période de leur pension (ou sans pension), retirées par `runAutopilot`.
 - `montantDuMois(p: Pick<PensionContrat,"amount"|"startDate"|"endDate">, monthKey): { amount; debut; note? } | null` : entier ou prorata des jours ; note « Pension du 15 au 30 septembre ».
-- `payeurDe(p, data: Pick<StableData,"horses"|"people"|"horseLinks">): string | undefined` : la personne de la pension, sinon le propriétaire (lien noté, sinon `ownerName`).
+- `payeurDe(p, data: Pick<StableData,"horses"|"people">): string | undefined` : la personne de la pension, sinon le propriétaire (`ownerName`, la seule règle depuis le 28 novembre 2026 ; un lien « proprietaire » qui le contredit est ignoré par `liensDuCheval`).
 - `ensurePensionsContrats(data, today, dismissed = [], depuis?): Revenue[]`.
 
 Déjà testé (`tests/unit/domain/modele-clos.test.ts`, 17 tests utiles) : déduction du propriétaire ; propriétaire noté + demi-pension, ordre ; un seul lien par personne et cheval ; prix propre posé, lu, retiré, figé sur l'inscrit ; recette d'une séance au prix de chacun avec le taux de la prestation ; `pensionCourt` et `montantDuMois` (prorata début 15 sept, fin 10 nov) ; `ensurePensionsContrats` (payeur, taux, sans doublon, ligne supprimée qui ne revient pas) ; payeur par défaut = propriétaire ; `ensurePensions` qui ne poste plus `Horse.pension` si une pension saisie existe ; non-doublon le mois de la bascule ; TVA du mois ; lecture des listes (`nettoyer`). Aussi `tests/unit/import/clos-convertir.test.ts`.

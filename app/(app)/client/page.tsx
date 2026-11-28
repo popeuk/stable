@@ -139,7 +139,7 @@ function Fiche({ nom, mois }: { nom: string; mois: Period | null }) {
   const phone = person?.phone?.trim();
   const email = person?.email?.trim();
   const notes = person?.notes ?? [];
-  const quiEst = role === "proprietaire" ? (horses.length ? `propriétaire de ${horses.map((h) => h.name).join(" et ")}` : accord(nom, "propriétaire", "propriétaire")) : accord(nom, "cavalier", "cavalière");
+  const quiEst = role === "proprietaire" ? (horses.length ? `propriétaire de ${horses.map((h) => h.name).join(" et ")}` : "propriétaire") : "cavalier";
   const lignes = [...bill.lines].sort((a, b) => (fixe(a) === fixe(b) ? a.date.localeCompare(b.date) : fixe(a) ? -1 : 1));
   const ouvertes = lignes.filter((l) => (!l.onSite || !FACTURATION) && !fixe(l));
   const estCeMois = mk === monthKey(now);

@@ -27,7 +27,7 @@ import { buildDemoData } from "@/lib/data/demo-data";
 import type { ActionState, BillingInfo, Invoice, LienRole, PaymentMethod, PensionContrat, Person, PersonRole, Prestation, Seance, TeamTask } from "@/lib/domain/types";
 import { avecLien } from "@/lib/domain/liens";
 import { avecPrixClient, figerPrixPropres } from "@/lib/domain/prix-client";
-import { ensurePensionsContrats } from "@/lib/domain/pensions-contrats";
+import { ensurePensionsContrats, horsDePeriode } from "@/lib/domain/pensions-contrats";
 import { fusionFactures, pensionFigee, personneDe, recettesFacturees } from "@/lib/domain/factures-base";
 import type { Brouillon } from "@/lib/domain/facture";
 /** Composer et émettre une facture : chargé au moment d'en faire une (l'écran des factures l'a déjà). */
@@ -351,6 +351,9 @@ function id(prefix: string): string {
 }
 
 /** La copie en ligne a changé les données avant un numéro : l'écran les relit (et ses écritures repartent des bonnes). */
+/** Qui a reçu aujourd'hui le rôle de propriétaire d'un cheval par relierCheval, et comment le défaire (par cheval). */
+const proprioDuJour = new Map<string, { cle: string; jour: string; undo: () => void }>();
+
 const RELIRE: OptionsNumero = { relire: async () => void (await useDataStore.persist.rehydrate()) };
 
 export const useDataStore = create<DataState>()(
@@ -465,10 +468,14 @@ export const useDataStore = create<DataState>()(
         // Ses pensions saisies en cours s'arrêtent à sa sortie.
         const s = get();
         const fin = s.horses.find((h) => h.id === horseId)?.exitDate ?? date ?? localToday();
-        const fermees = (s.pensions ?? []).filter((p) => p.horseId === horseId && (p.endDate == null || p.endDate > fin)).map((p) => p.id);
-        for (const pid of fermees) get().arreterPensionContrat(pid, fin, localToday());
-        // Notées : à son retour, elles reprennent (une pension arrêtée par le gérant, non).
-        if (fermees.length) set((st) => ({ pensions: (st.pensions ?? []).map((p) => (fermees.includes(p.id) ? { ...p, finSortie: true } : p)) }));
+        // Une pension qui commence après la sortie reste telle quelle (rien ne se poste tant qu'il est sorti) ; ses recettes non facturées après la sortie s'en vont.
+        const pris = recettesFacturees(s.invoices);
+        const apres = new Set((s.pensions ?? []).filter((p) => p.horseId === horseId && p.startDate > fin).map((p) => p.id));
+        if (apres.size) set((st) => ({ revenues: st.revenues.filter((r) => !(r.pensionId && apres.has(r.pensionId) && r.date > fin && !pris.has(r.id))) }));
+        const fins = new Map((s.pensions ?? []).filter((p) => p.horseId === horseId && !apres.has(p.id) && (p.endDate == null || p.endDate > fin)).map((p) => [p.id, p.endDate ?? null]));
+        for (const pid of fins.keys()) get().arreterPensionContrat(pid, fin, localToday());
+        // Notées avec leur ancienne fin : à son retour, elles reprennent jusqu'à elle (une pension arrêtée par le gérant, non).
+        if (fins.size) set((st) => ({ pensions: (st.pensions ?? []).map((p) => (fins.has(p.id) ? { ...p, finSortie: fins.get(p.id)! } : p)) }));
       },
 
       restoreHorse: (horseId, date, infos) => {
@@ -486,12 +493,14 @@ export const useDataStore = create<DataState>()(
         const apres = get().horses.find((h) => h.id === horseId);
         if (sortie && apres && !apres.exitDate)
           for (const p of get().pensions ?? []) {
-            if (p.horseId !== horseId || !p.finSortie || p.endDate !== sortie) continue;
-            const { id: pid, finSortie: _f, ...termes } = p;
-            void _f;
+            if (p.horseId !== horseId || p.finSortie === undefined || p.endDate !== sortie) continue;
+            const { id: pid, finSortie: f, ...termes } = p;
+            // true : notée avant le 28 novembre 2026, sans sa fin d'avant (elle n'en avait pas).
+            const fin = f === true ? null : f;
+            const debut = apres.entryDate ?? today;
             set((st) => ({ pensions: (st.pensions ?? []).map((x) => (x.id === pid ? { ...termes, id: pid } : x)) }));
-            if (apres.entryDate === avant?.entryDate) get().updatePensionContrat(pid, { endDate: null }, today);
-            else get().addPensionContrat({ ...termes, startDate: apres.entryDate ?? today, endDate: null }, today);
+            if (apres.entryDate === avant?.entryDate) get().updatePensionContrat(pid, { endDate: fin }, today);
+            else if (!fin || fin >= debut) get().addPensionContrat({ ...termes, startDate: debut, endDate: fin }, today);
           }
         // Sa pension du mois, s'il en a une et qu'elle n'est pas déjà là.
         get().runAutopilot(today);
@@ -500,7 +509,8 @@ export const useDataStore = create<DataState>()(
       deleteHorse: (horseId) => {
         set((s) => ({
           horses: s.horses.filter((h) => h.id !== horseId),
-          revenues: s.revenues.filter((r) => r.horseId !== horseId),
+          // Une recette facturée reste : la facture est faite.
+          revenues: s.revenues.filter((r) => r.horseId !== horseId || recettesFacturees(s.invoices).has(r.id)),
           pensions: (s.pensions ?? []).filter((p) => p.horseId !== horseId),
           horseLinks: (s.horseLinks ?? []).filter((l) => l.horseId !== horseId),
           directExpenses: s.directExpenses.filter((e) => e.horseId !== horseId),
@@ -740,16 +750,18 @@ export const useDataStore = create<DataState>()(
             ...ensureForfaits(s, today, STABLE_ID, s.autopilotDismissed ?? [], depuis),
           ];
           const pensionsAu = today.slice(0, 7);
+          // Une recette de pension hors de la période de sa pension (une fusion de deux appareils peut en laisser) s'en va, sauf facturée.
+          const perimees = horsDePeriode(s, recettesFacturees(s.invoices));
           const { events, advanced } = materializeRhythms(
             s.rhythms ?? [],
             s.horses,
             today,
           );
-          if (pensions.length === 0 && events.length === 0 && advanced.length === 0) return s.pensionsAu === pensionsAu ? s : { pensionsAu };
+          if (pensions.length === 0 && events.length === 0 && advanced.length === 0 && !perimees.size) return s.pensionsAu === pensionsAu ? s : { pensionsAu };
           const until = new Map(advanced.map((a) => [a.id, a.materializedUntil]));
           return {
             pensionsAu,
-            revenues: pensions.length ? [...s.revenues, ...pensions] : s.revenues,
+            revenues: pensions.length || perimees.size ? [...s.revenues.filter((r) => !perimees.has(r.id)), ...pensions] : s.revenues,
             careEvents: events.length ? [...(s.careEvents ?? []), ...events] : s.careEvents,
             rhythms: advanced.length
               ? (s.rhythms ?? []).map((r) =>
@@ -939,6 +951,7 @@ export const useDataStore = create<DataState>()(
         }),
 
       setOwner: (horseId, name) => {
+        proprioDuJour.delete(horseId);
         const s = get();
         const c = changerProprio(s, horseId, name, localToday(), () => id("pers"));
         const hadPerson = new Set((s.people ?? []).map((p) => p.id));
@@ -1002,7 +1015,22 @@ export const useDataStore = create<DataState>()(
         if (!nom || !h) return () => {};
         const proprio = role === "proprietaire";
         const avant = (s.horseLinks ?? []).filter((l) => l.horseId === horseId);
-        const undo = proprio !== (cleClient(h.ownerName ?? "") === cleClient(nom)) ? get().setOwner(horseId, proprio ? nom : null) : undefined;
+        const cle = cleClient(nom);
+        const jour = localToday();
+        const recu = proprioDuJour.get(horseId);
+        let undo: (() => void) | undefined;
+        if (proprio !== (cleClient(h.ownerName ?? "") === cle)) {
+          if (!proprio && recu?.cle === cle && recu.jour === jour) {
+            // Le rôle reçu aujourd'hui : on défait ce changement, le passé ne bouge pas.
+            recu.undo();
+            proprioDuJour.delete(horseId);
+            undo = () => proprioDuJour.set(horseId, { cle, jour, undo: get().setOwner(horseId, nom) });
+          } else {
+            const u = get().setOwner(horseId, proprio ? nom : null);
+            if (proprio) proprioDuJour.set(horseId, { cle, jour, undo: u });
+            undo = () => (proprioDuJour.delete(horseId), u());
+          }
+        }
         // Le propriétaire se lit dans ownerName : aucun lien « proprietaire » noté ne le contredit.
         set((st) => ({ horseLinks: avecLien((st.horseLinks ?? []).filter((l) => !(proprio && l.horseId === horseId && l.role === "proprietaire")), personId, horseId, proprio ? null : role) }));
         // Annuler : les liens de ce cheval comme avant, et son propriétaire d'avant.
