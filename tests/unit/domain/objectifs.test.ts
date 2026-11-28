@@ -87,11 +87,22 @@ describe("caViseDuMois : un chiffre par mois, sinon le départ", () => {
     expect(caViseDuMois({ objectifs: list }, "2026-12", 2000)).toBe(4200);
   });
 
-  it("poser rien retire la ligne du mois : le départ revient", () => {
-    const list = poserCa(poserCa([], "2026-11", 3500, ids()), "2026-11", null);
-    expect(list).toEqual([]);
-    expect(caViseDuMois({ objectifs: list }, "2026-11", 2000)).toBe(2000);
-    expect(poserCa([ligne({ id: "a", kind: "ca", cible: 10, sort: 0 })], "2026-11", 0)).toEqual([]);
+  it("poser rien garde une ligne sans cible : « pas de chiffre ce mois-ci », même avec un départ", () => {
+    const nouvelId = ids();
+    const list = poserCa(poserCa([], "2026-11", 3500, nouvelId), "2026-11", null, nouvelId);
+    expect(list).toEqual([{ id: "obj-1000-1", mois: "2026-11", kind: "ca", sort: 0 }]);
+    expect(caViseDuMois({ objectifs: list }, "2026-11", 2000)).toBe(0);
+    expect(caViseDuMois({ objectifs: list }, "2026-12", 2000)).toBe(2000);
+    expect(poserCa([ligne({ id: "a", kind: "ca", cible: 10, sort: 0 })], "2026-11", 0)).toEqual([{ id: "a", mois: "2026-11", kind: "ca", sort: 0 }]);
+    // Sans ligne : une ligne sans cible est posée ; déjà sans cible : rien ne change.
+    expect(poserCa([], "2026-11", null, ids())).toEqual([{ id: "obj-1000-1", mois: "2026-11", kind: "ca", sort: 0 }]);
+    expect(poserCa(list, "2026-11", 0)).toBe(list);
+    // Poser à nouveau un chiffre remplit cette ligne.
+    expect(poserCa(list, "2026-11", 4000)).toEqual([{ id: "obj-1000-1", mois: "2026-11", kind: "ca", cible: 4000, sort: 0 }]);
+  });
+
+  it("une ligne sans cible l'emporte sur le départ et rend 0", () => {
+    expect(caViseDuMois({ objectifs: [ligne({ id: "a", kind: "ca", sort: 0 })] }, "2026-11", 2000)).toBe(0);
   });
 
   it("un chiffre illisible ne change rien", () => {
@@ -231,6 +242,20 @@ describe("les réducteurs : une nouvelle liste à chaque geste", () => {
     expect(r.list.filter((o) => o.mois === "2026-10")).toHaveLength(4);
     // Une seconde fois : rien de neuf.
     expect(recopier(r.list, "2026-10", "2026-11", ["cours", "balade"], nouvelId).n).toBe(0);
+  });
+
+  it("recopier ne reprend que ce qui a une cible ; un « pas de chiffre » du mois d'arrivée prend le chiffre repris", () => {
+    const nouvelId = ids();
+    const sansChiffre = poserCa([], "2026-10", null, nouvelId);
+    const r0 = recopier(sansChiffre, "2026-10", "2026-11", [], nouvelId);
+    expect(r0.n).toBe(0);
+    expect(r0.list).toBe(sansChiffre);
+
+    let list = poserCa([], "2026-10", 3000, nouvelId);
+    list = poserCa(list, "2026-11", null, nouvelId);
+    const r = recopier(list, "2026-10", "2026-11", [], nouvelId);
+    expect(r.n).toBe(1);
+    expect(r.list.filter((o) => o.mois === "2026-11")).toEqual([{ id: "obj-1000-3", mois: "2026-11", kind: "ca", cible: 3000, sort: 0 }]);
   });
 });
 

@@ -40,9 +40,14 @@ export function ventesDuMois(data: Pick<StableData, "seances">, mois: string, pr
 /** La ligne du chiffre d'affaires du mois (la première s'il y en a deux). */
 const ligneCa = (list: Objectif[], mois: string) => list.filter((o) => o.mois === mois && o.kind === "ca").sort(parOrdre)[0];
 
-/** Le chiffre d'affaires visé ce mois-là : la ligne du mois, sinon `depart` (le réglage). 0 = pas d'objectif. */
+/**
+ * Le chiffre d'affaires visé ce mois-là : la ligne du mois, sinon `depart`
+ * (le réglage). Une ligne sans cible dit « pas de chiffre ce mois-ci » et
+ * l'emporte sur le départ. 0 = pas d'objectif.
+ */
 export function caViseDuMois(data: Pick<StableData, "objectifs">, mois: string, depart: number): number {
-  return ligneCa(data.objectifs ?? [], mois)?.cible ?? depart;
+  const l = ligneCa(data.objectifs ?? [], mois);
+  return l ? (l.cible ?? 0) : depart;
 }
 
 /**
@@ -84,10 +89,22 @@ export function tenus(data: Pick<StableData, "objectifs" | "seances">, mois: str
 /** Le rang suivant dans le mois (le chiffre d'affaires garde 0). */
 const rangSuivant = (list: Objectif[], mois: string) => list.reduce((m, o) => (o.mois === mois && (o.sort ?? 0) > m ? o.sort : m), 0) + 1;
 
-/** Pose le chiffre visé du mois ; vide ou 0 retire la ligne (le réglage de départ revient). N'écrit que ce mois. */
+/**
+ * Pose le chiffre visé du mois. Vide ou 0 : une ligne sans cible, « pas de
+ * chiffre ce mois-ci », qui l'emporte sur le réglage de départ. N'écrit que ce mois.
+ */
 export function poserCa(list: Objectif[], mois: string, cible: number | null, nouvelId: () => string = idParDefaut): Objectif[] {
   const l = ligneCa(list, mois);
-  if (cible === null || cible <= 0) return list.filter((o) => !(o.mois === mois && o.kind === "ca"));
+  if (cible === null || cible <= 0) {
+    if (!l) return [...list, { id: nouvelId(), mois, kind: "ca", sort: 0 }];
+    if (l.cible === undefined) return list;
+    return list.map((o) => {
+      if (o.id !== l.id) return o;
+      const sans = { ...o };
+      delete sans.cible;
+      return sans;
+    });
+  }
   if (!Number.isFinite(cible)) return list;
   if (l) return list.map((o) => (o.id === l.id ? { ...o, cible } : o));
   return [...list, { id: nouvelId(), mois, kind: "ca", cible, sort: 0 }];
@@ -131,22 +148,34 @@ export function retirer(list: Objectif[], id: string): Objectif[] {
 
 /**
  * Reprend dans `vers` le chiffre visé et les ventes de `de`, jamais les
- * tâches. Ce qui existe déjà dans `vers` (le chiffre, une vente de la même
- * prestation) est sauté, comme une vente dont la prestation n'est plus
- * active (`actives` : leurs identifiants ; comptée dans `retirees`). Garde
- * la cible et le rang. Rend le nombre créé.
+ * tâches, et seulement ce qui a une cible (un « pas de chiffre » ne se
+ * reprend pas). Ce qui existe déjà dans `vers` (un chiffre posé, une vente
+ * de la même prestation) est sauté, comme une vente dont la prestation
+ * n'est plus active (`actives` : leurs identifiants ; comptée dans
+ * `retirees`). Un « pas de chiffre » de `vers` prend le chiffre repris.
+ * Garde la cible et le rang. Rend le nombre repris.
  */
 export function recopier(list: Objectif[], de: string, vers: string, actives: Iterable<string>, nouvelId: () => string = idParDefaut): { list: Objectif[]; n: number; retirees: number } {
   const ok = new Set(actives);
+  const aCible = (o: Objectif) => typeof o.cible === "number" && o.cible > 0;
   const cle = (o: Objectif) => (o.kind === "ca" ? "ca" : `vente:${o.prestationId ?? ""}`);
-  const pris = new Set(list.filter((o) => o.mois === vers && o.kind !== "tache").map(cle));
+  const pris = new Set(list.filter((o) => o.mois === vers && o.kind !== "tache" && (o.kind !== "ca" || aCible(o))).map(cle));
   const neufs: Objectif[] = [];
   let retirees = 0;
-  for (const o of list.filter((x) => x.mois === de && x.kind !== "tache").sort(parOrdre)) {
+  let caVide: string | undefined;
+  let caRepris: number | undefined;
+  for (const o of list.filter((x) => x.mois === de && x.kind !== "tache" && aCible(x)).sort(parOrdre)) {
     if (pris.has(cle(o))) continue;
     pris.add(cle(o));
     if (o.kind === "vente" && !ok.has(o.prestationId ?? "")) {
       retirees++;
+      continue;
+    }
+    // Un « pas de chiffre » déjà posé dans `vers` : il prend la cible, pas de seconde ligne.
+    const vide = o.kind === "ca" ? ligneCa(list, vers) : undefined;
+    if (vide) {
+      caVide = vide.id;
+      caRepris = o.cible;
       continue;
     }
     const copie: Objectif = { id: nouvelId(), mois: vers, kind: o.kind, sort: o.sort };
@@ -154,5 +183,7 @@ export function recopier(list: Objectif[], de: string, vers: string, actives: It
     if (o.cible !== undefined) copie.cible = o.cible;
     neufs.push(copie);
   }
-  return { list: neufs.length ? [...list, ...neufs] : list, n: neufs.length, retirees };
+  const base = caVide ? list.map((o) => (o.id === caVide ? { ...o, cible: caRepris } : o)) : list;
+  const n = neufs.length + (caVide ? 1 : 0);
+  return { list: n ? [...base, ...neufs] : list, n, retirees };
 }

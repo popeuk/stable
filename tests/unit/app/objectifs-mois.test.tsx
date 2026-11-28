@@ -102,13 +102,16 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     expect(bouton(ca, /^Modifier$/)).toBeTruthy();
   });
 
-  it("fixer le chiffre n'écrit que ce mois ; vide le retire ; Échap annule ; un texte faux ne fait rien", async () => {
+  it("fixer le chiffre n'écrit que ce mois ; Échap annule ; un texte faux ne fait rien ; vide dit « pas de chiffre », même avec un départ ; le focus revient", async () => {
+    useSettingsStore.setState({ objectiveCa: 300 });
     await monter();
-    await clic(bouton(carte(), /^Fixer le chiffre du mois$/));
+    await clic(bouton(carte(), /^Modifier$/));
     const champ = carte().querySelector<HTMLInputElement>('input[aria-label="Chiffre d’affaires visé"]')!;
     expect(champ.placeholder).toBe("ex. 3500");
+    expect(champ.value).toBe("300");
     await taper(champ, "3 500");
     await clic(bouton(carte(), /^Enregistrer$/));
+    expect(document.activeElement).toBe(bouton(carte(), /^Modifier$/));
     expect(objectifs()).toEqual([expect.objectContaining({ mois: "2026-11", kind: "ca", cible: 3500 })]);
     expect(net(carte().querySelector(".da-obj-fig small")?.textContent)).toBe("sur 3 500 € visés");
     expect(carte().querySelector<HTMLElement>(".da-obj-barre i")!.style.width).toBe("12%");
@@ -119,13 +122,27 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     await taper(c2, "9000");
     await touche(c2, "Escape");
     expect(objectifs()[0].cible).toBe(3500);
+    expect(document.activeElement).toBe(bouton(carte(), /^Modifier$/));
+
+    // Illisible ou négatif : rien n'est écrit, le champ reste ouvert.
+    await clic(bouton(carte(), /^Modifier$/));
+    const cx = carte().querySelector<HTMLInputElement>(".da-obj-montant")!;
+    for (const faux of ["abc", "-200", "12,5,3x"]) {
+      await taper(cx, faux);
+      await touche(cx, "Enter");
+      expect(objectifs()[0].cible).toBe(3500);
+      expect(carte().querySelector(".da-obj-montant")).toBe(cx);
+    }
+    await touche(cx, "Escape");
 
     await clic(bouton(carte(), /^Modifier$/));
     const c3 = carte().querySelector<HTMLInputElement>(".da-obj-montant")!;
     await taper(c3, "");
     await touche(c3, "Enter");
-    expect(objectifs()).toEqual([]);
+    expect(objectifs()).toEqual([{ id: expect.any(String), mois: "2026-11", kind: "ca", sort: 0 }]);
     expect(net(carte().querySelector(".da-obj-fig small")?.textContent)).toBe("réalisés ce mois-ci");
+    expect(carte().querySelector(".da-obj-barre")).toBeNull();
+    expect(document.activeElement).toBe(bouton(carte(), /^Fixer le chiffre du mois$/));
   });
 
   it("les ventes : compteur, « {done} sur [−] {cible} [+] », reste et déjà prévues, atteint et de plus", async () => {
@@ -181,6 +198,31 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     expect(objectifs()).toEqual([expect.objectContaining({ id: "v1", cible: 10 })]);
   });
 
+  it("« Annuler » ne remet pas une vente si la prestation en a déjà repris une ce mois-ci, et le dit", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(new Date(`${TODAY}T10:00:00`));
+    useDataStore.setState({ objectifs: [obj({ id: "v1", prestationId: "pr-cours", cible: 10 })] });
+    await monter();
+    await clic(bouton(lignesVente()[0], /^Retirer l'objectif Cours particulier$/));
+    const undo = useUiStore.getState().toast!.undo!;
+    await act(async () => useDataStore.setState({ objectifs: [obj({ id: "v9", prestationId: "pr-cours", cible: 4 })] }));
+    await act(async () => {
+      undo();
+      useUiStore.getState().dismiss();
+      vi.advanceTimersByTime(1);
+    });
+    expect(objectifs().map((o) => o.id)).toEqual(["v9"]);
+    expect(net(useUiStore.getState().toast?.html)).toBe("Cette prestation a déjà un objectif ce mois-ci : il est gardé.");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${TODAY}T10:00:00`));
+  });
+
+  it("une vente sans cible n'est pas atteinte", async () => {
+    useDataStore.setState({ objectifs: [obj({ id: "v1", prestationId: "pr-cours" })] });
+    await monter();
+    expect(texte()).toContain("0 sur 1 atteint");
+  });
+
   it("les tâches : phrase vide, « {faites} sur {total} », case à cocher, titre barré, retrait avec « Annuler »", async () => {
     await monter();
     expect(texte()).toContain("Aucune tâche importante pour ce mois.");
@@ -212,11 +254,27 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     const b = bouton(carte(), /^Reprendre les objectifs d'octobre \(2\)$/);
     expect(b).toBeTruthy();
     await clic(b);
+    expect(net(useUiStore.getState().toast?.html)).toBe("2 objectifs repris d'octobre.");
     const nov = objectifs().filter((o) => o.mois === "2026-11");
     expect(nov.map((o) => [o.kind, o.cible])).toEqual([
       ["ca", 3000],
       ["vente", 12],
     ]);
+    expect(bouton(carte(), /^Reprendre les objectifs/)).toBeUndefined();
+  });
+
+  it("le nombre ne compte que le chiffre posé et les ventes d'une prestation active ; à 0, pas de bouton ; un « pas de chiffre » ne remplit pas le mois", async () => {
+    useDataStore.setState({
+      objectifs: [
+        obj({ id: "c0", mois: "2026-10", kind: "ca", sort: 0 }),
+        obj({ id: "v0", mois: "2026-10", prestationId: "pr-cours", cible: 12 }),
+        obj({ id: "v1", mois: "2026-10", prestationId: "pr-vieux", cible: 3, sort: 2 }),
+        obj({ id: "c1", mois: "2026-11", kind: "ca", sort: 0 }),
+      ],
+    });
+    await monter();
+    expect(bouton(carte(), /^Reprendre les objectifs d'octobre \(1\)$/)).toBeTruthy();
+    await act(async () => useDataStore.setState({ objectifs: [obj({ id: "c0", mois: "2026-10", kind: "ca", sort: 0 }), obj({ id: "v1", mois: "2026-10", prestationId: "pr-vieux", cible: 3 })] }));
     expect(bouton(carte(), /^Reprendre les objectifs/)).toBeUndefined();
   });
 

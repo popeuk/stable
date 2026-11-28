@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Ic, eur } from "@/components/carnet/ui";
 import { FeuilleObjectif } from "@/components/bs/feuille-objectif";
 import { esc } from "@/components/bs/ui";
@@ -10,10 +10,10 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { usePeriodStore } from "@/stores/period-store";
 import { useUiStore } from "@/stores/ui-store";
 import { monthBreakdown } from "@/lib/domain/ticket";
-import { caViseDuMois, changerCible, cocher, objectifsDuMois, poserCa, recopier, retirer, ventesDuMois } from "@/lib/domain/objectifs";
+import { caViseDuMois, changerCible, cocher, objectifFait, objectifsDuMois, poserCa, recopier, retirer, ventesDuMois } from "@/lib/domain/objectifs";
 import type { Objectif } from "@/lib/domain/types";
 import { addMonths, periodKey } from "@/lib/utils/period";
-import { lireMontant, montantEnTexte, montantOuZero, saisieMontant } from "@/lib/utils/montant";
+import { lireMontant, montantEnTexte, montantOuZero } from "@/lib/utils/montant";
 
 /**
  * Les objectifs du mois actif du Suivi (repris de l'app du Clos,
@@ -31,8 +31,19 @@ const nomDuMois = (mois: string) => {
 /** « de novembre », « d’octobre ». */
 const deNom = (nom: string) => `${/^[aeiouy]/i.test(nom) ? "d’" : "de "}${nom}`;
 const ecrire = (f: (list: Objectif[]) => Objectif[]) => useDataStore.setState((s) => ({ objectifs: f(s.objectifs ?? []) }));
-/** Remet un objectif retiré (le « Annuler » du message), s'il n'est pas déjà revenu. */
-const remettre = (o: Objectif) => ecrire((l) => (l.some((x) => x.id === o.id) ? l : [...l, o]));
+/**
+ * Remet un objectif retiré (le « Annuler » du message), s'il n'est pas déjà
+ * revenu. Une vente dont la prestation a déjà repris une vente ce mois-là
+ * n'est pas remise (ce serait un doublon) : faux.
+ */
+const remettre = (o: Objectif): boolean => {
+  const l = useDataStore.getState().objectifs ?? [];
+  if (l.some((x) => x.id === o.id)) return true;
+  if (o.kind === "vente" && l.some((x) => x.mois === o.mois && x.kind === "vente" && x.prestationId === o.prestationId)) return false;
+  useDataStore.setState({ objectifs: [...l, o] });
+  return true;
+};
+const aCible = (o: Objectif) => typeof o.cible === "number" && o.cible > 0;
 
 export function ObjectifsMois() {
   const data = useDataStore();
@@ -57,23 +68,28 @@ export function ObjectifsMois() {
     const p = o.prestationId ? prests.get(o.prestationId) : undefined;
     return p && p.active ? p.label : "Prestation retirée";
   };
-  const atteintes = ventes.filter((v) => ventesDuMois(data, mois, v.prestationId ?? "").done >= (v.cible ?? 0)).length;
+  const atteintes = ventes.filter((v) => objectifFait(v, data)).length;
 
   const tout = data.objectifs ?? [];
-  const moisVide = !tout.some((o) => o.mois === mois);
-  const aReprendre = tout.some((o) => o.mois === avant && o.kind === "ca") ? 1 : 0;
-  const nAvant = aReprendre + objectifsDuMois(data, avant).filter((o) => o.kind === "vente").length;
+  // Un « pas de chiffre » posé (ligne ca sans cible) ne remplit pas le mois.
+  const moisVide = !tout.some((o) => o.mois === mois && (o.kind !== "ca" || aCible(o)));
+  // Ce que la reprise reprendrait vraiment : le chiffre posé, les ventes avec une cible d'une prestation active.
+  const actives = new Set((data.prestations ?? []).filter((p) => p.active).map((p) => p.id));
+  const caAvant = tout.some((o) => o.mois === avant && o.kind === "ca" && aCible(o)) ? 1 : 0;
+  const nAvant = caAvant + objectifsDuMois(data, avant).filter((o) => o.kind === "vente" && aCible(o) && actives.has(o.prestationId ?? "")).length;
 
   const retirerAvecRetour = (o: Objectif, quoi: string) => {
     ecrire((l) => retirer(l, o.id));
-    say(`Objectif retiré : <strong>${esc(quoi)}</strong>.`, () => remettre(o));
+    say(`Objectif retiré : <strong>${esc(quoi)}</strong>.`, () => {
+      // Le bouton « Annuler » ferme le message juste après : le nouveau passe ensuite.
+      if (!remettre(o)) setTimeout(() => say("Cette prestation a déjà un objectif ce mois-ci : il est gardé."), 0);
+    });
   };
   const reprendre = () => {
-    const actives = (data.prestations ?? []).filter((p) => p.active).map((p) => p.id);
     const r = recopier(useDataStore.getState().objectifs ?? [], avant, mois, actives);
     useDataStore.setState({ objectifs: r.list });
     const laisses = r.retirees ? ` ${r.retirees} prestation${r.retirees > 1 ? "s" : ""} retirée${r.retirees > 1 ? "s" : ""}, laissée${r.retirees > 1 ? "s" : ""} de côté.` : "";
-    say(`${r.n} objectif${r.n > 1 ? "s" : ""} repris de ${esc(nomDuMois(avant))}.${laisses}`);
+    say(`${r.n} objectif${r.n > 1 ? "s" : ""} repris ${esc(deNom(nomDuMois(avant)))}.${laisses}`);
   };
 
   return (
@@ -155,12 +171,24 @@ export function ObjectifsMois() {
 function ChiffreDuMois({ mois, fait, cible }: { mois: string; fait: number; cible: number }) {
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState("");
+  // Après Enregistrer, Entrée ou Échap, le focus revient sur « Modifier » / « Fixer le chiffre du mois ».
+  const lien = useRef<HTMLButtonElement>(null);
+  const rendre = useRef(false);
+  useEffect(() => {
+    if (edit || !rendre.current) return;
+    rendre.current = false;
+    lien.current?.focus();
+  }, [edit]);
+  const fermer = () => {
+    rendre.current = true;
+    setEdit(false);
+  };
   const enregistrer = () => {
     const t = v.trim();
     const x = t === "" ? null : lireMontant(t);
     if (t !== "" && (x === null || x < 0)) return;
     ecrire((l) => poserCa(l, mois, x));
-    setEdit(false);
+    fermer();
   };
   return (
     <div className="da-obj-ca">
@@ -183,13 +211,13 @@ function ChiffreDuMois({ mois, fait, cible }: { mois: string; fait: number; cibl
             aria-label="Chiffre d’affaires visé"
             value={v}
             autoFocus
-            onChange={(e) => setV(saisieMontant(e.target.value))}
+            onChange={(e) => setV(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
                 enregistrer();
               }
-              if (e.key === "Escape") setEdit(false);
+              if (e.key === "Escape") fermer();
             }}
           />
           <span aria-hidden="true">€</span>
@@ -202,6 +230,7 @@ function ChiffreDuMois({ mois, fait, cible }: { mois: string; fait: number; cibl
           <p>Seul le réalisé compte : chaque prestation validée fait avancer la barre.</p>
           <button
             type="button"
+            ref={lien}
             onClick={() => {
               setV(cible > 0 ? montantEnTexte(cible) : "");
               setEdit(true);
