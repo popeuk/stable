@@ -18,6 +18,9 @@ import { montantEnTexte, montantOuZero } from "@/lib/utils/montant";
 import { useFeuille } from "@/components/bs/feuille";
 import { heure } from "@/lib/utils/heure";
 import { nbAValider } from "@/lib/domain/compte-auto";
+import { lireEcheance, poserEcheance, type Echeance } from "@/lib/domain/echeance";
+import { addDays } from "@/lib/domain/care";
+import { jourLabel } from "@/components/bs/seance-form";
 
 /**
  * Le tableau de l'équipe : des colonnes (À faire, En cours, Fait), des
@@ -317,6 +320,7 @@ function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const t = (data.tasks ?? []).find((x) => x.id === id);
   const [item, setItem] = useState("");
   const [comment, setComment] = useState("");
+  const [autreJour, setAutreJour] = useState(false);
   const ref = useFeuille(onClose, { verrou: true });
   if (!t) return null;
   const st = useDataStore.getState;
@@ -328,6 +332,15 @@ function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
     const v = { tasks: s.tasks, sharedExpenses: s.sharedExpenses };
     return () => useDataStore.setState(v);
   };
+  const today = localToday();
+  const ech = lireEcheance(t);
+  const poser = (e: Echeance) => {
+    const undo = snap();
+    upd(poserEcheance(t, e));
+    say(e.date ? `Échéance : ${esc(jourLabel(e.date, today))}${e.start ? `, à ${esc(heure(e.start))}` : ""}` : "Plus de date pour cette tâche.", undo);
+  };
+  const demain = addDays(today, 1);
+  const surMesure = !!ech.date && ech.date !== today && ech.date !== demain;
   const addItem = () => {
     if (!item.trim()) return;
     upd({ checklist: [...t.checklist, { id: crypto.randomUUID(), text: item.trim(), done: false }] });
@@ -374,6 +387,41 @@ function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
                 </button>
               ))}
             </div>
+            <p className="k jr-k">Quand ?</p>
+            <div className="chips">
+              <button type="button" className={`chip${!ech.date ? " on" : ""}`} aria-pressed={!ech.date} onClick={() => { setAutreJour(false); if (ech.date) poser({ date: null, start: null, end: null }); }}>
+                Sans date
+              </button>
+              <button type="button" className={`chip${ech.date === today ? " on" : ""}`} aria-pressed={ech.date === today} onClick={() => { setAutreJour(false); poser({ ...ech, date: today }); }}>
+                Aujourd’hui
+              </button>
+              <button type="button" className={`chip${ech.date === demain ? " on" : ""}`} aria-pressed={ech.date === demain} onClick={() => { setAutreJour(false); poser({ ...ech, date: demain }); }}>
+                Demain
+              </button>
+              <button type="button" className={`chip${surMesure || autreJour ? " on" : ""}`} aria-pressed={surMesure || autreJour} onClick={() => setAutreJour(true)}>
+                Autre jour
+              </button>
+            </div>
+            {(surMesure || autreJour) && (
+              <input type="date" className="input" aria-label="Autre jour" value={ech.date ?? today} onChange={(e) => e.target.value && poser({ ...ech, date: e.target.value })} style={{ marginTop: 8 }} />
+            )}
+            {ech.date && (
+              <>
+                <p className="k jr-k">À quelle heure ?</p>
+                <div className="chips">
+                  <input type="time" className="input" aria-label="Heure" value={ech.start ?? ""} onChange={(e) => poser({ ...ech, start: e.target.value || null })} style={{ width: "auto" }} />
+                  <button type="button" className={`chip${!ech.start ? " on" : ""}`} aria-pressed={!ech.start} onClick={() => ech.start && poser({ ...ech, start: null })}>
+                    Sans heure
+                  </button>
+                </div>
+              </>
+            )}
+            {t.kind === "rdv" && ech.start && (
+              <>
+                <p className="k jr-k">Jusqu’à</p>
+                <input type="time" className="input" aria-label="Jusqu’à" value={ech.end ?? ""} onChange={(e) => poser({ ...ech, end: e.target.value || null })} style={{ width: "auto" }} />
+              </>
+            )}
             <p className="k jr-k">Étiquettes</p>
             <div className="chips">
               {LABELS.map((l) => (
