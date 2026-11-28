@@ -102,15 +102,18 @@ Choisir selon sens, cheval_id, mensuel :
 - `tarifs` (formule vers prix publié) : pas de place directe (`Tariffs` de Stable est un autre objet : pension, cours_collectif, cours_individuel, entrainement). Servirait à renseigner `Horse.pension`, voir pièges.
 - `places_libres`, `prochaine_arrivee` : pas de place (I-053).
 
-### clos_objectifs : PAS DE PLACE
-- kind 'ca' : le seul équivalent est le réglage `objectiveCa` (un seul chiffre, pas par mois ; `stores/settings-store.ts`). Importer la cible du mois en cours seulement ; l'historique mois par mois est perdu.
-- kind 'vente' (prestation + cible) et 'tache' (title, done_at) : aucun champ dans StableData (inventaire I-078 et I-079, « absente », ordre 2). À reprendre après création du champ, par exemple `objectifs?: {id, mois, kind, prestationId?, cible?, title?, doneAt?, sort}`.
+### clos_objectifs : REPRIS (liste `objectifs`, 28 novembre 2026)
+- Chaque ligne devient un `Objectif` (`lib/domain/types.ts`, `lib/domain/objectifs.ts`) d'identifiant `clos-objectifs-<id du Clos>` : `mois` (AAAA-MM), `kind`, `prestationId` (la prestation reprise), `cible`, `title`, `doneAt` (l'horodatage du Clos tel quel), `sort`, `createdBy`. `created_at` n'a pas de place. `cible` et `sort` sont écrits en nombres (Supabase rend `numeric` en texte).
+- kind 'ca' : tous les mois vont dans la liste, cible arrondie à l'euro ; celui du mois en cours fixe aussi le réglage de départ `objectiveCa`. Une ligne sans cible est laissée de côté.
+- kind 'vente' : cible arrondie à l'entier ; une prestation non reprise ou une cible ≤ 0 est laissée de côté.
+- kind 'tache' : une tâche sans titre est laissée de côté.
+- Doublons (deux 'ca' le même mois, deux 'vente' du même mois et de la même prestation) : la première par `sort` puis `id` est gardée, l'autre comptée « doublon ». Un mois mal formé ou une sorte inconnue : laissé de côté. Le rapport compte les objectifs repris par sorte, sans titre de tâche.
 
 ### clos_demandes : PAS DE PLACE
 - Les « demandes » de Stable (`lib/account/demandes.ts`, page /demandes) sont celles du formulaire du site, côté serveur, pas un tableau StableData. I-086 « absente ». Prévoir un champ (par exemple `demandesNotees?: {id, recuLe, canal, objet, nom?, devenuClient, notes?}`) avant d'importer.
 
 ### Ce qui n'a aucune place aujourd'hui (liste)
-objectifs 'vente' et 'tache' ; objectifs 'ca' des mois passés ; demandes notées ; `places_libres`, `prochaine_arrivee` ; `tarifs` publiés par formule ; rôle du cheval (club, demi-pension) hors de `pensionType` ; `clos_bilan_taches` ; `clos_audits` ; e-mails de `clos_team` ; `updated_at`, `rev` d'origine ; `done_at` des cartes et des objectifs.
+demandes notées ; `places_libres`, `prochaine_arrivee` ; `tarifs` publiés par formule ; rôle du cheval (club, demi-pension) hors de `pensionType` ; `clos_bilan_taches` ; `clos_audits` ; e-mails de `clos_team` ; `updated_at`, `rev` d'origine ; `done_at` des cartes.
 
 ## 3. Les boutons « Exporter les prestations (JSON) » et « Importer l'ancien planning »
 

@@ -109,7 +109,13 @@ export const JEU: SourceClos = {
     { id: "i9999999-0000-4000-8000-000000000003", title: "Ranger la sellerie", due_at: "2026-12-01", done_at: null, notes: null, for_who: null, created_by: null, created_at: "2026-11-16T09:00:00Z", list_id: LISTE, sort: 3, labels: null, checklist: null, comments: null },
   ],
   ecurie: { id: 1, capacite: 14, places_libres: 2, prochaine_arrivee: "janvier", tarifs: { "Pension écurie active": 420 }, reponses: { "critere-essai": "Des balades le dimanche." }, tva: { equitation: 5.5 } },
-  objectifs: [{ id: "j0000000-0000-4000-8000-000000000001", mois: "2026-11", kind: "vente", prestation_id: "equitation", cible: 60, title: null, done_at: null, sort: 1, created_by: null }],
+  objectifs: [
+    { id: "j0000000-0000-4000-8000-000000000001", mois: "2026-11", kind: "vente", prestation_id: "equitation", cible: 60, title: null, done_at: null, sort: 1, created_by: null },
+    // Le chiffre d'un mois passé : repris dans la liste, pas dans le réglage ; cible et ordre revenus en texte (numeric).
+    { id: "j0000000-0000-4000-8000-000000000002", mois: "2026-10", kind: "ca", prestation_id: null, cible: "3000", title: null, done_at: null, sort: "0", created_by: null },
+    // Une tâche importante cochée.
+    { id: "j0000000-0000-4000-8000-000000000003", mois: "2026-11", kind: "tache", prestation_id: null, cible: null, title: "Commander le foin pour l'hiver", done_at: "2026-11-15T09:00:00+00:00", sort: 2, created_by: "Vérane" },
+  ],
   demandes: [{ id: "k0000000-0000-4000-8000-000000000001", recu_le: "2026-11-20", canal: "facebook", objet: "pension", nom: "Inconnue", devenu_client: false, notes: null, created_by: null }],
 };
 

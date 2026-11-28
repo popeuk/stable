@@ -5,6 +5,7 @@ import type {
   Horse,
   HorseLink,
   LienRole,
+  Objectif,
   Participant,
   Payment,
   PensionContrat,
@@ -205,6 +206,7 @@ export function ecurieNeuve(maintenant: Date): StableData & { autopilotDismissed
     tasks: [],
     actions: [],
     payments: [],
+    objectifs: [],
     autopilotDismissed: [],
     postesCommuns: POSTES_VERSION,
     revenueCategories: demo.revenueCategories,
@@ -242,6 +244,7 @@ const ID = {
   soin: (id: string) => `clos-soins-${id}`,
   liste: (id: string) => `clos-listes-${id}`,
   tache: (id: string) => `clos-taches-${id}`,
+  objectif: (id: string) => `clos-objectifs-${id}`,
 };
 /** Une clé lisible pour un identifiant tiré d'un nom (« Hugo L. » vers « hugo-l »). */
 const slug = (n: string) => cleNom(n).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "x";
@@ -943,16 +946,84 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     const sans = (estObjet(tarifs) ? Object.keys(tarifs).length : 0) + (nombre(ecurie.places_libres) !== null ? 1 : 0) + (texte(ecurie.prochaine_arrivee) ? 1 : 0);
     if (sans) c.sansPlace.push({ table: "clos_ecurie", nombre: sans });
   }
-  const objectifs = lignes("clos_objectifs", src.objectifs as ObjectifClos[], (r) => [r.id]);
-  let objectifsSansPlace = 0;
-  for (const o of objectifs) {
-    const cible = nombre(o.cible);
-    if (o.kind === "ca" && texte(o.mois) === moisCourant && cible !== null && cible > 0 && settings.objectiveCa === undefined) {
-      settings.objectiveCa = Math.round(cible);
-      c.compter("objectiveCa");
-    } else objectifsSansPlace++;
+  /* ---- Les objectifs du mois (lib/domain/objectifs) ---- */
+  // Dans l'ordre du Clos (sort, puis id) : un doublon garde la première ligne.
+  const objectifsClos = lignes("clos_objectifs", src.objectifs as ObjectifClos[], (r) => [r.id]).sort(
+    (a, b) => (nombre(a.sort) ?? 0) - (nombre(b.sort) ?? 0) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0),
+  );
+  const objectifs: Objectif[] = [];
+  const dejaVus = new Set<string>();
+  const parSorte = { ca: 0, vente: 0, tache: 0 };
+  for (const o of objectifsClos) {
+    // Le rapport ne porte que l'identifiant : jamais le titre d'une tâche.
+    const laisser = (raison: string) => c.laisser("clos_objectifs", raison, o.id);
+    const mois = texte(o.mois);
+    if (!mois || !/^\d{4}-(0[1-9]|1[0-2])$/.test(mois)) {
+      laisser("mois illisible");
+      continue;
+    }
+    const kind = texte(o.kind);
+    const obj: Objectif = { id: ID.objectif(o.id), mois, kind: "tache", sort: nombre(o.sort) ?? 0 };
+    if (kind === "ca") {
+      // Le chiffre visé, arrondi à l'euro ; au Clos, une ligne sans cible n'existe pas.
+      const cible = Math.round(nombre(o.cible) ?? 0);
+      if (cible <= 0) {
+        laisser("chiffre d'affaires sans cible");
+        continue;
+      }
+      if (dejaVus.has(`ca|${mois}`)) {
+        laisser("doublon");
+        continue;
+      }
+      dejaVus.add(`ca|${mois}`);
+      Object.assign(obj, { kind: "ca", cible });
+    } else if (kind === "vente") {
+      const prestationId = texte(o.prestation_id) ? prestaDe.get(texte(o.prestation_id)!) : undefined;
+      if (!prestationId) {
+        laisser("prestation non reprise");
+        continue;
+      }
+      // Un nombre de ventes : un entier, au moins 1.
+      const cible = Math.round(nombre(o.cible) ?? 0);
+      if (cible <= 0) {
+        laisser("cible nulle ou négative");
+        continue;
+      }
+      if (dejaVus.has(`vente|${mois}|${prestationId}`)) {
+        laisser("doublon");
+        continue;
+      }
+      dejaVus.add(`vente|${mois}|${prestationId}`);
+      Object.assign(obj, { kind: "vente", prestationId, cible });
+    } else if (kind === "tache") {
+      const title = texte(o.title);
+      if (!title) {
+        laisser("tâche sans titre");
+        continue;
+      }
+      obj.title = title;
+      // L'instant où elle a été cochée, tel que le Clos l'a écrit.
+      const fait = texte(o.done_at);
+      if (fait) obj.doneAt = fait;
+    } else {
+      laisser("sorte inconnue");
+      continue;
+    }
+    const par = texte(o.created_by);
+    if (par) obj.createdBy = par;
+    objectifs.push(obj);
+    parSorte[obj.kind]++;
   }
-  if (objectifsSansPlace) c.sansPlace.push({ table: "clos_objectifs", nombre: objectifsSansPlace });
+  data.objectifs = objectifs;
+  if (parSorte.ca) c.compter("objectifsCa", parSorte.ca);
+  if (parSorte.vente) c.compter("objectifsVentes", parSorte.vente);
+  if (parSorte.tache) c.compter("objectifsTaches", parSorte.tache);
+  // Le chiffre du mois en cours reste aussi le réglage de départ (objectiveCa), comme avant la liste.
+  const caCourant = objectifs.find((o) => o.kind === "ca" && o.mois === moisCourant);
+  if (caCourant) {
+    settings.objectiveCa = caCourant.cible;
+    c.compter("objectiveCa");
+  }
   const demandes = lignes("clos_demandes", src.demandes as { id: string }[], (r) => [r.id]);
   if (demandes.length) c.sansPlace.push({ table: "clos_demandes", nombre: demandes.length });
 

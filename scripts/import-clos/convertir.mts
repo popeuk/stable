@@ -138,6 +138,10 @@ const LIBELLES: Record<string, string> = {
   reponsesAudit: "réponses de l'audit",
   payments: "paiements des mois clos (comptés payés)",
   prestationsDesSeances: "prestations créées depuis des titres de séance",
+  objectifsCa: "objectifs de chiffre d'affaires (un par mois)",
+  objectifsVentes: "objectifs de ventes par prestation",
+  objectifsTaches: "tâches importantes du mois",
+  objectiveCa: "chiffre d'affaires visé du mois en cours (réglage de départ)",
 };
 
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;

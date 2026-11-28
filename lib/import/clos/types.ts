@@ -217,7 +217,7 @@ export interface SourceClos {
   listes: ListeClos[];
   taches: TacheClos[];
   ecurie: EcurieClos | null;
-  /** clos_objectifs : seul l'objectif de chiffre d'affaires du mois en cours a une place. */
+  /** clos_objectifs : repris dans la liste des objectifs (chiffre d'affaires, ventes, tâches) ; le chiffre du mois en cours fixe aussi objectiveCa. */
   objectifs: unknown[];
   /** clos_demandes : pas de place dans Be Stable aujourd'hui. */
   demandes: unknown[];

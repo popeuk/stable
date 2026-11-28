@@ -50,6 +50,12 @@ describe("l'outil d'import du Clos", () => {
     const r = fs.readFileSync(out.rapport, "utf8");
     for (const t of ["## Repris", "## Laissé de côté", "## Sans place dans Be Stable", "## Remarques", "clos_demandes"]) expect(r).toContain(t);
     expect(r).toMatch(/- séances : 7/);
+    // Les objectifs, par sorte ; ils ne sont plus « sans place ».
+    expect(r).toContain("- objectifs de chiffre d'affaires (un par mois) : 1");
+    expect(r).toContain("- objectifs de ventes par prestation : 1");
+    expect(r).toContain("- tâches importantes du mois : 1");
+    expect(r.split("## Sans place dans Be Stable")[1]).not.toContain("clos_objectifs");
+    expect(r).not.toContain("Commander le foin");
     expect(r).toContain("ligne de démonstration");
     for (const c of JEU.clients) if (c.name && !/^cl-|^demo/.test(c.name)) expect(r).not.toContain(c.name);
     expect(r).not.toMatch(/\u2014/);

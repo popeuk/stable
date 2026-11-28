@@ -173,8 +173,10 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     expect(rapport.laisses.find((l) => l.table === "clos_pensions")?.nombre).toBe(1);
     expect(rapport.laisses.find((l) => l.table === "clos_mouvements")?.nombre).toBe(1);
     expect(rapport.laisses.find((l) => l.table === "clos_mouvements")).toMatchObject({ raison: "montant vide", exemples: ["g7777777-0000-4000-8000-000000000002"] });
-    expect(rapport.sansPlace.map((s) => s.table)).toEqual(expect.arrayContaining(["clos_objectifs", "clos_demandes"]));
-    expect(rapport.sansPlace).toEqual(expect.arrayContaining([{ table: "clos_ecurie", nombre: 3 }, { table: "clos_objectifs", nombre: 1 }, { table: "clos_demandes", nombre: 1 }]));
+    expect(rapport.sansPlace).toEqual([
+      { table: "clos_ecurie", nombre: 3 },
+      { table: "clos_demandes", nombre: 1 },
+    ]);
     // « Sans nom » ne devient pas une personne ; la séance reste, sans participant.
     expect(d.people!.some((p) => p.name === "Sans nom")).toBe(false);
     expect(d.seances!.find((s) => s.title === "Stage à la journée")!.participants).toEqual([]);
@@ -231,18 +233,87 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     expect(rapport.laisses.find((l) => l.table === "clos_client_chevaux" && l.raison === "second propriétaire")?.nombre).toBe(1);
   });
 
-  it("prend l'objectif de chiffre d'affaires du mois en cours, et lui seul", () => {
+  it("reprend les objectifs du mois : chiffre, ventes, tâches", () => {
+    const { sauvegarde, rapport } = convertirClos(JEU, NOW);
+    const x = donnees(sauvegarde);
+    const equitation = x.prestations!.find((p) => p.label === "Cours d'équitation")!.id;
+    expect(x.objectifs).toEqual([
+      { id: "clos-objectifs-j0000000-0000-4000-8000-000000000002", mois: "2026-10", kind: "ca", cible: 3000, sort: 0 },
+      { id: "clos-objectifs-j0000000-0000-4000-8000-000000000001", mois: "2026-11", kind: "vente", prestationId: equitation, cible: 60, sort: 1 },
+      { id: "clos-objectifs-j0000000-0000-4000-8000-000000000003", mois: "2026-11", kind: "tache", title: "Commander le foin pour l'hiver", doneAt: "2026-11-15T09:00:00+00:00", sort: 2, createdBy: "Vérane" },
+    ]);
+    expect(rapport.repris).toMatchObject({ objectifsCa: 1, objectifsVentes: 1, objectifsTaches: 1 });
+    // Le chiffre d'octobre n'est pas celui du mois en cours : le réglage n'en sait rien.
+    expect(reglages(sauvegarde)).toEqual({ capacity: 14 });
+    expect(rapport.repris.objectiveCa).toBeUndefined();
+    expect(rapport.sansPlace.some((s) => s.table === "clos_objectifs")).toBe(false);
+  });
+
+  it("le chiffre du mois en cours fixe aussi le réglage de départ ; les autres mois restent dans la liste", () => {
     const jeu = {
       ...JEU,
       objectifs: [
         ...JEU.objectifs,
-        { id: "obj-ca-oct", mois: "2026-10", kind: "ca", prestation_id: null, cible: 3000, title: null, done_at: null, sort: 0, created_by: null },
-        { id: "obj-ca-nov", mois: "2026-11", kind: "ca", prestation_id: null, cible: "3500", title: null, done_at: null, sort: 0, created_by: null },
+        { id: "obj-ca-nov", mois: "2026-11", kind: "ca", prestation_id: null, cible: "3500,4", title: null, done_at: null, sort: 0, created_by: null },
+        { id: "obj-ca-dec", mois: "2026-12", kind: "ca", prestation_id: null, cible: 4000, title: null, done_at: null, sort: 0, created_by: null },
       ],
     };
     const { sauvegarde, rapport } = convertirClos(jeu, NOW);
     expect(reglages(sauvegarde)).toEqual({ capacity: 14, objectiveCa: 3500 });
-    expect(rapport.sansPlace.find((s) => s.table === "clos_objectifs")?.nombre).toBe(2);
+    const ca = donnees(sauvegarde).objectifs!.filter((o) => o.kind === "ca");
+    expect(ca.map((o) => [o.mois, o.cible]).sort()).toEqual([
+      ["2026-10", 3000],
+      ["2026-11", 3500],
+      ["2026-12", 4000],
+    ]);
+    expect(rapport.repris).toMatchObject({ objectifsCa: 3, objectiveCa: 1 });
+  });
+
+  it("laisse de côté, et compte, ce qui ne tient pas ; garde la première d'un doublon", () => {
+    const vide = { prestation_id: null, cible: null, title: null, done_at: null, created_by: null };
+    const jeu = {
+      ...JEU,
+      objectifs: [
+        ...JEU.objectifs,
+        // Un doublon de la vente (même mois, même prestation), plus loin dans l'ordre : laissé.
+        { ...vide, id: "obj-v-doublon", mois: "2026-11", kind: "vente", prestation_id: "equitation", cible: 80, sort: 5 },
+        // Une cible en texte, arrondie à l'entier ; un ordre en texte, lu en nombre.
+        { ...vide, id: "obj-v-part", mois: "2026-11", kind: "vente", prestation_id: "particulier-ab12", cible: "12.6", sort: "2.5" },
+        { ...vide, id: "obj-v-zero", mois: "2026-11", kind: "vente", prestation_id: "stage-x9", cible: 0, sort: 3 },
+        { ...vide, id: "obj-v-inconnue", mois: "2026-11", kind: "vente", prestation_id: "disparue", cible: 4, sort: 4 },
+        { ...vide, id: "obj-mois", mois: "2026-1", kind: "tache", title: "Une tâche", sort: 1 },
+        { ...vide, id: "obj-t-vide", mois: "2026-11", kind: "tache", title: "   ", sort: 6 },
+        { ...vide, id: "obj-ca-nul", mois: "2026-09", kind: "ca", sort: 0 },
+        // Deux chiffres le même mois : le premier (ordre, puis id) reste.
+        { ...vide, id: "obj-ca-oct-b", mois: "2026-10", kind: "ca", cible: 2500, sort: 0 },
+        { ...vide, id: "obj-autre", mois: "2026-11", kind: "rappel", title: "?", sort: 7 },
+      ],
+    };
+    const { sauvegarde, rapport } = convertirClos(jeu, NOW);
+    const x = donnees(sauvegarde);
+    const partic = x.objectifs!.find((o) => o.id === "clos-objectifs-obj-v-part")!;
+    expect(partic).toMatchObject({ kind: "vente", prestationId: "prest-particulier", cible: 13, sort: 2.5 });
+    expect(x.objectifs!.filter((o) => o.kind === "vente").map((o) => o.cible)).toEqual([60, 13]);
+    expect(x.objectifs!.find((o) => o.kind === "ca")).toMatchObject({ mois: "2026-10", cible: 3000 });
+    const laisses = Object.fromEntries(rapport.laisses.filter((l) => l.table === "clos_objectifs").map((l) => [l.raison, l.nombre]));
+    expect(laisses).toEqual({
+      doublon: 2,
+      "cible nulle ou négative": 1,
+      "prestation non reprise": 1,
+      "mois illisible": 1,
+      "tâche sans titre": 1,
+      "chiffre d'affaires sans cible": 1,
+      "sorte inconnue": 1,
+    });
+    expect(rapport.repris).toMatchObject({ objectifsCa: 1, objectifsVentes: 2, objectifsTaches: 1 });
+    // Aucun titre de tâche dans le rapport.
+    expect(JSON.stringify(rapport)).not.toContain("Commander le foin");
+    expect(JSON.stringify(rapport)).not.toContain("Une tâche");
+    // Et l'app lit le tout sans écarter une ligne.
+    const lu = lireSauvegarde(JSON.stringify(sauvegarde), { donnees: VERSION_DONNEES, reglages: VERSION_REGLAGES });
+    expect(lu.ok).toBe(true);
+    if (!lu.ok) return;
+    expect((migrerDonnees(lu.data, lu.versionDonnees) as StableData).objectifs).toEqual(x.objectifs);
   });
 
   it("ignore les lignes de démonstration (identifiants demo-*, cl-n, h-n)", () => {
@@ -261,6 +332,9 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
 
   it("convertir deux fois donne la même sauvegarde", () => {
     expect(JSON.stringify(convertirClos(JEU, NOW).sauvegarde)).toBe(JSON.stringify(convertirClos(JEU, NOW).sauvegarde));
+    // L'ordre des lignes lues ne change pas les objectifs (tri par ordre, puis id).
+    const renverse = { ...JEU, objectifs: [...JEU.objectifs].reverse() };
+    expect(donnees(convertirClos(renverse, NOW).sauvegarde).objectifs).toEqual(d.objectifs);
   });
 
   it("part de l'écurie neuve que l'app crée (startEmpty)", () => {
@@ -286,6 +360,10 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     expect(repris.horses.every((h) => h.stays?.length === 1)).toBe(true);
     expect(repris.pensionsAu).toBe("2026-09");
     expect(repris.revenueCategories.filter((c) => c.name === "Pension")).toHaveLength(1);
+    // Les objectifs passent la validation de l'app : aucun n'est écarté, cible et ordre sont des nombres.
+    expect(repris.objectifs).toEqual(donnees(sauvegarde).objectifs);
+    expect(repris.objectifs).toHaveLength(3);
+    expect(repris.objectifs!.every((o) => typeof o.sort === "number" && (o.cible === undefined || typeof o.cible === "number"))).toBe(true);
   });
 
   it("une séance faite avec « Sans nom » garde son montant, en recette sans payeur", () => {
