@@ -42,4 +42,19 @@ describe("Feuille d'une séance : qui l'a créée, en tête", () => {
     expect(net(tete.textContent)).toContain("Créée par Vérane · modifiée par Samuel");
     expect(net(document.querySelector(".sheet .pad")!.textContent)).not.toContain("Créée par");
   });
+  it("inscrire quelqu'un : le message ne s'accorde pas d'après le prénom", async () => {
+    const s: Seance = { id: "s1", prestationId: "p1", title: "Cours collectif", participants: [], horseIds: [], date: "2099-12-03", start: "10:00", end: "11:00", status: "planned", unitPrice: 30, rev: 1 } as Seance;
+    useDataStore.setState({ seances: [s], horses: [], owners: [], people: [] } as never);
+    useUiStore.setState({ seanceId: "s1", toast: null } as never);
+    await act(async () => racine.render(createElement(SeanceSheet)));
+    const champ = document.querySelector<HTMLInputElement>('input[placeholder="Tape un nom"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(champ, "Léa");
+      champ.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => champ.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    const msg = net(useUiStore.getState().toast?.html).replace(/<[^>]+>/g, "");
+    expect(msg).toBe("Léa a sa place dans Cours collectif.");
+    expect(msg).not.toMatch(/inscrit|ajouté/);
+  });
 });

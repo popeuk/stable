@@ -122,7 +122,7 @@ function Inner({ seance }: { seance: Seance }) {
     const presence = Object.fromEntries(seance.participants.map((p) => [p.personId, estLa(p)]));
     st().validateSeance(seance.id, presence, seance.chargeAbsent);
     const total = seance.participants.length;
-    say(`${esc(seance.title)} : ${nLa === total ? (total > 1 ? "tout le monde était là" : "présent") : `${nLa} sur ${total} présent${nLa > 1 ? "s" : ""}`}, c’est compté.`, () => useDataStore.setState(snap));
+    say(`${esc(seance.title)} : ${nLa === total ? (total > 1 ? "tout le monde était là" : "présence notée") : `${nLa} présence${nLa > 1 ? "s" : ""} sur ${total}`}, c’est compté.`, () => useDataStore.setState(snap));
     close();
   }
   function saveEdit() {
@@ -225,7 +225,7 @@ function Inner({ seance }: { seance: Seance }) {
                 <span className="ini">{ini(who)}</span>
                 <span>
                   <b>{who}</b>
-                  <small>{[sur, la ? "présent" : "absent"].filter(Boolean).join(" · ")}</small>
+                  <small>{[sur, la ? "là" : "pas là"].filter(Boolean).join(" · ")}</small>
                 </span>
                 <span className={`ck${la ? " on" : ""}`} aria-hidden="true">
                   <Ic n="ck" className="" />
@@ -442,7 +442,8 @@ function Inscrire({ seance, passee }: { seance: Seance; passee: boolean }) {
     // Une séance déjà validée recompte avec le nouvel inscrit ; une séance passée pas encore validée attend « À valider ».
     const faite = seance.status === "done";
     if (faite) recompter(participants);
-    say(faite ? `<strong>${esc(v)}</strong> ajouté à ${esc(seance.title)}, c’est compté.` : `<strong>${esc(v)}</strong> inscrit à ${esc(seance.title)}.`, () => useDataStore.setState(snap));
+    // Sans accord d'après le prénom : « est dans », « a sa place ».
+    say(faite ? `<strong>${esc(v)}</strong> est dans ${esc(seance.title)}, c’est compté.` : `<strong>${esc(v)}</strong> a sa place dans ${esc(seance.title)}.`, () => useDataStore.setState(snap));
   }
   /** Ajouté après coup : la séance compte tout de suite, au prix figé, les absents restent absents. */
   function recompter(participants: Seance["participants"]) {
