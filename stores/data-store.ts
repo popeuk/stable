@@ -334,6 +334,9 @@ export function migrerDonnees(old: unknown, v: number): StableData {
   // listes manquantes valent vides. La version monte pour qu'un appareil resté
   // sur l'ancienne app n'écrive pas par-dessus (il les perdrait).
   // Version 7 (28 novembre 2026) : les objectifs du mois ; absents = liste vide, rien à convertir.
+  // Ces listes absentes valent vides, posées ici : une reprise remplace alors celles d'avant.
+  const { horseLinks = [], pensions = [], prixClients = [], objectifs = [] } = d;
+  d = { ...d, horseLinks, pensions, prixClients, objectifs };
   // Les pros extérieurs de l'équipe passent dans Les pros (décision 16), sans rien perdre.
   return avecCategoriesSysteme(prosDeLEquipe(d));
 }
@@ -1430,7 +1433,7 @@ export const useDataStore = create<DataState>()(
         set({ secours: undefined });
       },
 
-      resetToDemo: () => set({ ...buildDemoData(), autopilotDismissed: [], postesCommuns: POSTES_VERSION, pensionsAu: undefined }),
+      resetToDemo: () => set({ ...buildDemoData(), horseLinks: [], pensions: [], prixClients: [], objectifs: [], autopilotDismissed: [], postesCommuns: POSTES_VERSION, pensionsAu: undefined }),
 
       // Empty stable, keeping the default categories — the from-zero experience.
       startEmpty: () => {
@@ -1458,6 +1461,9 @@ export const useDataStore = create<DataState>()(
           tasks: [],
           actions: [],
           payments: [],
+          horseLinks: [],
+          pensions: [],
+          prixClients: [],
           objectifs: [],
           autopilotDismissed: [],
           postesCommuns: POSTES_VERSION,

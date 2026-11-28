@@ -686,7 +686,6 @@ export interface Invoice {
   provisoire?: string;
 }
 
-/** The full bundle of data the domain functions operate on. */
 /**
  * Un objectif du mois (repris des objectifs du Clos, lib/domain/objectifs) :
  * le chiffre d'affaires visé (`ca`, au plus un par mois), des ventes par
@@ -710,6 +709,7 @@ export interface Objectif {
   createdBy?: string;
 }
 
+/** The full bundle of data the domain functions operate on. */
 export interface StableData {
   horses: Horse[];
   revenues: Revenue[];

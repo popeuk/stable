@@ -61,8 +61,10 @@ describe("la version des données dans la sauvegarde", () => {
     const repris = migrerDonnees(six.data, six.versionDonnees);
     expect(repris.horses.map((h) => h.name)).toEqual(["Sirius"]);
     expect(repris.prixClients).toEqual(prixClients);
-    // Pas d'objectifs dans une donnée version 6 : les écrans lisent une liste vide (lib/domain/objectifs).
-    expect(repris.objectifs ?? []).toEqual([]);
+    // Les listes absentes d'une donnée version 6 sont posées vides.
+    expect(repris.objectifs).toEqual([]);
+    expect(repris.pensions).toEqual([]);
+    expect(repris.horseLinks).toEqual([]);
     // Une sauvegarde version 7 garde ses objectifs.
     const objectifs = [{ id: "o1", mois: "2026-11", kind: "tache", title: "Foin", sort: 1 }];
     const sept = lireSauvegarde(JSON.stringify(contenuSauvegarde({ data: { ...etat, objectifs }, settings: {}, versionDonnees: 7, versionReglages: VERSION_REGLAGES })), max);
@@ -94,6 +96,34 @@ describe("la version des données dans la sauvegarde", () => {
     v.noterVersionLue(6, 5, s, 30_000);
     expect(s.getItem("be-stable-recharge-version")).toBe("1000");
     v._oublierVersion();
+  });
+
+  it("une reprise remplace tout : les objectifs et les pensions d'avant ne survivent pas", async () => {
+    const { useDataStore } = await import("@/stores/data-store");
+    const avant = () =>
+      useDataStore.setState({
+        objectifs: [{ id: "o1", mois: "2026-11", kind: "tache", title: "Foin", sort: 1 }],
+        pensions: [{ id: "pe1", horseId: "h1", amount: 400, startDate: "2026-01-01" }] as never,
+        horseLinks: [{ id: "l1", personId: "p1", horseId: "h1", role: "cavalier" }] as never,
+        prixClients: [{ id: "px1", personId: "p1", prestationId: "cours", price: 20 }],
+      });
+    for (const version of [6, 7]) {
+      avant();
+      const lu = lireSauvegarde(JSON.stringify(contenuSauvegarde({ data: etat, settings: {}, versionDonnees: version, versionReglages: VERSION_REGLAGES })), max);
+      if (!lu.ok) throw new Error(lu.raison);
+      // La même écriture que components/bs/reprendre-sauvegarde : seules les clés rendues sont remplacées.
+      useDataStore.setState(migrerDonnees(lu.data, lu.versionDonnees));
+      const s = useDataStore.getState();
+      expect([version, s.objectifs, s.pensions, s.horseLinks, s.prixClients]).toEqual([version, [], [], [], []]);
+    }
+    avant();
+    useDataStore.getState().resetToDemo();
+    expect(useDataStore.getState().objectifs).toEqual([]);
+    expect(useDataStore.getState().pensions).toEqual([]);
+    avant();
+    useDataStore.getState().startEmpty();
+    expect(useDataStore.getState().objectifs).toEqual([]);
+    expect(useDataStore.getState().prixClients).toEqual([]);
   });
 
   it("le store ne réécrit jamais par-dessus des données plus récentes que lui", async () => {

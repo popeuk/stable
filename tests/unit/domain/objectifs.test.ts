@@ -94,6 +94,18 @@ describe("caViseDuMois : un chiffre par mois, sinon le départ", () => {
     expect(poserCa([ligne({ id: "a", kind: "ca", cible: 10, sort: 0 })], "2026-11", 0)).toEqual([]);
   });
 
+  it("un chiffre illisible ne change rien", () => {
+    const list = poserCa([], "2026-11", 3500, ids());
+    expect(poserCa(list, "2026-11", Number.NaN)).toBe(list);
+    expect(poserCa(list, "2026-11", Number.POSITIVE_INFINITY)).toBe(list);
+  });
+
+  it("l'identifiant par défaut porte l'horodatage, un rang et du hasard", () => {
+    const [a, b] = [poserCa([], "2026-11", 1)[0].id, poserCa([], "2026-11", 1)[0].id];
+    expect(a).toMatch(/^obj-\d+-\d+[a-z0-9]+$/);
+    expect(a).not.toBe(b);
+  });
+
   it("la ligne posée a sort 0 et l'identifiant donné", () => {
     expect(poserCa([], "2026-11", 3500, ids())).toEqual([{ id: "obj-1000-1", mois: "2026-11", kind: "ca", cible: 3500, sort: 0 }]);
   });
@@ -181,6 +193,7 @@ describe("les réducteurs : une nouvelle liste à chaque geste", () => {
     expect(changerCible(list, "obj-1000-1", 61)[0].cible).toBe(61);
     expect(changerCible(list, "obj-1000-1", 0)).toBe(list);
     expect(changerCible(list, "obj-1000-1", -3)).toBe(list);
+    expect(changerCible(list, "inconnu", 12)).toBe(list);
     expect(list[0].cible).toBe(60);
   });
 
@@ -205,8 +218,9 @@ describe("les réducteurs : une nouvelle liste à chaque geste", () => {
     list = ajouterVente(list, "2026-10", "balade", 8, nouvelId);
     list = ajouterTache(list, "2026-10", "Foin", nouvelId);
     list = ajouterVente(list, "2026-11", "balade", 10, nouvelId);
-    const r = recopier(list, "2026-10", "2026-11", nouvelId);
+    const r = recopier(list, "2026-10", "2026-11", ["cours", "balade"], nouvelId);
     expect(r.n).toBe(2);
+    expect(r.retirees).toBe(0);
     const nov = r.list.filter((o) => o.mois === "2026-11");
     expect(nov.map((o) => [o.kind, o.prestationId, o.cible])).toEqual([
       ["vente", "balade", 10],
@@ -216,7 +230,30 @@ describe("les réducteurs : une nouvelle liste à chaque geste", () => {
     expect(nov.every((o) => o.kind !== "tache" && !o.doneAt)).toBe(true);
     expect(r.list.filter((o) => o.mois === "2026-10")).toHaveLength(4);
     // Une seconde fois : rien de neuf.
-    expect(recopier(r.list, "2026-10", "2026-11", nouvelId).n).toBe(0);
+    expect(recopier(r.list, "2026-10", "2026-11", ["cours", "balade"], nouvelId).n).toBe(0);
+  });
+});
+
+describe("une prestation retirée", () => {
+  // « balade » n'existe plus (supprimée) et « stage » est en pause : aucune n'est active.
+  const actives = ["cours"];
+  const nouvelId = ids();
+  let list = poserCa([], "2026-10", 3000, nouvelId);
+  list = ajouterVente(list, "2026-10", "cours", 60, nouvelId);
+  list = ajouterVente(list, "2026-10", "balade", 8, nouvelId);
+  list = ajouterVente(list, "2026-10", "stage", 2, nouvelId);
+
+  it("recopier ne reprend pas ses ventes et les compte à part", () => {
+    const r = recopier(list, "2026-10", "2026-11", actives, nouvelId);
+    expect(r.n).toBe(2);
+    expect(r.retirees).toBe(2);
+    expect(r.list.filter((o) => o.mois === "2026-11").map((o) => o.prestationId ?? o.kind)).toEqual(["ca", "cours"]);
+  });
+
+  it("sa ligne compte dans le total sans être tenue, même sans aucune séance", () => {
+    const seances = [seance("2026-10-03", "done", [{ present: true }])];
+    expect(tenus({ objectifs: list, seances }, "2026-10")).toEqual({ tenus: 0, total: 3 });
+    expect(objectifFait(list.find((o) => o.prestationId === "balade")!, { seances })).toBe(false);
   });
 });
 
@@ -228,10 +265,19 @@ describe("la validation des objectifs à la lecture", () => {
     expect(n.data.objectifs).toEqual(objectifs);
   });
 
-  it("écarte une ligne au mois mal formé ou au genre inconnu", () => {
-    const objectifs = [ligne({ id: "a", kind: "tache", title: "Foin" }), { ...ligne({ id: "b", kind: "tache" }), mois: "2026-11-01" }, { ...ligne({ id: "c", kind: "tache" }), kind: "autre" }];
+  it("écarte une ligne au mois mal formé, au genre inconnu, sans rang, sans texte ou à la cible fausse", () => {
+    const objectifs = [
+      ligne({ id: "a", kind: "tache", title: "Foin" }),
+      { ...ligne({ id: "b", kind: "tache", title: "Foin" }), mois: "2026-11-01" },
+      { ...ligne({ id: "c", kind: "tache", title: "Foin" }), kind: "autre" },
+      { ...ligne({ id: "d", kind: "tache", title: "Foin" }), sort: "1" },
+      ligne({ id: "e", kind: "tache" }),
+      ligne({ id: "f", kind: "vente", prestationId: "cours", cible: 0 }),
+      { ...ligne({ id: "g", kind: "ca" }), cible: "3500" },
+      ligne({ id: "h", kind: "ca" }),
+    ];
     const n = nettoyer({ horses: [], objectifs });
-    expect(n.problemes).toEqual(["2 lignes dans les objectifs du mois"]);
-    expect((n.data.objectifs as Objectif[]).map((o) => o.id)).toEqual(["a"]);
+    expect(n.problemes).toEqual(["6 lignes dans les objectifs du mois"]);
+    expect((n.data.objectifs as Objectif[]).map((o) => o.id)).toEqual(["a", "h"]);
   });
 });

@@ -98,7 +98,7 @@ function ligneLisible(liste: string, x: unknown): boolean {
     case "prixClients":
       return typeof x.personId === "string" && typeof x.prestationId === "string" && estNombre(x.price);
     case "objectifs":
-      return typeof x.mois === "string" && /^\d{4}-\d{2}$/.test(x.mois) && ["ca", "vente", "tache"].includes(x.kind as string);
+      return typeof x.mois === "string" && /^\d{4}-\d{2}$/.test(x.mois) && estNombre(x.sort) && (x.kind === "tache" ? typeof x.title === "string" : ["ca", "vente"].includes(x.kind as string) && (x.cible === undefined || (estNombre(x.cible) && (x.cible as number) > 0)));
     case "invoices":
       return typeof x.number === "string" && Array.isArray(x.lines) && Array.isArray(x.revenueIds ?? []);
     default:

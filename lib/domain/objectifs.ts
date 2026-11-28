@@ -14,8 +14,8 @@ import type { Objectif, StableData } from "@/lib/domain/types";
  */
 
 let compteur = 0;
-/** obj-<horodatage>-<n> ; les essais passent leur propre générateur. */
-const idParDefaut = () => `obj-${Date.now()}-${++compteur}`;
+/** obj-<horodatage>-<n><hasard>, comme le magasin ; les essais passent leur propre générateur. */
+const idParDefaut = () => `obj-${Date.now()}-${++compteur}${Math.random().toString(36).slice(2, 8)}`;
 
 const parOrdre = (a: Objectif, b: Objectif) => (a.sort ?? 0) - (b.sort ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -87,7 +87,8 @@ const rangSuivant = (list: Objectif[], mois: string) => list.reduce((m, o) => (o
 /** Pose le chiffre visé du mois ; vide ou 0 retire la ligne (le réglage de départ revient). N'écrit que ce mois. */
 export function poserCa(list: Objectif[], mois: string, cible: number | null, nouvelId: () => string = idParDefaut): Objectif[] {
   const l = ligneCa(list, mois);
-  if (cible === null || !Number.isFinite(cible) || cible <= 0) return list.filter((o) => !(o.mois === mois && o.kind === "ca"));
+  if (cible === null || cible <= 0) return list.filter((o) => !(o.mois === mois && o.kind === "ca"));
+  if (!Number.isFinite(cible)) return list;
   if (l) return list.map((o) => (o.id === l.id ? { ...o, cible } : o));
   return [...list, { id: nouvelId(), mois, kind: "ca", cible, sort: 0 }];
 }
@@ -109,7 +110,7 @@ export function ajouterTache(list: Objectif[], mois: string, title: string, nouv
 
 /** La nouvelle cible (valeur absolue) ; moins de 1 est refusé (même liste). */
 export function changerCible(list: Objectif[], id: string, cible: number): Objectif[] {
-  if (!Number.isFinite(cible) || cible < 1) return list;
+  if (!Number.isFinite(cible) || cible < 1 || !list.some((o) => o.id === id)) return list;
   return list.map((o) => (o.id === id ? { ...o, cible: o.kind === "vente" ? Math.round(cible) : cible } : o));
 }
 
@@ -131,19 +132,27 @@ export function retirer(list: Objectif[], id: string): Objectif[] {
 /**
  * Reprend dans `vers` le chiffre visé et les ventes de `de`, jamais les
  * tâches. Ce qui existe déjà dans `vers` (le chiffre, une vente de la même
- * prestation) est sauté. Garde la cible et le rang. Rend le nombre créé.
+ * prestation) est sauté, comme une vente dont la prestation n'est plus
+ * active (`actives` : leurs identifiants ; comptée dans `retirees`). Garde
+ * la cible et le rang. Rend le nombre créé.
  */
-export function recopier(list: Objectif[], de: string, vers: string, nouvelId: () => string = idParDefaut): { list: Objectif[]; n: number } {
+export function recopier(list: Objectif[], de: string, vers: string, actives: Iterable<string>, nouvelId: () => string = idParDefaut): { list: Objectif[]; n: number; retirees: number } {
+  const ok = new Set(actives);
   const cle = (o: Objectif) => (o.kind === "ca" ? "ca" : `vente:${o.prestationId ?? ""}`);
   const pris = new Set(list.filter((o) => o.mois === vers && o.kind !== "tache").map(cle));
   const neufs: Objectif[] = [];
+  let retirees = 0;
   for (const o of list.filter((x) => x.mois === de && x.kind !== "tache").sort(parOrdre)) {
     if (pris.has(cle(o))) continue;
     pris.add(cle(o));
+    if (o.kind === "vente" && !ok.has(o.prestationId ?? "")) {
+      retirees++;
+      continue;
+    }
     const copie: Objectif = { id: nouvelId(), mois: vers, kind: o.kind, sort: o.sort };
     if (o.prestationId !== undefined) copie.prestationId = o.prestationId;
     if (o.cible !== undefined) copie.cible = o.cible;
     neufs.push(copie);
   }
-  return { list: neufs.length ? [...list, ...neufs] : list, n: neufs.length };
+  return { list: neufs.length ? [...list, ...neufs] : list, n: neufs.length, retirees };
 }
