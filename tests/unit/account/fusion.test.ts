@@ -32,3 +32,49 @@ describe("la fusion de deux copies", () => {
     expect(fusionner3(t({}), JSON.stringify({ state: {}, version: 4 }), t({}), false)).toBeNull();
   });
 });
+
+describe("la montée des données de 6 à 7 (28 novembre 2026)", () => {
+  const v = (version: number, state: Record<string, unknown>) => JSON.stringify({ state, version });
+  const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
+  const objectif = { id: "o1", mois: "2026-11", kind: "tache", title: "Foin", sort: 1 };
+
+  it("departager fusionne une 6 et une 7 : le travail des deux côtés reste, la 7 et ses objectifs aussi", async () => {
+    const { departager } = await import("@/lib/account/departager");
+    const base = v(6, { horses: [h("a")], horseLinks: [] });
+    // L'appareil A a ouvert la nouvelle app (migrée en 7) et ajouté un cheval et un objectif.
+    const locale = v(7, { horses: [h("a"), h("b")], horseLinks: [], objectifs: [objectif] });
+    // L'appareil B, resté en 6, a ajouté un autre cheval depuis.
+    const distant = v(6, { horses: [h("a"), h("c")], horseLinks: [] });
+    for (const [modifieL, modifieD] of [
+      ["2026-11-28T10:00:00Z", "2026-11-28T09:00:00Z"],
+      ["2026-11-28T09:00:00Z", "2026-11-28T10:00:00Z"],
+    ]) {
+      const r = departager("be-stable-data", { clair: locale, modifie: modifieL, vu: true }, { clair: distant, modifie: modifieD }, base);
+      expect(r.fusion).toBe(true);
+      const x = JSON.parse(r.clair);
+      expect(x.version).toBe(7);
+      expect(ids(x.state.horses).sort()).toEqual(["a", "b", "c"]);
+      expect(x.state.objectifs).toEqual([objectif]);
+    }
+  });
+
+  it("la base peut être d'une autre version : une 7 lue face à une 6 garde les objectifs que la 6 ne connaît pas", () => {
+    const base = v(7, { horses: [h("a")], objectifs: [objectif] });
+    const locale = v(6, { horses: [h("a"), h("b")] });
+    const distant = v(7, { horses: [h("a")], objectifs: [objectif] });
+    const x = JSON.parse(fusionner3(base, locale, distant, true)!);
+    expect(x.version).toBe(7);
+    expect(ids(x.state.horses)).toEqual(["a", "b"]);
+    expect(x.state.objectifs).toEqual([objectif]);
+  });
+
+  it("une 5 contre une 7 : pas de fusion, la copie la plus récente gagne comme avant", async () => {
+    const { departager } = await import("@/lib/account/departager");
+    const base = v(5, { horses: [h("a")] });
+    const locale = v(7, { horses: [h("a"), h("b")], objectifs: [] });
+    const distant = v(5, { horses: [h("a"), h("c")] });
+    expect(fusionner3(base, locale, distant, true)).toBeNull();
+    const r = departager("be-stable-data", { clair: locale, modifie: "2026-11-28T10:00:00Z", vu: true }, { clair: distant, modifie: "2026-11-28T09:00:00Z" }, base);
+    expect(r).toEqual({ gagnant: "locale", clair: locale, fusion: false });
+  });
+});

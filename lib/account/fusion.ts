@@ -55,8 +55,17 @@ export function fusionner3(base: string, locale: string, distant: string, localG
     const b = JSON.parse(base) as J;
     const l = JSON.parse(locale) as J;
     const r = JSON.parse(distant) as J;
-    // Deux versions du format de données différentes : pas de fusion fine.
-    if (objet(l) && objet(r) && l.version !== r.version) return null;
+    const vl = objet(l) && typeof l.version === "number" ? l.version : -1;
+    const vr = objet(r) && typeof r.version === "number" ? r.version : -1;
+    if (objet(l) && objet(r) && vl !== vr) {
+      // Deux formats différents : pas de fusion fine, sauf dès la 6 (une version ne fait
+      // qu'ajouter des listes). Une liste que l'ancienne ne connaît pas y vaut celle de la base.
+      if (vl < 6 || vr < 6) return null;
+      const bas = vl < vr ? l : r;
+      const bs = objet(b) && objet(b.state) ? b.state : {};
+      if (objet(bas.state)) for (const k in bs) if (!(k in bas.state) && Array.isArray(bs[k])) bas.state[k] = bs[k];
+      return JSON.stringify({ ...(valeur(b, l, r, localGagne) as object), version: Math.max(vl, vr) });
+    }
     return JSON.stringify(valeur(b, l, r, localGagne));
   } catch {
     return null;
