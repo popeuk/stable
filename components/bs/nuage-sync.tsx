@@ -6,17 +6,14 @@ import { canalDeLEcurie, ecouterChangements, envoyer, lireDrapeau, signalerMorce
 import { useDataStore } from "@/stores/data-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useUiStore } from "@/stores/ui-store";
-import { localToday } from "@/lib/utils/local-date";
 
 /** Les factures faites sans réseau reçoivent leur numéro dès que le serveur répond (question 18, réponse A). */
 async function numeroterLesProvisoires() {
   const st = useDataStore.getState();
   if (!st.hydrated || !(st.invoices ?? []).some((i) => i.provisoire)) return;
   try {
-    const { numerotees: n, retirees } = await st.numeroterEnAttente(localToday());
-    // Le message se compose dans lib/domain/numeros, chargé à la demande (hors du paquet de l'Accueil).
-    const dit = (await import("@/lib/domain/numeros")).messageRetourReseau(n, retirees);
-    if (dit) useUiStore.getState().say(dit);
+    // La numérotation et son message passent par lib/domain/numeros, chargé à la demande (hors du paquet de l'Accueil).
+    await (await import("@/lib/domain/numeros")).numeroterAuRetour(st, useUiStore.getState().say);
   } catch {
     // Pas pu l'enregistrer (téléphone plein) : elle reste provisoire, le bandeau de place le dit.
   }

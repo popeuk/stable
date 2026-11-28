@@ -1,6 +1,7 @@
 import type { Invoice } from "@/lib/domain/types";
 import { prochainNumero, recettesFacturees } from "@/lib/domain/factures-base";
 import { esc } from "@/lib/utils/esc";
+import { localToday } from "@/lib/utils/local-date";
 
 /**
  * Les factures « à numéroter » (question 18, réponse A de Samuel) : avec un
@@ -91,7 +92,17 @@ export function messageRetiree(r: ProvisoireRetiree): string {
   return `Ce mois de ${esc(r.facture.payer)} a déjà été facturé sur ton autre appareil, n° ${n} : la facture provisoire est retirée.${reste}`;
 }
 
-/** Ce que dit l'app au retour du réseau (components/bs/nuage-sync) : les factures numérotées, puis celles retirées ("" : rien à dire). */
+/** Au retour du réseau (components/bs/nuage-sync) : les factures provisoires reçoivent leur numéro, et l'app le dit. */
+export async function numeroterAuRetour(
+  st: { numeroterEnAttente(today: string): Promise<{ numerotees: Invoice[]; retirees: ProvisoireRetiree[] }> },
+  say: (texte: string) => void,
+): Promise<void> {
+  const { numerotees, retirees } = await st.numeroterEnAttente(localToday());
+  const dit = messageRetourReseau(numerotees, retirees);
+  if (dit) say(dit);
+}
+
+/** Ce que dit l'app au retour du réseau : les factures numérotées, puis celles retirées ("" : rien à dire). */
 export function messageRetourReseau(n: { number: string }[], retirees: ProvisoireRetiree[]): string {
   return [
     ...(n.length ? [n.length > 1 ? `Le réseau est revenu : <strong>${n.length} factures</strong> ont reçu leur numéro.` : `Le réseau est revenu : la facture a reçu le n° <strong>${n[0].number}</strong>.`] : []),

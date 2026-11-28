@@ -372,7 +372,7 @@ export async function relu(nom: string, v: string | null): Promise<string | null
   if (a?.tri) return v;
   try {
     // La refusion (lib/account/departager) se charge à la demande, seulement quand une écriture a été mise de côté.
-    if (a?.bloquee !== undefined && v !== null) v = await (await charger(() => import("@/lib/account/departager"))).refusionner(a, v, (f) => coffre!.ecrire(nom, f));
+    if (a?.bloquee !== undefined) v = await (await charger(() => import("@/lib/account/departager"))).refusionner(a, v, (f) => coffre!.ecrire(nom, f));
   } catch {
     // La fusion n'a pas pu se charger (déjà signalé) : l'écran relit ce qui est arrivé.
   } finally {
@@ -539,13 +539,9 @@ export async function envoyer(): Promise<void> {
     const clair = await coffre.lire(nom);
     if (clair === null) continue;
     const contenu = await pourServeur(clair);
-    // Pas parti (format pas annoncé, compression ratée) : il attend, sans « à jour ».
-    if (!contenu) {
-      refuse = true;
-      continue;
-    }
-    // Refusé tel quel juste avant : renvoyer la même chose ne servirait à rien. La taille est celle de ce qui part.
-    if (refusTient(e.refus, contenu)) {
+    // Pas parti (format pas annoncé, compression ratée : il attend, sans « à jour »), ou refusé tel quel
+    // juste avant : renvoyer la même chose ne servirait à rien. La taille est celle de ce qui part.
+    if (!contenu || refusTient(e.refus, contenu)) {
       refuse = true;
       continue;
     }

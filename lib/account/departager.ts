@@ -48,8 +48,8 @@ export function departager(
  * arrive pendant l'écriture, on recommence avec elle. Rend ce que l'écran doit
  * charger (`v` tel quel si la fusion n'est pas possible).
  */
-export async function refusionner(a: { base?: string | null; bloquee?: string }, v: string, ecrire: (v: string) => Promise<void>): Promise<string> {
-  for (let b; a.base && (b = a.bloquee) !== undefined; ) {
+export async function refusionner(a: { base?: string | null; bloquee?: string }, v: string | null, ecrire: (v: string) => Promise<void>): Promise<string | null> {
+  for (let b; a.base && v !== null && (b = a.bloquee) !== undefined; ) {
     a.bloquee = undefined;
     const f = fusionner3(a.base, b, v, true);
     if (f === null) break;
