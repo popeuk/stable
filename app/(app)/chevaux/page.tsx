@@ -31,6 +31,7 @@ import { useTitreOnglet } from "@/components/bs/titre-onglet";
 import { echeance } from "@/lib/utils/heure";
 import { adresseClient } from "@/lib/adresse-client";
 import { FACTURATION, QUATRE_PARTIES } from "@/lib/fonctions";
+import { CavaliersEnPetit } from "@/components/bs/fiche-cheval-liens";
 import { EcurieTete } from "@/components/bs/ecurie-tete";
 import { Chiffres } from "@/components/da/tete-verte";
 import "@/app/carnet/client.css";
@@ -680,6 +681,7 @@ function Chevaux({ bascule }: { bascule: React.ReactNode }) {
       <span style={{ minWidth: 0 }}>
         <b>{h.name}</b>
         <small>{[h.isArchived && h.exitDate ? `parti le ${new Date(h.exitDate + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}` : "", formule(h), h.ownerName].filter(Boolean).join(" · ")}</small>
+        <CavaliersEnPetit data={data} horseId={h.id} />
       </span>
       <NetPill v={nets[h.id] ?? 0} />
     </Link>
@@ -735,6 +737,7 @@ function Chevaux({ bascule }: { bascule: React.ReactNode }) {
                     <Face horse={h} />
                     {h.name}
                   </Link>
+                  <CavaliersEnPetit data={data} horseId={h.id} />
                 </td>
                 <td className="m">{formule(h)}</td>
                 <td className="m">{h.ownerName ?? ""}</td>

@@ -26,6 +26,7 @@ import { FicheHaut } from "@/components/da/fiche-haut";
 import { Onglets } from "@/components/da/onglets";
 import { adresseClient } from "@/lib/adresse-client";
 import { prenomDe } from "@/lib/domain/clients";
+import { SesCavaliersEtPensions } from "@/components/bs/fiche-cheval-liens";
 
 /**
  * La fiche d'un cheval : son portrait qui respire, puis le ticket du mois
@@ -334,6 +335,7 @@ function Ticket({ horse }: { horse: Horse }) {
             {carnet}
           </div>
         </div>
+        <SesCavaliersEtPensions horseId={horse.id} />
         <Identite key={horse.id} horse={horse} />
         {leave}
         <div className="end" />
@@ -407,6 +409,7 @@ function Ticket({ horse }: { horse: Horse }) {
           ]}
         />
         <div role="tabpanel">{panels[seg]}</div>
+        <SesCavaliersEtPensions horseId={horse.id} />
         <Identite key={horse.id} horse={horse} />
         {leave}
         <div className="end" />
@@ -432,7 +435,8 @@ function Ticket({ horse }: { horse: Horse }) {
         />
       </div>
       <div role="tabpanel">{panels[seg]}</div>
-      <Identite key={horse.id} horse={horse} />
+      <SesCavaliersEtPensions horseId={horse.id} />
+        <Identite key={horse.id} horse={horse} />
       {leave}
       <div className="end" />
     </Ecran>
