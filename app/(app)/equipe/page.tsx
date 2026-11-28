@@ -124,15 +124,65 @@ function Equipe() {
   // Un rendez-vous passé n'est pas « en retard » : il a eu lieu.
   const isLate = (t: TeamTask) => t.kind !== "rdv" && !!t.due && t.due.slice(0, 10) < today && !isDone(t);
 
-  const card = (t: TeamTask) => {
+  // Le dedans d'une carte, partagé par la carte et sa copie qui suit le doigt.
+  const contenu = (t: TeamTask) => {
     const late = isLate(t);
     const done = t.checklist.filter((c) => c.done).length;
+    return (
+      <>
+          {t.labels.length > 0 && (
+            <span className="jr-tags">
+              {t.labels.map((l) => (
+                <span key={l} className="jr-tag">
+                  {l}
+                </span>
+              ))}
+            </span>
+          )}
+          <b>{t.title}</b>
+          {pourPar(t) && <small className="jr-par">{pourPar(t)}</small>}
+          <span className="jr-meta">
+            {t.due && (
+              <span className={late ? "jr-late" : ""}>
+                <Ic n="clock" className="" />
+                {dueLabel(t.due, today)}
+                {late ? ", en retard" : ""}
+              </span>
+            )}
+            {t.checklist.length > 0 && (
+              <span>
+                <Ic n="list" className="" />
+                {done}/{t.checklist.length}
+              </span>
+            )}
+            {t.comments.length > 0 && (
+              <span>
+                <Bulle />
+                {t.comments.length}
+              </span>
+            )}
+            {t.cost ? <span className={isDone(t) ? "out" : ""}>{sg(-t.cost)}</span> : null}
+            <span className="jr-ws">
+              {t.forWho.map((w) => (
+                <span key={w} className="jr-who" title={w}>
+                  {ini(w)}
+                </span>
+              ))}
+            </span>
+          </span>
+      </>
+    );
+  };
+
+  // La copie qui suit le doigt, hors du tableau pour ne pas l'agrandir.
+  const prise = doigt.vue ? tasks.find((t) => t.id === doigt.vue!.id) : undefined;
+
+  const card = (t: TeamTask) => {
     return (
       <button
         key={t.id}
         type="button"
-        className={`jr-t${isDone(t) ? " jr-done" : ""}${drag === t.id ? " drag" : ""}${doigt.vue?.id === t.id ? " doigt" : ""}`}
-        style={doigt.vue?.id === t.id ? { transform: `translate(${doigt.vue.dx}px, ${doigt.vue.dy}px)` } : undefined}
+        className={`jr-t${isDone(t) ? " jr-done" : ""}${drag === t.id || doigt.vue?.id === t.id ? " drag" : ""}`}
         onClick={() => {
           if (doigt.clicAvale()) return;
           setOpen(t.id);
@@ -149,46 +199,7 @@ function Equipe() {
           setOver(null);
         }}
       >
-        {t.labels.length > 0 && (
-          <span className="jr-tags">
-            {t.labels.map((l) => (
-              <span key={l} className="jr-tag">
-                {l}
-              </span>
-            ))}
-          </span>
-        )}
-        <b>{t.title}</b>
-        {pourPar(t) && <small className="jr-par">{pourPar(t)}</small>}
-        <span className="jr-meta">
-          {t.due && (
-            <span className={late ? "jr-late" : ""}>
-              <Ic n="clock" className="" />
-              {dueLabel(t.due, today)}
-              {late ? ", en retard" : ""}
-            </span>
-          )}
-          {t.checklist.length > 0 && (
-            <span>
-              <Ic n="list" className="" />
-              {done}/{t.checklist.length}
-            </span>
-          )}
-          {t.comments.length > 0 && (
-            <span>
-              <Bulle />
-              {t.comments.length}
-            </span>
-          )}
-          {t.cost ? <span className={isDone(t) ? "out" : ""}>{sg(-t.cost)}</span> : null}
-          <span className="jr-ws">
-            {t.forWho.map((w) => (
-              <span key={w} className="jr-who" title={w}>
-                {ini(w)}
-              </span>
-            ))}
-          </span>
-        </span>
+        {contenu(t)}
       </button>
     );
   };
@@ -323,6 +334,20 @@ function Equipe() {
         <div className="end" />
       </div>
       {open && <TaskSheet id={open} onClose={() => setOpen(null)} />}
+      {doigt.vue &&
+        prise &&
+        createPortal(
+          <div className="carnet carnet-portal">
+            <div
+              className={`jr-t doigt${isDone(prise) ? " jr-done" : ""}`}
+              aria-hidden="true"
+              style={{ position: "fixed", left: doigt.vue.left, top: doigt.vue.top, width: doigt.vue.width }}
+            >
+              {contenu(prise)}
+            </div>
+          </div>,
+          document.body,
+        )}
     </Screen>
   );
 }

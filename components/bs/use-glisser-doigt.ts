@@ -3,8 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as PE, type RefObject } from "react";
 import { BORD_PX, pas, APPUI_LONG_MS, type EtatGlisser, type EvGlisser } from "@/lib/glisser";
 
-/** Ce que l'écran dessine pendant un glisser au doigt. */
-export type VueGlisser = { id: string; dx: number; dy: number; col: string | null };
+/**
+ * Ce que l'écran dessine pendant un glisser au doigt : la copie de la carte,
+ * en position fixe (gauche, haut, largeur en px de la fenêtre), et la
+ * colonne sous le doigt.
+ */
+export type VueGlisser = { id: string; left: number; top: number; width: number; col: string | null };
 
 /** Pas du défilement automatique du tableau, par image. */
 const PAS_DEFILE_PX = 12;
@@ -28,12 +32,19 @@ export function useGlisserDoigt({
   onLacher: (id: string, listId: string) => void;
 }) {
   const etat = useRef<EtatGlisser>({ phase: "repos" });
-  const origine = useRef({ x: 0, y: 0, sl: 0, pointeur: -1 });
+  // Point d'appui, cadre de la carte touchée, doigt suivi, bout du tableau.
+  const origine = useRef({ x: 0, y: 0, left: 0, top: 0, width: 0, pointeur: -1, max: 0 });
   const minuterie = useRef<ReturnType<typeof setTimeout> | null>(null);
   const image = useRef<number | null>(null);
   const avaleClic = useRef(false);
+  const oubli = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lacher = useRef(onLacher);
   const [vue, setVue] = useState<VueGlisser | null>(null);
+
+  function oublier() {
+    if (oubli.current) clearTimeout(oubli.current);
+    oubli.current = null;
+  }
 
   function arreter() {
     if (minuterie.current) clearTimeout(minuterie.current);
@@ -42,23 +53,27 @@ export function useGlisserDoigt({
     image.current = null;
   }
 
-  // Le doigt près d'un bord du tableau : il défile seul, 12 px par image.
+  // Le doigt près d'un bord du tableau : il défile seul, 12 px par image,
+  // sans dépasser le bout relevé au début du glisser. La boucle s'arrête au
+  // bout ou loin des bords ; le prochain mouvement du doigt la relance.
   function defiler() {
-    if (typeof requestAnimationFrame !== "function") return;
+    if (image.current != null || typeof requestAnimationFrame !== "function") return;
     const tic = () => {
+      image.current = null;
       const e = etat.current;
-      if (e.phase !== "glisse") return;
       const b = plateau.current;
-      if (b) {
-        const r = b.getBoundingClientRect();
-        if (r.width > 0) {
-          const avant = b.scrollLeft;
-          if (e.x < r.left + BORD_PX) b.scrollLeft -= PAS_DEFILE_PX;
-          else if (e.x > r.right - BORD_PX) b.scrollLeft += PAS_DEFILE_PX;
-          if (b.scrollLeft !== avant) envoi.current({ k: "bouge", x: e.x, y: e.y, t: Date.now(), col: colSous(e.x, e.y) });
-        }
-      }
-      image.current = requestAnimationFrame(tic);
+      if (e.phase !== "glisse" || !b) return;
+      const r = b.getBoundingClientRect();
+      if (r.width <= 0) return;
+      const sens = e.x < r.left + BORD_PX ? -1 : e.x > r.right - BORD_PX ? 1 : 0;
+      if (!sens) return;
+      const avant = b.scrollLeft;
+      const apres = Math.min(origine.current.max, Math.max(0, avant + sens * PAS_DEFILE_PX));
+      if (apres === avant) return;
+      b.scrollLeft = apres;
+      envoi.current({ k: "bouge", x: e.x, y: e.y, t: Date.now(), col: colSous(e.x, e.y) });
+      // Ce « bouge » a pu déjà relancer la boucle : une seule image à la fois.
+      if (image.current == null) image.current = requestAnimationFrame(tic);
     };
     image.current = requestAnimationFrame(tic);
   }
@@ -68,13 +83,15 @@ export function useGlisserDoigt({
     const apres = pas(avant, ev);
     etat.current = apres;
     if (apres.phase === "glisse") {
+      const o = origine.current;
       if (avant.phase !== "glisse") {
         navigator.vibrate?.(10);
         avaleClic.current = true;
-        defiler();
+        const b = plateau.current;
+        o.max = b ? Math.max(0, b.scrollWidth - b.clientWidth) : 0;
       }
-      const sl = plateau.current?.scrollLeft ?? 0;
-      setVue({ id: apres.id, dx: apres.x - origine.current.x + (sl - origine.current.sl), dy: apres.y - origine.current.y, col: apres.col });
+      setVue({ id: apres.id, left: o.left + apres.x - o.x, top: o.top + apres.y - o.y, width: o.width, col: apres.col });
+      defiler();
       return;
     }
     if (apres.phase === "repos") {
@@ -82,7 +99,11 @@ export function useGlisserDoigt({
       if (avant.phase === "glisse") {
         setVue(null);
         // Le clic qui suit le lâcher est avalé ; s'il ne vient pas, on oublie.
-        setTimeout(() => (avaleClic.current = false), 600);
+        oublier();
+        oubli.current = setTimeout(() => {
+          oubli.current = null;
+          avaleClic.current = false;
+        }, 600);
         if (ev.k === "haut" && avant.col) lacher.current(avant.id, avant.col);
       }
     }
@@ -137,15 +158,23 @@ export function useGlisserDoigt({
     return () => b.removeEventListener("touchmove", f);
   }, [actif, plateau]);
 
-  useEffect(() => () => arreter(), []);
+  useEffect(
+    () => () => {
+      arreter();
+      oublier();
+    },
+    [],
+  );
 
   /** À poser sur chaque carte. */
   const surCarte = (id: string) => ({
     onPointerDown: (e: PE<HTMLElement>) => {
       if (!actif || e.pointerType !== "touch" || e.isPrimary === false) return;
       if (etat.current.phase !== "repos") return;
+      oublier();
       avaleClic.current = false;
-      origine.current = { x: e.clientX, y: e.clientY, sl: plateau.current?.scrollLeft ?? 0, pointeur: e.pointerId };
+      const r = e.currentTarget.getBoundingClientRect();
+      origine.current = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, width: r.width, pointeur: e.pointerId, max: 0 };
       envoyer({ k: "bas", id, x: e.clientX, y: e.clientY, t: Date.now() });
       if (minuterie.current) clearTimeout(minuterie.current);
       minuterie.current = setTimeout(() => {

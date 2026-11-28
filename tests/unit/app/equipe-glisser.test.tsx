@@ -80,7 +80,7 @@ describe("Équipe : glisser une tâche au doigt (I-043)", () => {
   it("appui long, glisser au-dessus de « En cours », lâcher : la tâche y passe, avec « Annuler »", async () => {
     await bas();
     await attendre(350);
-    expect(carte().classList.contains("doigt")).toBe(true);
+    expect(document.querySelector(".jr-t.doigt")).toBeTruthy();
     sousLeDoigt = colonne("l-encours").querySelector("h3");
     await bouge(300, 60);
     expect(colonne("l-encours").classList.contains("over")).toBe(true);
@@ -122,7 +122,7 @@ describe("Équipe : glisser une tâche au doigt (I-043)", () => {
     sousLeDoigt = colonne("l-encours");
     await bouge(70, 50);
     await attendre(400);
-    expect(carte().classList.contains("doigt")).toBe(false);
+    expect(document.querySelector(".jr-t.doigt")).toBeNull();
     await bouge(300, 60);
     await haut(300, 60);
     expect(taches()[0].listId).toBe("l-afaire");
@@ -155,13 +155,54 @@ describe("Équipe : glisser une tâche au doigt (I-043)", () => {
     sousLeDoigt = colonne("l-encours");
     await bouge(300, 60);
     await act(async () => pointeur(carte(), "pointercancel", 300, 60));
-    expect(carte().classList.contains("doigt")).toBe(false);
+    expect(document.querySelector(".jr-t.doigt")).toBeNull();
     expect(taches()[0].listId).toBe("l-afaire");
+  });
+
+  it("doigt maintenu au bord droit : le tableau s'arrête au bout, la colonne reste « Fait »", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "requestAnimationFrame", "cancelAnimationFrame"] });
+    const plateau = boite.querySelector<HTMLElement>(".jr-board")!;
+    let sl = 0;
+    let plusLoin = 0;
+    Object.defineProperty(plateau, "scrollWidth", { configurable: true, get: () => 800 });
+    Object.defineProperty(plateau, "clientWidth", { configurable: true, get: () => 375 });
+    Object.defineProperty(plateau, "scrollLeft", {
+      configurable: true,
+      get: () => sl,
+      set: (v: number) => {
+        sl = v;
+        plusLoin = Math.max(plusLoin, v);
+      },
+    });
+    plateau.getBoundingClientRect = () => ({ left: 0, right: 375, top: 0, bottom: 500, width: 375, height: 500, x: 0, y: 0, toJSON() {} }) as DOMRect;
+    await bas(50, 50);
+    await attendre(350);
+    sousLeDoigt = colonne("l-fait");
+    await bouge(370, 60);
+    await attendre(16 * 200);
+    expect(sl).toBe(425);
+    expect(plusLoin).toBeLessThanOrEqual(425);
+    expect(colonne("l-fait").classList.contains("over")).toBe(true);
+    await haut(370, 60);
+    expect(taches()[0].listId).toBe("l-fait");
+  });
+
+  it("la carte suivie est une copie hors du tableau, l'originale reste à sa place en fantôme", async () => {
+    await bas();
+    await attendre(350);
+    expect(carte().classList.contains("drag")).toBe(true);
+    const copie = document.querySelector<HTMLElement>(".jr-t.doigt")!;
+    expect(copie).toBeTruthy();
+    expect(boite.contains(copie)).toBe(false);
+    expect(copie.style.position).toBe("fixed");
+    expect(net(copie.textContent)).toContain("Ferrer");
+    await haut(50, 50);
+    expect(document.querySelector(".jr-t.doigt")).toBeNull();
   });
 
   it("la souris ne déclenche pas le glisser au doigt", async () => {
     await act(async () => carte().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse", pointerId: 2, clientX: 50, clientY: 50 })));
     await attendre(400);
-    expect(carte().classList.contains("doigt")).toBe(false);
+    expect(document.querySelector(".jr-t.doigt")).toBeNull();
   });
 });
