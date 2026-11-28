@@ -1,0 +1,825 @@
+import { CARE_META, type CareEvent, type CareKind } from "@/lib/domain/care";
+import type {
+  Category,
+  DirectExpense,
+  Horse,
+  HorseLink,
+  LienRole,
+  Participant,
+  PensionContrat,
+  Person,
+  Prestation,
+  PrixClient,
+  RecurringExpense,
+  RecurringRevenue,
+  Revenue,
+  Seance,
+  SeanceFormat,
+  SeanceStatus,
+  SharedExpense,
+  StableData,
+  TaskList,
+  TeamTask,
+} from "@/lib/domain/types";
+import { buildDemoData } from "@/lib/data/demo-data";
+import { revenuesForSeance } from "@/lib/domain/seances";
+import { distribute } from "@/lib/domain/distribution";
+import { cleSouple } from "@/lib/domain/proprio";
+import { POSTES_VERSION } from "@/lib/domain/postes-communs";
+import { contenuSauvegarde } from "@/lib/sauvegarde";
+import type {
+  ChevalClos,
+  ClientClos,
+  CoursClos,
+  EcurieClos,
+  ListeClos,
+  MouvementClos,
+  NombreClos,
+  ObjectifClos,
+  PensionClos,
+  PrestationClos,
+  RapportImport,
+  SoinClos,
+  SourceClos,
+  TacheClos,
+} from "@/lib/import/clos/types";
+
+export type { RapportImport, SourceClos } from "@/lib/import/clos/types";
+
+/**
+ * Le convertisseur de l'ancienne app du Clos vers une sauvegarde Be Stable,
+ * celle que « Reprendre une sauvegarde » (Réglages, Avancé) sait lire
+ * (lib/domain/valider, lireSauvegarde). La correspondance champ par champ
+ * est dans docs/superpowers/specs/2026-11-28-correspondance-clos.md
+ * (sections 2 et 4). Domaine pur : même source et même instant donnent la
+ * même sauvegarde, octet pour octet (identifiants `clos-<table>-<id du Clos>`).
+ *
+ * Ce qui n'a pas de place dans Be Stable n'est pas inventé : il est compté
+ * dans le rapport (`sansPlace`), comme ce qui est laissé de côté (`laisses`,
+ * avec la raison). Rien de l'app n'importe ce module (poids de l'Accueil).
+ */
+
+/** Les versions que la sauvegarde annonce : celles de l'app (VERSION_DONNEES, VERSION_REGLAGES des magasins ; l'essai le vérifie). */
+export const VERSION_DONNEES_IMPORT = 6;
+export const VERSION_REGLAGES_IMPORT = 8;
+/** Le `stableId` que l'app écrit partout (STABLE_ID de stores/data-store). */
+const STABLE_ID = "demo-stable";
+
+/* ------------------------------------------------------------------ */
+/* Lectures tolérantes                                                 */
+/* ------------------------------------------------------------------ */
+
+/** Un nombre lu tel quel, ou depuis un texte (« 45,5 », « 1 200,50 », « -20 ») ; sinon nul. Le signe est gardé. */
+export function nombre(x: NombreClos | unknown): number | null {
+  if (typeof x === "number") return Number.isFinite(x) ? x : null;
+  if (typeof x !== "string") return null;
+  const t = x.replace(/[\s  ]/g, "").replace(",", ".");
+  if (!t || !/^[-+]?(\d+\.?\d*|\.\d+)$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Un texte non vide, sans espaces autour, ou rien. */
+const texte = (x: unknown): string | undefined => (typeof x === "string" && x.trim() ? x.trim() : undefined);
+/** Le jour AAAA-MM-JJ d'une date ou d'un horodatage, ou rien. */
+const jour = (x: unknown): string | undefined => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}/.test(x) ? x.slice(0, 10) : undefined);
+/** L'heure HH:MM d'un `time` (« 17:00 » ou « 17:00:00 »), ou rien. */
+const heureDe = (x: unknown): string | undefined => {
+  if (typeof x !== "string") return undefined;
+  const m = x.trim().match(/^(\d{1,2}):(\d{2})/);
+  return m ? `${m[1].padStart(2, "0")}:${m[2]}` : undefined;
+};
+/** Un jsonb qui peut revenir en texte. */
+function json<T>(x: unknown): T | undefined {
+  if (typeof x === "string") {
+    try {
+      return JSON.parse(x) as T;
+    } catch {
+      return undefined;
+    }
+  }
+  return x === null || x === undefined ? undefined : (x as T);
+}
+const estObjet = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+/** Une liste de textes : un tableau, ou l'ancien texte séparé par des virgules. */
+function noms(x: unknown): string[] {
+  const brut = Array.isArray(x) ? x : typeof x === "string" ? x.split(",") : [];
+  return brut.map((n) => (typeof n === "string" ? n.trim() : "")).filter(Boolean);
+}
+
+/**
+ * La clé d'un nom, pour rapprocher : sans casse, sans accents, espaces
+ * confondus (cleSouple, lib/domain/proprio), apostrophes confondues, sans
+ * ponctuation finale. « hugo l » = « Hugo L. », « Cours d'équitation » = « Cours d’équitation ».
+ */
+export function cleNom(n: string): string {
+  return cleSouple(n.replace(/[’‘`´]/g, "'"))
+    .replace(/[\s.,;:!?…]+$/u, "")
+    .trim();
+}
+
+/** Les identifiants du mode démonstration du Clos (lib/demo.ts) : jamais repris. */
+const DEMO = /^(demo-.*|cl-\d+|h-\d+|pe-\d+|m-\d+|s-\d+|o-\d+|d-\d+|t-\d+)$/;
+export const estDemo = (id: unknown) => typeof id === "string" && DEMO.test(id);
+
+/** La valeur parasite de l'ancien import, quand une séance n'avait pas de client. */
+const SANS_NOM = cleNom("Sans nom");
+
+/* ------------------------------------------------------------------ */
+/* L'heure de Paris                                                    */
+/* ------------------------------------------------------------------ */
+
+const PARIS = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Paris",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+/** Un instant, à l'heure de Paris : « AAAA-MM-JJTHH:MM », quel que soit le fuseau de la machine. */
+export function heureDeParis(d: Date): string {
+  const p = Object.fromEntries(PARIS.formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+/** Un instant Supabase (« 2026-11-20T08:00:00Z », « 2026-11-20 08:00:00+00 ») en Date, ou rien. */
+function instant(x: unknown): Date | undefined {
+  if (typeof x !== "string" || !x.trim()) return undefined;
+  let t = x.trim().replace(" ", "T");
+  if (/[+-]\d{2}$/.test(t)) t += ":00";
+  const d = new Date(t);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+}
+
+/* ------------------------------------------------------------------ */
+/* L'écurie neuve                                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * L'état d'une écurie neuve, tel que l'app le crée (`startEmpty`,
+ * stores/data-store) : les cours d'exemple sans leur prix, les colonnes
+ * « À faire / En cours / Fait », les catégories par défaut. Recopié ici pour
+ * ne pas tirer le magasin (et son paquet) dans l'outil ; l'essai vérifie
+ * que les deux donnent la même chose.
+ */
+export function ecurieNeuve(maintenant: Date): StableData & { autopilotDismissed: string[]; postesCommuns: number } {
+  const demo = buildDemoData(maintenant);
+  return {
+    horses: [],
+    revenues: [],
+    directExpenses: [],
+    sharedExpenses: [],
+    recurringExpenses: [],
+    recurringRevenues: [],
+    careEvents: [],
+    rhythms: [],
+    tariffs: {},
+    holding: {},
+    services: [],
+    team: [],
+    pros: [],
+    people: [],
+    prestations: (demo.prestations ?? []).map((p) => ({ ...p, price: 0 })),
+    abonnements: [],
+    seances: [],
+    taskLists: demo.taskLists,
+    tasks: [],
+    actions: [],
+    payments: [],
+    autopilotDismissed: [],
+    postesCommuns: POSTES_VERSION,
+    revenueCategories: demo.revenueCategories,
+    expenseCategories: demo.expenseCategories,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Les correspondances fixes                                            */
+/* ------------------------------------------------------------------ */
+
+/** Seul « Cours d'équitation » a un format au Clos (EQUITATION, lib/clos.ts). */
+const EQUITATION = "equitation";
+/** Les étiquettes du Clos : clé vers libellé (TASK_LABELS, lib/clos.ts). */
+const ETIQUETTES: Record<string, string> = { urgent: "Urgent", chevaux: "Chevaux", ecurie: "Écurie", clients: "Clients", travaux: "Travaux", admin: "Admin" };
+/** Les catégories de frais du Clos vers celles de Be Stable (« materiel » dépend du cheval). */
+const FRAIS: Record<string, string> = { foin: "Foin", aliment: "Granulés", litiere: "Paille et litière", marechal: "Maréchal-ferrant", veto: "Vétérinaire", pres: "Entretien", assurance: "Assurance" };
+/** Les catégories de recettes du Clos vers celles de Be Stable. */
+const RECETTES: Record<string, string> = { pension: "Pension", "demi-pension": "Demi-pension", travail: "Sport", concours: "Sport" };
+/** Les soins dont le type existe tel quel dans Be Stable (CareKind) ; « autre » devient « soin ». */
+const SOINS = new Set(["vaccin", "vermifuge", "ferrure", "dentiste", "osteo", "veto", "soin"]);
+/** Les robes de Be Stable ; le Clos écrit librement (« alezane », « grise »). */
+const ROBES: Record<string, string> = { alezan: "alezan", alezane: "alezan", bai: "bai", baie: "bai", noir: "noir", noire: "noir", gris: "gris", grise: "gris", isabelle: "isabelle", pie: "pie" };
+const LIENS: LienRole[] = ["proprietaire", "demi-pension", "cavalier"];
+
+/** Les identifiants de Be Stable : `clos-<table>-<id du Clos>`, les mêmes à chaque import. */
+const ID = {
+  client: (id: string) => `clos-clients-${id}`,
+  cheval: (id: string) => `clos-chevaux-${id}`,
+  prestation: (id: string) => `clos-prestations-${id}`,
+  cours: (id: string) => `clos-cours-${id}`,
+  serie: (id: string) => `clos-series-${id}`,
+  pension: (id: string) => `clos-pensions-${id}`,
+  mouvement: (id: string) => `clos-mouvements-${id}`,
+  soin: (id: string) => `clos-soins-${id}`,
+  liste: (id: string) => `clos-listes-${id}`,
+  tache: (id: string) => `clos-taches-${id}`,
+};
+/** Une clé lisible pour un identifiant tiré d'un nom (« Hugo L. » vers « hugo-l »). */
+const slug = (n: string) => cleNom(n).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "x";
+
+/* ------------------------------------------------------------------ */
+/* Le rapport                                                          */
+/* ------------------------------------------------------------------ */
+
+class Carnet {
+  repris: Record<string, number> = {};
+  private l = new Map<string, { table: string; raison: string; nombre: number; exemples: string[] }>();
+  sansPlace: { table: string; nombre: number }[] = [];
+  remarques: string[] = [];
+  compter(cle: string, n = 1) {
+    this.repris[cle] = (this.repris[cle] ?? 0) + n;
+  }
+  laisser(table: string, raison: string, exemple: unknown) {
+    const k = `${table}|${raison}`;
+    const e = this.l.get(k) ?? { table, raison, nombre: 0, exemples: [] };
+    e.nombre++;
+    // Des identifiants seulement : ni nom ni montant de client dans le rapport.
+    if (e.exemples.length < 3 && typeof exemple === "string") e.exemples.push(exemple);
+    this.l.set(k, e);
+  }
+  rapport(): RapportImport {
+    return { repris: this.repris, laisses: [...this.l.values()], sansPlace: this.sansPlace, remarques: this.remarques };
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* La conversion                                                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Convertit les tables du Clos en une sauvegarde Be Stable (format 3,
+ * données version 6, réglages version 8) et dit ce qui a été repris,
+ * laissé de côté ou n'a pas de place. `maintenant` fixe l'heure de la
+ * sauvegarde, le mois de l'objectif et le jour par défaut.
+ */
+export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: unknown; rapport: RapportImport } {
+  const c = new Carnet();
+  const aujourdhui = heureDeParis(maintenant).slice(0, 10);
+  const moisCourant = aujourdhui.slice(0, 7);
+  const base = ecurieNeuve(maintenant);
+
+  /** Les lignes d'une table, sans celles de démonstration (comptées). */
+  function lignes<T>(table: string, rows: T[] | null | undefined, ids: (r: T) => unknown[]): T[] {
+    const out: T[] = [];
+    for (const r of Array.isArray(rows) ? rows : []) {
+      if (!estObjet(r)) {
+        c.laisser(table, "ligne illisible", undefined);
+        continue;
+      }
+      const demo = ids(r).find(estDemo);
+      if (demo !== undefined) c.laisser(table, "ligne de démonstration", demo);
+      else out.push(r);
+    }
+    return out;
+  }
+
+  const clients = lignes("clos_clients", src.clients, (r: ClientClos) => [r.id]);
+  const fiches = lignes("clos_client_fiches", src.fiches, (r) => [r.client_id]);
+  const prestationsClos = lignes("clos_prestations", src.prestations, (r: PrestationClos) => [r.id]);
+  const chevaux = lignes("clos_chevaux", src.chevaux, (r: ChevalClos) => [r.id]);
+  const liens = lignes("clos_client_chevaux", src.clientChevaux, (r) => [r.client_id, r.cheval_id]);
+  const prix = lignes("clos_client_prix", src.clientPrix, (r) => [r.client_id]);
+  const pensionsClos = lignes("clos_pensions", src.pensions, (r: PensionClos) => [r.id, r.client_id, r.cheval_id]);
+  const mouvements = lignes("clos_mouvements", src.mouvements, (r: MouvementClos) => [r.id, r.cheval_id]);
+  const soins = lignes("clos_soins", src.soins, (r: SoinClos) => [r.id, r.cheval_id]);
+  const listes = lignes("clos_task_lists", src.listes, (r: ListeClos) => [r.id]);
+  const taches = lignes("clos_tasks", src.taches, (r: TacheClos) => [r.id]);
+  const cours = lignes("clos_cours", src.cours, (r: CoursClos) => [r.id]);
+  const ecurie: EcurieClos | null = estObjet(src.ecurie) ? src.ecurie : null;
+
+  /* ---- Les prestations (rapprochées des cours d'exemple par libellé) ---- */
+  const tvaPrest = estObjet(json(ecurie?.tva)) ? (json(ecurie?.tva) as Record<string, unknown>) : {};
+  const ordre = [...prestationsClos].sort((a, b) => (nombre(a.sort) ?? 0) - (nombre(b.sort) ?? 0));
+  const prestations: Prestation[] = [];
+  const prestaDe = new Map<string, string>(); // id du Clos vers id de Be Stable
+  const exemples = base.prestations ?? [];
+  for (const p of ordre) {
+    const label = texte(p.label);
+    if (!label) {
+      c.laisser("clos_prestations", "sans libellé", p.id);
+      continue;
+    }
+    const exemple = exemples.find((x) => cleNom(x.label) === cleNom(label) && !prestations.some((y) => y.id === x.id));
+    const tva = nombre(tvaPrest[p.id]);
+    const prest: Prestation = {
+      ...(exemple ?? {}),
+      id: exemple?.id ?? ID.prestation(p.id),
+      label,
+      price: nombre(p.prix) ?? 0,
+      active: p.active !== false,
+    };
+    if (p.id === EQUITATION) prest.hasFormat = true;
+    if (tva !== null) prest.vatRate = tva;
+    else delete prest.vatRate;
+    if (nombre(p.prix) === null) c.remarques.push(`La prestation ${p.id} n'a pas de prix au Clos : reprise à 0 €, ses séances faites ne font pas de recette.`);
+    prestations.push(prest);
+    prestaDe.set(p.id, prest.id);
+  }
+  // Un Clos sans aucune prestation garde les cours d'exemple de l'écurie neuve.
+  if (!prestations.length) prestations.push(...exemples);
+  c.compter("prestations", prestationsClos.length ? prestations.length : 0);
+  /** La prestation d'une séance : par son identifiant, sinon par son libellé ; créée en dernier recours. */
+  function prestationDeCours(k: CoursClos): Prestation {
+    const parId = k.prestation_id ? prestaDe.get(k.prestation_id) : undefined;
+    if (parId) return prestations.find((p) => p.id === parId)!;
+    const lib = texte(k.prestation) ?? texte(k.title) ?? "Séance";
+    const parLibelle = prestations.find((p) => cleNom(p.label) === cleNom(lib));
+    if (parLibelle) return parLibelle;
+    const neuve: Prestation = { id: ID.prestation(`libelle-${slug(lib)}`), label: lib, price: 0, active: true };
+    prestations.push(neuve);
+    c.compter("prestationsDesSeances");
+    c.remarques.push(`Une prestation sans fiche au Clos a été créée depuis ses séances (${neuve.id}), à 0 € : à compléter.`);
+    return neuve;
+  }
+
+  /* ---- Les clients ---- */
+  const people: Person[] = [];
+  const parCle = new Map<string, Person>();
+  const personneDe = new Map<string, Person>(); // id du Clos vers personne
+  for (const k of clients) {
+    const name = texte(k.name);
+    if (!name) {
+      c.laisser("clos_clients", "sans nom", k.id);
+      continue;
+    }
+    if (cleNom(name) === SANS_NOM) {
+      c.laisser("clos_clients", "« Sans nom », valeur de l'ancien import", k.id);
+      continue;
+    }
+    const p: Person = { id: ID.client(k.id), name, role: "cavalier", active: k.active !== false };
+    people.push(p);
+    personneDe.set(k.id, p);
+    // Deux clients au même nom (aux accents près) : le premier actif reçoit les séances.
+    const deja = parCle.get(cleNom(name));
+    if (!deja || (!deja.active && p.active)) parCle.set(cleNom(name), p);
+  }
+  for (const f of fiches) {
+    const p = personneDe.get(f.client_id);
+    if (!p) {
+      c.laisser("clos_client_fiches", "client inconnu", f.client_id);
+      continue;
+    }
+    const tel = texte(f.telephone);
+    const mail = texte(f.email);
+    const note = texte(f.notes);
+    if (tel) p.phone = tel;
+    if (mail) p.email = mail;
+    if (note) p.notes = [{ id: `clos-fiches-${f.client_id}`, at: jour(f.updated_at) ?? aujourdhui, text: note }];
+    c.compter("fiches");
+  }
+  /** La personne d'un nom de séance ; créée si aucun client ne porte ce nom (le Clos fait pareil, ensureClients). */
+  function personneDuNom(nom: string): Person {
+    const k = cleNom(nom);
+    const connue = parCle.get(k);
+    if (connue) return connue;
+    const p: Person = { id: ID.client(`nom-${slug(nom)}`), name: nom.trim().replace(/\s+/g, " "), role: "cavalier", active: true };
+    people.push(p);
+    parCle.set(k, p);
+    c.compter("clientsDesSeances");
+    return p;
+  }
+
+  /* ---- Les chevaux ---- */
+  const horses: Horse[] = [];
+  const chevalDe = new Map<string, Horse>();
+  // La plus ancienne date connue de chaque cheval : sa date d'arrivée (le Clos n'en a pas).
+  const premiere = new Map<string, string>();
+  const vu = (chevalId: unknown, d: string | undefined) => {
+    if (typeof chevalId !== "string" || !d) return;
+    const avant = premiere.get(chevalId);
+    if (!avant || d < avant) premiere.set(chevalId, d);
+  };
+  for (const p of pensionsClos) vu(p.cheval_id, jour(p.debut));
+  for (const m of mouvements) vu(m.cheval_id, jour(m.date));
+  for (const s of soins) vu(s.cheval_id, jour(s.date));
+  for (const h of chevaux) {
+    const name = texte(h.name);
+    if (!name) {
+      c.laisser("clos_chevaux", "sans nom", h.id);
+      continue;
+    }
+    const proprio = liens.find((l) => l.cheval_id === h.id && l.lien === "proprietaire");
+    const owner = texte(h.client) ?? (proprio ? personneDe.get(proprio.client_id)?.name : undefined);
+    const robe = texte(h.robe);
+    const coat = robe ? ROBES[cleNom(robe)] : undefined;
+    const notes = [texte(h.notes), robe && !coat ? `Robe : ${robe}` : undefined].filter(Boolean).join("\n");
+    const annee = nombre(h.annee);
+    const role = texte(h.role);
+    const pensionType = role === "club" ? "À moi" : role === "demi-pension" ? "Demi-pension" : texte(h.formule);
+    const horse: Horse = {
+      id: ID.cheval(h.id),
+      stableId: STABLE_ID,
+      name,
+      entryDate: premiere.get(h.id) ?? aujourdhui,
+      exitDate: null,
+      isArchived: h.active === false,
+    };
+    if (annee !== null) horse.birthYear = Math.round(annee);
+    if (owner) horse.ownerName = owner;
+    if (pensionType) horse.pensionType = pensionType;
+    if (coat) horse.coat = coat;
+    if (notes) horse.notes = notes;
+    horses.push(horse);
+    chevalDe.set(h.id, horse);
+  }
+  c.compter("horses", horses.length);
+
+  /* ---- Les liens client et cheval ---- */
+  const horseLinks: HorseLink[] = [];
+  for (const l of liens) {
+    const p = personneDe.get(l.client_id);
+    const h = chevalDe.get(l.cheval_id);
+    const role = LIENS.find((x) => x === l.lien);
+    if (!p || !h) {
+      c.laisser("clos_client_chevaux", "client ou cheval inconnu", `${l.client_id}|${l.cheval_id}`);
+      continue;
+    }
+    if (!role) {
+      c.laisser("clos_client_chevaux", "lien inconnu", `${l.client_id}|${l.cheval_id}`);
+      continue;
+    }
+    const id = `${p.id}|${h.id}`;
+    if (horseLinks.some((x) => x.id === id)) continue;
+    horseLinks.push({ id, personId: p.id, horseId: h.id, role });
+  }
+  c.compter("horseLinks", horseLinks.length);
+
+  /* ---- Les prix propres ---- */
+  const prixClients: PrixClient[] = [];
+  for (const x of prix) {
+    const p = personneDe.get(x.client_id);
+    const prestationId = prestaDe.get(x.prestation_id);
+    const price = nombre(x.prix);
+    if (!p || !prestationId) {
+      c.laisser("clos_client_prix", "client ou prestation inconnu", `${x.client_id}|${x.prestation_id}`);
+      continue;
+    }
+    if (price === null) {
+      c.laisser("clos_client_prix", "prix vide", `${x.client_id}|${x.prestation_id}`);
+      continue;
+    }
+    const id = `${p.id}|${prestationId}`;
+    if (prixClients.some((y) => y.id === id)) continue;
+    prixClients.push({ id, personId: p.id, prestationId, price });
+  }
+  c.compter("prixClients", prixClients.length);
+
+  /* ---- Les pensions (l'app poste seule leurs recettes chaque mois) ---- */
+  const pensions: PensionContrat[] = [];
+  for (const p of pensionsClos) {
+    const h = typeof p.cheval_id === "string" ? chevalDe.get(p.cheval_id) : undefined;
+    const amount = nombre(p.prix);
+    const debut = jour(p.debut);
+    if (!h) {
+      c.laisser("clos_pensions", p.cheval_id ? "cheval inconnu" : "pension sans cheval (Be Stable la rattache à un cheval)", p.id);
+      continue;
+    }
+    if (amount === null || !debut) {
+      c.laisser("clos_pensions", "prix ou début vide", p.id);
+      continue;
+    }
+    const pc: PensionContrat = { id: ID.pension(p.id), horseId: h.id, amount, startDate: debut, endDate: jour(p.fin) ?? null };
+    const payeur = typeof p.client_id === "string" ? personneDe.get(p.client_id) : undefined;
+    if (payeur) pc.personId = payeur.id;
+    const label = texte(p.label);
+    if (label) pc.label = label;
+    const tva = nombre(p.tva);
+    if (tva !== null) pc.vatRate = tva;
+    pensions.push(pc);
+  }
+  c.compter("pensions", pensions.length);
+
+  /* ---- Le rôle des clients : propriétaire s'il a un cheval ou une pension ---- */
+  for (const p of people) {
+    const proprio =
+      horseLinks.some((l) => l.personId === p.id && l.role === "proprietaire") ||
+      horses.some((h) => h.ownerName && cleNom(h.ownerName) === cleNom(p.name)) ||
+      // Une pension, même laissée de côté faute de cheval, dit qu'il en a un.
+      pensionsClos.some((x) => typeof x.client_id === "string" && personneDe.get(x.client_id) === p);
+    if (proprio) p.role = "proprietaire";
+  }
+
+  /* ---- Les séances, et les recettes de celles qui sont faites ---- */
+  const seances: Seance[] = [];
+  const revenues: Revenue[] = [];
+  const revenueCategories: Category[] = [...base.revenueCategories];
+  const expenseCategories: Category[] = [...base.expenseCategories];
+  let faitesSansRecette = 0;
+  for (const k of cours) {
+    const date = jour(k.date);
+    if (!date) {
+      c.laisser("clos_cours", "date illisible", k.id);
+      continue;
+    }
+    const prest = prestationDeCours(k);
+    const statut: SeanceStatus = k.status === "done" ? "done" : k.status === "cancelled" ? "cancelled" : "planned";
+    const participants: Participant[] = [];
+    for (const nom of noms(k.clients)) {
+      if (cleNom(nom) === SANS_NOM) {
+        c.laisser("clos_cours", "« Sans nom » retiré des participants (la séance est gardée)", k.id);
+        continue;
+      }
+      const p = personneDuNom(nom);
+      if (participants.some((x) => x.personId === p.id)) continue;
+      const part: Participant = { personId: p.id };
+      const propre = prixClients.find((x) => x.personId === p.id && x.prestationId === prest.id);
+      if (propre) part.unitPrice = propre.price;
+      if (statut === "done") part.present = true;
+      participants.push(part);
+    }
+    const start = heureDe(k.start_time) ?? "00:00";
+    const s: Seance = {
+      id: ID.cours(k.id),
+      prestationId: prest.id,
+      title: texte(k.title) ?? prest.label,
+      participants,
+      horseIds: [],
+      date,
+      start,
+      end: heureDe(k.end_time) ?? start,
+      status: statut,
+      unitPrice: prest.price,
+      chargeAbsent: false,
+      rev: Math.max(1, Math.round(nombre(k.rev) ?? 1)),
+    };
+    const format = k.format === "particulier" || k.format === "collectif" ? (k.format as SeanceFormat) : undefined;
+    if (format) s.format = format;
+    const places = nombre(k.places);
+    if (places !== null) s.places = Math.round(places);
+    const lieu = texte(k.lieu);
+    if (lieu) s.lieu = lieu;
+    const notes = texte(k.notes);
+    if (notes) s.notes = notes;
+    const serie = texte(k.series_id);
+    if (serie) s.seriesId = ID.serie(serie);
+    const par = texte(k.updated_by) ?? texte(k.created_by);
+    if (par) s.updatedBy = par;
+    seances.push(s);
+    // La même fonction que l'app à la validation, avec des identifiants qui ne changent pas d'un import à l'autre.
+    let n = 0;
+    const recettes = revenuesForSeance(s, { people, revenueCategories, prestations }, () => `rev-${s.id}-${++n}`, STABLE_ID);
+    if (statut === "done" && participants.length && !recettes.length) faitesSansRecette++;
+    revenues.push(...recettes);
+  }
+  if (faitesSansRecette) c.remarques.push(`${faitesSansRecette} séance(s) faite(s) à 0 € (prestation sans prix) : aucune recette créée.`);
+  c.compter("seances", seances.length);
+  c.compter("recettesDesSeances", revenues.length);
+  c.compter("people", people.length);
+
+  /* ---- Les catégories (rapprochées par nom, « Autre » créée au besoin) ---- */
+  const parNom = (liste: Category[], nom: string) => liste.find((x) => cleNom(x.name) === cleNom(nom));
+  function categorie(sens: "frais" | "recette", cle: string | undefined, avecCheval: boolean): string {
+    const liste = sens === "frais" ? expenseCategories : revenueCategories;
+    const k = cle ?? "";
+    const nom = sens === "frais" ? (k === "materiel" ? (avecCheval ? "Équipement" : "Fournitures") : FRAIS[k]) : RECETTES[k];
+    if (nom) {
+      const trouvee = parNom(liste, nom);
+      if (trouvee) return trouvee.id;
+      const neuve: Category = sens === "frais" ? { id: `clos-cat-frais-${slug(nom)}`, name: nom, isDirect: avecCheval } : { id: `clos-cat-recette-${slug(nom)}`, name: nom };
+      liste.push(neuve);
+      return neuve.id;
+    }
+    if (k && k !== "autre") c.remarques.push(`Catégorie « ${k} » du Clos inconnue : rangée en « Autre ».`);
+    const autre = parNom(liste, "Autre");
+    if (autre) return autre.id;
+    const neuve: Category = { id: `clos-cat-${sens}-autre`, name: "Autre" };
+    liste.push(neuve);
+    return neuve.id;
+  }
+  const nomCategorie = (liste: Category[], id: string) => liste.find((x) => x.id === id)?.name ?? "Autre";
+
+  /* ---- Les frais et recettes ---- */
+  const directExpenses: DirectExpense[] = [];
+  const sharedExpenses: SharedExpense[] = [];
+  const recurringExpenses: RecurringExpense[] = [];
+  const recurringRevenues: RecurringRevenue[] = [];
+  const actifs = horses.filter((h) => !h.isArchived);
+  let sportAValider = 0;
+  let doublonsPension = 0;
+  for (const m of mouvements) {
+    const date = jour(m.date);
+    const montant = nombre(m.montant);
+    if (montant === null) {
+      c.laisser("clos_mouvements", "montant vide", m.id);
+      continue;
+    }
+    if (!date) {
+      c.laisser("clos_mouvements", "date illisible", m.id);
+      continue;
+    }
+    if (m.sens !== "frais" && m.sens !== "recette") {
+      c.laisser("clos_mouvements", "ni frais ni recette", m.id);
+      continue;
+    }
+    const chevalId = texte(m.cheval_id);
+    const h = chevalId ? chevalDe.get(chevalId) : undefined;
+    if (chevalId && !h) {
+      c.laisser("clos_mouvements", "cheval inconnu", m.id);
+      continue;
+    }
+    const cle = texte(m.categorie);
+    const categoryId = categorie(m.sens, cle, !!h);
+    const label = texte(m.label) ?? nomCategorie(m.sens === "frais" ? expenseCategories : revenueCategories, categoryId);
+    const tva = nombre(m.tva);
+    const avecTva = tva !== null ? { vatRate: tva } : {};
+    const id = ID.mouvement(m.id);
+    const fin = jour(m.fin) ?? null;
+    if (m.sens === "recette" && (cle === "travail" || cle === "concours")) sportAValider++;
+    if (m.sens === "frais") {
+      if (m.mensuel) {
+        const r: RecurringExpense = { id, stableId: STABLE_ID, label, amount: montant, categoryId, isShared: !h, frequency: "monthly", startDate: date, endDate: fin, source: "manual", ...avecTva };
+        if (h) r.horseId = h.id;
+        else r.distributionMode = "equal";
+        recurringExpenses.push(r);
+        c.compter("recurringExpenses");
+      } else if (h) {
+        directExpenses.push({ id, stableId: STABLE_ID, horseId: h.id, categoryId, label, amount: montant, date, source: "manual", ...avecTva });
+        c.compter("directExpenses");
+      } else {
+        const periodYear = Number(date.slice(0, 4));
+        const periodMonth = Number(date.slice(5, 7));
+        // À parts égales entre les chevaux actifs, comme le Clos.
+        const allocations = distribute(montant, actifs, "equal", { year: periodYear, month: periodMonth });
+        sharedExpenses.push({ id, stableId: STABLE_ID, categoryId, label, totalAmount: montant, periodMonth, periodYear, date, distributionMode: "equal", source: "manual", allocations, ...avecTva });
+        c.compter("sharedExpenses");
+      }
+      continue;
+    }
+    if (m.mensuel) {
+      if (!h) {
+        c.laisser("clos_mouvements", "recette de chaque mois sans cheval (Be Stable la rattache à un cheval)", m.id);
+        continue;
+      }
+      recurringRevenues.push({ id, stableId: STABLE_ID, horseId: h.id, categoryId, label, amount: montant, frequency: "monthly", startDate: date, endDate: fin, source: "manual", ...avecTva });
+      c.compter("recurringRevenues");
+      continue;
+    }
+    if (cle === "pension" && h && pensions.some((p) => p.horseId === h.id && p.startDate.slice(0, 7) <= date.slice(0, 7) && (!p.endDate || p.endDate.slice(0, 7) >= date.slice(0, 7)))) doublonsPension++;
+    revenues.push({ id, stableId: STABLE_ID, horseId: h?.id ?? "", categoryId, amount: montant, date, note: label, source: "manual", ...avecTva });
+    c.compter("recettes");
+  }
+  if (sportAValider) c.remarques.push(`${sportAValider} recette(s) « travail » ou « concours » rangée(s) en « Sport » : à valider.`);
+  if (doublonsPension) c.remarques.push(`${doublonsPension} recette(s) de pension notée(s) à la main un mois où une pension saisie existe pour le même cheval : doublon probable, à vérifier.`);
+
+  /* ---- Le carnet de soins (un soin payé a sa dépense liée) ---- */
+  const careEvents: CareEvent[] = [];
+  for (const s of soins) {
+    const h = chevalDe.get(s.cheval_id);
+    const date = jour(s.date);
+    if (!h) {
+      c.laisser("clos_soins", "cheval inconnu", s.id);
+      continue;
+    }
+    if (!date) {
+      c.laisser("clos_soins", "date illisible", s.id);
+      continue;
+    }
+    const k = texte(s.kind) ?? "soin";
+    const kind = (SOINS.has(k) ? k : "soin") as CareKind;
+    if (k !== "autre" && !SOINS.has(k)) c.remarques.push(`Soin de type « ${k} » inconnu : repris en « Soin ».`);
+    const e: CareEvent = { id: ID.soin(s.id), stableId: STABLE_ID, horseId: h.id, kind, date };
+    const note = texte(s.note);
+    if (note) e.note = note;
+    const cost = nombre(s.montant);
+    if (cost !== null) e.cost = cost;
+    // Comme l’app (logCareMany) : un soin à venir attend sa date ; un soin fait et payé a sa dépense, au nom du soin.
+    if (date > aujourdhui) e.pending = true;
+    else if (cost !== null && cost > 0) {
+      const cat = parNom(expenseCategories, kind === "ferrure" ? "Maréchal-ferrant" : "Vétérinaire");
+      const expenseId = `${e.id}-frais`;
+      directExpenses.push({ id: expenseId, stableId: STABLE_ID, horseId: h.id, ...(cat ? { categoryId: cat.id } : {}), label: CARE_META[kind].label, amount: cost, date, source: "manual" });
+      e.expenseId = expenseId;
+      c.compter("fraisDesSoins");
+    }
+    careEvents.push(e);
+  }
+  c.compter("careEvents", careEvents.length);
+
+  /* ---- Le tableau d'équipe ---- */
+  const colonnes = [...listes].sort((a, b) => (nombre(a.sort) ?? 0) - (nombre(b.sort) ?? 0));
+  const taskLists: TaskList[] = colonnes.length
+    ? colonnes.map((l) => ({ id: ID.liste(l.id), title: texte(l.title) ?? "Colonne", ...(l.is_done ? { isDone: true } : {}) }))
+    : (base.taskLists ?? []);
+  c.compter("taskLists", colonnes.length);
+  const ouverte = taskLists.find((l) => !l.isDone) ?? taskLists[0];
+  const faite = taskLists.find((l) => l.isDone);
+  const tasks: TeamTask[] = [];
+  for (const t of taches) {
+    const title = texte(t.title);
+    if (!title) {
+      c.laisser("clos_tasks", "sans titre", t.id);
+      continue;
+    }
+    // La colonne effective, comme le Clos (listOf) : la sienne, sinon « fait » si elle l'est, sinon la première ouverte.
+    const sienne = t.list_id && colonnes.some((l) => l.id === t.list_id) ? ID.liste(t.list_id) : undefined;
+    const listId = sienne ?? (t.done_at ? (faite ?? ouverte)?.id : ouverte?.id) ?? "";
+    const checklist = (json<unknown[]>(t.checklist) ?? [])
+      .filter(estObjet)
+      .map((x, i) => ({ id: texte(x.id) ?? `c${i + 1}`, text: typeof x.text === "string" ? x.text : "", done: x.done === true }));
+    const comments = (json<unknown[]>(t.comments) ?? [])
+      .filter(estObjet)
+      .map((x) => ({ by: typeof x.by === "string" ? x.by : "", at: typeof x.at === "string" ? x.at : "", text: typeof x.text === "string" ? x.text : "" }));
+    const task: TeamTask = {
+      id: ID.tache(t.id),
+      title,
+      listId,
+      labels: (Array.isArray(t.labels) ? t.labels : []).filter((x): x is string => typeof x === "string").map((x) => ETIQUETTES[x] ?? x),
+      forWho: noms(t.for_who),
+      checklist,
+      comments,
+      sort: nombre(t.sort) ?? 0,
+    };
+    const notes = texte(t.notes);
+    if (notes) task.notes = notes;
+    const par = texte(t.created_by);
+    if (par) task.createdBy = par;
+    // L'échéance : un instant UTC au Clos, l'heure de Paris dans Be Stable ; un jour seul reste un jour.
+    const due = texte(t.due_at);
+    if (due) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(due)) task.due = due;
+      else {
+        const d = instant(due);
+        if (d) task.due = heureDeParis(d);
+        else c.remarques.push(`L'échéance de la carte ${t.id} est illisible : carte reprise sans échéance.`);
+      }
+    }
+    tasks.push(task);
+  }
+  c.compter("tasks", tasks.length);
+
+  /* ---- L'écurie, les objectifs, les demandes ---- */
+  const settings: Record<string, unknown> = {};
+  const data: StableData & Record<string, unknown> = {
+    ...base,
+    horses,
+    revenues,
+    directExpenses,
+    sharedExpenses,
+    recurringExpenses,
+    recurringRevenues,
+    careEvents,
+    people,
+    prestations,
+    seances,
+    taskLists,
+    tasks,
+    horseLinks,
+    pensions,
+    prixClients,
+    revenueCategories,
+    expenseCategories,
+  };
+  // Les pensions de tous les mois depuis la première : l'app les poste seule
+  // en rattrapant depuis ce mois (pensionsAu), au lieu du seul mois en cours.
+  const premierMois = pensions.map((p) => p.startDate.slice(0, 7)).sort()[0];
+  if (premierMois) data.pensionsAu = premierMois < moisCourant ? premierMois : moisCourant;
+  if (ecurie) {
+    const capacite = nombre(ecurie.capacite);
+    if (capacite !== null && capacite > 0) {
+      // La même borne que le réglage de l'app (setCapacity).
+      settings.capacity = Math.max(1, Math.min(60, Math.round(capacite)));
+      c.compter("capacity");
+    }
+    const reponses = json<Record<string, unknown>>(ecurie.reponses);
+    if (estObjet(reponses)) {
+      const r: Record<string, string> = {};
+      for (const [k, v] of Object.entries(reponses)) {
+        const t = typeof v === "number" || typeof v === "boolean" ? String(v) : texte(v);
+        if (t) r[k] = t;
+      }
+      if (Object.keys(r).length) {
+        data.reponsesAudit = r;
+        c.compter("reponsesAudit", Object.keys(r).length);
+      }
+    }
+    const tarifs = json<Record<string, unknown>>(ecurie.tarifs);
+    const sans = (estObjet(tarifs) ? Object.keys(tarifs).length : 0) + (nombre(ecurie.places_libres) !== null ? 1 : 0) + (texte(ecurie.prochaine_arrivee) ? 1 : 0);
+    if (sans) c.sansPlace.push({ table: "clos_ecurie", nombre: sans });
+  }
+  const objectifs = lignes("clos_objectifs", src.objectifs as ObjectifClos[], (r) => [r.id]);
+  let objectifsSansPlace = 0;
+  for (const o of objectifs) {
+    const cible = nombre(o.cible);
+    if (o.kind === "ca" && texte(o.mois) === moisCourant && cible !== null && cible > 0 && settings.objectiveCa === undefined) {
+      settings.objectiveCa = Math.round(cible);
+      c.compter("objectiveCa");
+    } else objectifsSansPlace++;
+  }
+  if (objectifsSansPlace) c.sansPlace.push({ table: "clos_objectifs", nombre: objectifsSansPlace });
+  const demandes = lignes("clos_demandes", src.demandes as { id: string }[], (r) => [r.id]);
+  if (demandes.length) c.sansPlace.push({ table: "clos_demandes", nombre: demandes.length });
+
+  const sauvegarde = contenuSauvegarde({ data, settings, versionDonnees: VERSION_DONNEES_IMPORT, versionReglages: VERSION_REGLAGES_IMPORT, quand: maintenant });
+  return { sauvegarde, rapport: c.rapport() };
+}
