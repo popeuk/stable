@@ -25,9 +25,9 @@ Conception : `docs/superpowers/specs/2026-11-28-reprise-clos-design.md`.
 
 | État | Lignes |
 |---|---|
-| présente | 67 |
-| partielle | 23 |
-| absente | 10 |
+| présente | 70 |
+| partielle | 22 |
+| absente | 8 |
 | cassée | 0 |
 | voulue autrement | 3 |
 | **Total** | **103** |
@@ -149,9 +149,9 @@ I-078, I-079), tâches d'équipe (I-007, I-043, I-046).
 | I-054 | Appeler, Message, E-mail en haut ; ajouter son numéro | Oui | Oui | présente | Essayé des deux côtés (« Ajouter son numéro », « Ajoute son numéro ») ; liens tel, sms, mailto lus dans le code | rien à faire |
 | I-055 | « Ce mois, il te rapporte », six barres des mois d'avant, toucher une barre ouvre ce mois, le détail du mois | Oui | Oui, plus × pour retirer une ligne qui n'a pas eu lieu, et « Les mois d'avant » | présente | Essayé des deux côtés (Clos : Hugo 490 € ; Be Stable : Hugo L. 704 €) | rien à faire |
 | I-056 | Ce que le client laisse une fois payés les frais de ses chevaux (fiche et bilan) | « te laisse 321 € une fois payés les frais de ses chevaux » | Pas sur la fiche ; le bilan des clients ne donne que la part | partielle | Essayé des deux côtés (fiche Hugo, Suivi) | 3 |
-| I-057 | Ses pensions : ajouter une pension (cheval, formule, montant, TVA, depuis quand), l'arrêter | Oui | Modèle repris (lib/domain/pensions-contrats.ts) mais aucun écran pour ajouter ou arrêter une pension par payeur | absente | Clos : essayé (« Pension travail · Jazz, depuis le 1 oct. 2026 · TVA 20 %, 490 €/mois », Arrêter, Ajouter une pension). Be Stable : essayé (fiche Hugo L. : pas de bloc pensions) ; lu dans le code (aucun import de pensions-contrats dans les écrans) | 2 |
-| I-058 | Ses prix : un prix propre par prestation, compté dans tous ses cours | Oui | Modèle repris (lib/domain/prix-client.ts, prix figé à la séance) ; aucun écran pour le poser | absente | Clos : essayé (« Ses prix », champ par prestation). Be Stable : essayé (pas de bloc) ; lu dans le code (prix-client importé seulement par la feuille de séance et la journée) | 2 |
-| I-059 | Ses chevaux : relier un cheval avec le lien (propriétaire, demi-pension, cavalier), plusieurs cavaliers par cheval | Oui | « Ajouter un cheval » depuis la fiche, lien propriétaire seulement ; le modèle des liens (horseLinks) n'a pas d'écran | partielle | Clos : essayé (Jazz, propriétaire, demi-pension, cavalier, Relier un cheval). Be Stable : lu dans le code (choisir-proprio.tsx ; horseLinks absent des écrans) | 2 |
+| I-057 | Ses pensions : ajouter une pension (cheval, formule, montant, TVA, depuis quand), l'arrêter | Oui | Fiche client, « Ses pensions » : ajouter (cheval, formule, prix, depuis le, TVA « ? » par défaut), arrêter avec date de fin et Annuler, supprimer sans facture ; rattrapage des mois passés ; fiche cheval : ses pensions en cours | présente | Essayé le 28 novembre à l'écran (préversion, écurie d'exemple) : pension depuis le mois d'avant comptée dans Suivi, arrêt au jour avec prorata ; règles des chiffres couvertes par les essais (rattrapage, arrêt, facturé jamais touché, cheval supprimé, archivé, revenu, non-doublon avec l'ancien prix) | rien à faire |
+| I-058 | Ses prix : un prix propre par prestation, compté dans tous ses cours | Oui | Fiche client, « Ses prix » : un prix propre par prestation, 0 = offert, Annuler ; appliqué aux séances à venir, les validées gardent l'ancien | présente | Essayé le 28 novembre à l'écran : prix propre de 22,50 € posé, la séance du jour passe de 35 € à 23 € au planning (affichage arrondi à l'euro, défaut ancien) | rien à faire |
+| I-059 | Ses chevaux : relier un cheval avec le lien (propriétaire, demi-pension, cavalier), plusieurs cavaliers par cheval | Oui | Fiche client, « Ses chevaux » : relier un cheval en propriétaire, demi-pension ou cavalier, confirmation pour changer de propriétaire, Annuler ; fiche cheval : ses cavaliers ; liste des chevaux : ses cavaliers | présente | Essayé le 28 novembre à l'écran : relier en demi-pension puis propriétaire (confirmation), la fiche du cheval change de propriétaire ; liste des chevaux sans répétition du propriétaire | rien à faire |
 | I-060 | Coordonnées et notes | Téléphone, e-mail, notes | Son nom, téléphone, e-mail, adresse, notes | présente | Essayé des deux côtés | rien à faire |
 | I-061 | Renommer (reporté sur toutes ses séances), retirer de la liste (historique gardé), revoir « Les autres » | Oui | Nom modifiable dans Ses infos ; pas de « Retirer » ni de liste des anciens clients | partielle | Clos : essayé (Renommer, Retirer de la liste, « Les autres »). Be Stable : essayé (fiche Hugo L. : aucun bouton Retirer) | 3 |
 | I-062 | Dire qu'un client a payé, ce qu'il doit (facturation masquée) | n'existe pas (version sans facturation) | « Il a payé », dus du client, facture du mois | présente | Be Stable : lu dans le code (client/page.tsx, encaisser.tsx) ; masqué dans cette préprod | rien à faire |
