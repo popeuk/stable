@@ -30,6 +30,7 @@ import { FeuilleMoyen } from "@/components/bs/moyen-paiement";
 import type { PaymentMethod } from "@/lib/domain/types";
 import { FeuilleBas } from "@/components/bs/feuille-bas";
 import { SesChevaux } from "@/components/bs/fiche-ses-chevaux";
+import { SesPrix } from "@/components/bs/fiche-ses-prix";
 import { vibrer } from "@/lib/utils/vibrer";
 import { adresseClient, adresseFacture, nomDeLAdresse } from "@/lib/adresse-client";
 import { FACTURATION, QUATRE_PARTIES } from "@/lib/fonctions";
@@ -535,6 +536,7 @@ function Fiche({ nom, mois }: { nom: string; mois: Period | null }) {
       )}
 
       <SesChevaux nom={nom} pid={pid} />
+      <SesPrix nom={nom} pid={pid} />
 
       <div className="cl-blk cl-infos" ref={infos}>
         <h3>Ses infos</h3>
