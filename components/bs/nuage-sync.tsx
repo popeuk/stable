@@ -76,9 +76,11 @@ export function NuageSync() {
     const pousser = () => void envoyer().then(numeroterLesProvisoires);
     tirer();
     // En équipe, les autres écrivent aussi : on relit toutes les deux minutes tant que l'app est à l'écran.
-    const s = getSession();
-    const equipe = s?.kind === "compte" && (!!s.espace || !!s.avecEquipe);
-    const t = equipe ? setInterval(tirer, 120_000) : null;
+    // L'équipe est regardée à chaque tour : un premier membre arrivé sans recharger l'app compte aussi.
+    const t = setInterval(() => {
+      const s = getSession();
+      if (s?.kind === "compte" && (!!s.espace || !!s.avecEquipe)) tirer();
+    }, 120_000);
     document.addEventListener("visibilitychange", tirer);
     window.addEventListener("online", pousser);
     window.addEventListener("storage", surStockage);
@@ -88,7 +90,7 @@ export function NuageSync() {
       ecoute?.mod.brancherCanal(null, () => {});
       window.removeEventListener("storage", surStockage);
       off();
-      if (t) clearInterval(t);
+      clearInterval(t);
       document.removeEventListener("visibilitychange", tirer);
       window.removeEventListener("online", pousser);
     };
