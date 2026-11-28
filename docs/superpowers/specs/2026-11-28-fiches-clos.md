@@ -50,7 +50,7 @@ Geste « Ajouter une pension » :
 ### 1.3 « Ses prix » (`SesPrix` + `PrixLigne`, l. 280 à 336)
 
 - Titre : `Ses prix`. Une ligne par prestation ACTIVE (`clos.prestations.filter(active)`).
-- Ligne : nom de la prestation ; sous-titre `prix habituel` ou, si un prix propre existe, `prix propre · habituel 25 €` (ou `non fixé`). À droite un champ `€`, placeholder = le prix habituel ou `:`. Une ligne avec prix propre est « rose » (`.prix-ligne.propre` : méta en `--rose-ink`, anneau rose autour du champ).
+- Ligne : nom de la prestation ; sous-titre `prix habituel` ou, si un prix propre existe, `prix propre · habituel 25 €` (ou `non fixé`). À droite un champ `€`, placeholder = le prix habituel ou un tiret (le Clos). Une ligne avec prix propre est « rose » (`.prix-ligne.propre` : méta en `--rose-ink`, anneau rose autour du champ).
 - Saisie : virgule acceptée. Enregistrement à la sortie du champ ou à Entrée. Vide = retire le prix propre (`setPrixClient(…, null)`). Valeur invalide ou négative : le champ revient à l'ancienne valeur, sans message. Valeur inchangée : rien.
 - Phrase fixe sous la liste : `Laisse vide pour le prix habituel. Un prix propre compte dans tous ses cours, même collectifs.`
 - Effet : `prixCavalier(prestations, prestation_id, nom)` rend le prix propre sinon celui de la prestation. Le Clos recalcule en direct, par NOM de client (`sameName`), jamais figé. `montantCours` additionne chaque cavalier à son prix.
