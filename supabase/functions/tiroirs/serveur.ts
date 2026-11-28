@@ -48,6 +48,7 @@ import {
   MAX,
   Memoire,
   PREFIXE_CLAIR,
+  RELU_REFUS_MS,
   VERSIONS,
   appAJour,
   canal,
@@ -104,6 +105,8 @@ const db = createClient(URL_SUPABASE, CLE_SERVICE, { auth: { persistSession: fal
 /** Jetons déjà vérifiés (2 minutes) et jetons refusés (5 minutes), dans cette instance. */
 const connus = new Memoire<{ id: number; espaces: number[] }>(CACHE_OK_MS);
 const refuses = new Memoire<true>(CACHE_REFUS_MS);
+/** Les écuries refusées à un jeton (403 « hors de l'équipe »), 1 minute : « jeton|écurie ». */
+const horsEquipe = new Memoire<true>(RELU_REFUS_MS);
 /** Envois (PUT) : 30 par minute et par compte|écurie ; copies gardées (POST) : 6, comptées à part. */
 const envois = new Fenetre(ENVOIS_PAR_MINUTE, 60_000);
 const gardes = new Fenetre(GARDES_PAR_MINUTE, 60_000);
@@ -227,12 +230,17 @@ export function servir(c: Config): void {
     if (!Number.isInteger(espace) || espace <= 0) return rep(400, { code: "invalide" });
     // Pas dans les espaces gardés en mémoire : il vient peut-être d'accepter une
     // invitation. On redemande au site une fois (comptée dans la limite par IP).
-    if (relireAvant403(espace, qui, qui.deMemoire)) {
+    // Refusée il y a moins d'une minute à ce jeton : on ne relit pas.
+    const cleRefus = `${token}|${espace}`;
+    if (relireAvant403(espace, qui, qui.deMemoire, !!horsEquipe.lire(cleRefus))) {
       const relu = await compte(c.monecurie, token, ip(req), true);
       if (typeof relu === "string") return refus(relu)!;
       qui = relu;
     }
-    if (!ecurieOuverte(espace, qui)) return rep(403, { code: "hors_equipe", message: "Tu ne fais plus partie de cette équipe." });
+    if (!ecurieOuverte(espace, qui)) {
+      horsEquipe.poser(cleRefus, true);
+      return rep(403, { code: "hors_equipe", message: "Tu ne fais plus partie de cette équipe." });
+    }
     // `userId` est l'écurie des tiroirs lus et écrits ; c'est aussi elle qui
     // donne le canal, pour que le gérant et ses membres soient sur le même.
     const userId = espace;

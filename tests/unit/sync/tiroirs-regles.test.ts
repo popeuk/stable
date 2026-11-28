@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENVOIS_PAR_MINUTE, Fenetre, GARDES_PAR_MINUTE, MAX, Memoire, appAJour, canal, contenuAccepte, ecurieOuverte, jetonBienForme, refus426, relireAvant403, versionsEnTrop } from "@/supabase/functions/tiroirs/regles";
+import { ENVOIS_PAR_MINUTE, Fenetre, GARDES_PAR_MINUTE, MAX, Memoire, RELU_REFUS_MS, appAJour, canal, contenuAccepte, ecurieOuverte, jetonBienForme, refus426, relireAvant403, versionsEnTrop } from "@/supabase/functions/tiroirs/regles";
 
 const hex = "a".repeat(64);
 
@@ -99,5 +99,21 @@ describe("la fonction tiroirs : ses garde-fous", () => {
     // La réponse vient d'arriver du site : elle est à jour, c'est bien un 403.
     expect(relireAvant403(40, enMemoire, false)).toBe(false);
     expect(relireAvant403(40, { id: 7, espaces: [32, 40] }, false)).toBe(false);
+  });
+
+  it("une relecture qui n'a pas ouvert l'écurie ne se refait pas avant une minute, pour ce jeton et cette écurie", () => {
+    const enMemoire = { id: 7, espaces: [32] };
+    const refusees = new Memoire<true>(RELU_REFUS_MS);
+    expect(RELU_REFUS_MS).toBe(60_000);
+    const relire = (jeton: string, espace: number, t: number) => relireAvant403(espace, enMemoire, true, !!refusees.lire(`${jeton}|${espace}`, t));
+    expect(relire("t1", 40, 0)).toBe(true);
+    // Relu, toujours hors de l'équipe : 403, noté.
+    refusees.poser("t1|40", true, 0);
+    expect(relire("t1", 40, 30_000)).toBe(false);
+    // Une autre écurie, ou un autre jeton : on relit.
+    expect(relire("t1", 41, 30_000)).toBe(true);
+    expect(relire("t2", 40, 30_000)).toBe(true);
+    // Une minute après : on relit de nouveau.
+    expect(relire("t1", 40, 60_000)).toBe(true);
   });
 });

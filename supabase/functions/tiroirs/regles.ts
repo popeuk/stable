@@ -67,12 +67,20 @@ export function ecurieOuverte(espace: number, qui: { id: number; espaces: number
  * quand l'écurie demandée n'est pas dans les espaces gardés en mémoire pour
  * ce jeton : un membre qui vient d'accepter une invitation l'ouvre tout de
  * suite, sans attendre que la mémoire (`CACHE_OK_MS`, 2 minutes) s'efface.
- * Jamais quand la réponse vient d'arriver du site (elle est déjà à jour).
+ * Jamais quand la réponse vient d'arriver du site (elle est déjà à jour), ni
+ * quand ce jeton s'est vu refuser cette écurie il y a moins d'une minute.
  * La relecture compte dans la limite par adresse IP, comme toute vérification.
  */
-export function relireAvant403(espace: number, qui: { id: number; espaces: number[] }, deMemoire: boolean): boolean {
-  return deMemoire && !ecurieOuverte(espace, qui);
+export function relireAvant403(espace: number, qui: { id: number; espaces: number[] }, deMemoire: boolean, refusRecent = false): boolean {
+  return deMemoire && !refusRecent && !ecurieOuverte(espace, qui);
 }
+
+/**
+ * Un 403 « hors de l'équipe » se garde 1 minute par jeton et par écurie
+ * (`Memoire`, clé « jeton|écurie ») : pendant ce temps, `relireAvant403`
+ * reçoit `refusRecent` et ne redemande pas `/moi` à chaque appel refusé.
+ */
+export const RELU_REFUS_MS = 60_000;
 
 /**
  * Le jeton de mon-ecurie.fr : « <numéro du compte>.<64 caractères hexadécimaux> »
