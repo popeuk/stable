@@ -1,0 +1,170 @@
+/**
+ * Outil d'import du Clos : lit un fichier JSON par table, convertit, écrit
+ * `sauvegarde-clos-AAAA-MM-JJ.json` et `rapport-import.md`.
+ * Mode d'emploi : scripts/import-clos/LISEZMOI.md. Ne touche à aucune base.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { convertirClos, heureDeParis } from "@/lib/import/clos/convertir";
+import type { RapportImport, SourceClos } from "@/lib/import/clos/types";
+
+/** Un fichier par table, et la clé de SourceClos qu'il remplit. */
+export const TABLES: { fichier: string; cle: keyof SourceClos }[] = [
+  { fichier: "clos_cours", cle: "cours" },
+  { fichier: "clos_clients", cle: "clients" },
+  { fichier: "clos_client_fiches", cle: "fiches" },
+  { fichier: "clos_prestations", cle: "prestations" },
+  { fichier: "clos_chevaux", cle: "chevaux" },
+  { fichier: "clos_client_chevaux", cle: "clientChevaux" },
+  { fichier: "clos_client_prix", cle: "clientPrix" },
+  { fichier: "clos_pensions", cle: "pensions" },
+  { fichier: "clos_mouvements", cle: "mouvements" },
+  { fichier: "clos_soins", cle: "soins" },
+  { fichier: "clos_task_lists", cle: "listes" },
+  { fichier: "clos_tasks", cle: "taches" },
+  { fichier: "clos_ecurie", cle: "ecurie" },
+  { fichier: "clos_objectifs", cle: "objectifs" },
+  { fichier: "clos_demandes", cle: "demandes" },
+];
+
+/** La racine du dépôt (scripts/import-clos/ est à deux niveaux). */
+const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+/** Le chemin réel, même si le dossier n'existe pas encore (on remonte au premier parent qui existe). */
+function reel(p: string): string {
+  let cur = path.resolve(p);
+  const reste: string[] = [];
+  while (!fs.existsSync(cur)) {
+    reste.unshift(path.basename(cur));
+    const haut = path.dirname(cur);
+    if (haut === cur) break;
+    cur = haut;
+  }
+  return path.join(fs.realpathSync(cur), ...reste);
+}
+
+export function dansLeDepot(p: string, racine: string = RACINE): boolean {
+  const rel = path.relative(fs.realpathSync(racine), reel(p));
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
+/** Déballe `[{"coalesce": [...]}]` ou `[{"json_agg": [...]}]` (ce que rend parfois l'outil SQL). */
+export function deballer(valeur: unknown): unknown {
+  if (Array.isArray(valeur) && valeur.length === 1 && valeur[0] && typeof valeur[0] === "object" && !Array.isArray(valeur[0])) {
+    const o = valeur[0] as Record<string, unknown>;
+    for (const k of ["coalesce", "json_agg"]) {
+      if (k in o) {
+        const v = o[k];
+        return typeof v === "string" ? JSON.parse(v) : v;
+      }
+    }
+  }
+  return valeur;
+}
+
+/** Lit les tables du dossier. Une table absente vaut [] (et est signalée) ; clos_ecurie vaut sa première ligne ou null. */
+export function lireTables(dossier: string): { source: SourceClos; absentes: string[] } {
+  const source: Record<string, unknown> = {};
+  const absentes: string[] = [];
+  for (const { fichier, cle } of TABLES) {
+    const f = path.join(dossier, `${fichier}.json`);
+    let lignes: unknown[] = [];
+    if (!fs.existsSync(f)) absentes.push(fichier);
+    else {
+      let brut: unknown;
+      try {
+        brut = deballer(JSON.parse(fs.readFileSync(f, "utf8")));
+      } catch {
+        throw new Error(`${fichier}.json n'est pas un JSON lisible.`);
+      }
+      if (brut === null) lignes = [];
+      else if (Array.isArray(brut)) lignes = brut;
+      else throw new Error(`${fichier}.json doit contenir un tableau JSON.`);
+    }
+    source[cle] = cle === "ecurie" ? (lignes[0] ?? null) : lignes;
+  }
+  return { source: source as unknown as SourceClos, absentes };
+}
+
+/** Les listes de Be Stable, en français pour le rapport. */
+const LIBELLES: Record<string, string> = {
+  prestations: "prestations",
+  fiches: "fiches de clients",
+  horses: "chevaux",
+  horseLinks: "liens client et cheval",
+  prixClients: "prix propres à un client",
+  pensions: "pensions",
+  seances: "séances",
+  recettesDesSeances: "recettes des séances",
+  people: "personnes",
+  sharedExpenses: "frais",
+  recettes: "recettes",
+  fraisDesSoins: "frais des soins",
+  careEvents: "soins",
+  taskLists: "colonnes du tableau d'équipe",
+  tasks: "cartes du tableau d'équipe",
+  capacity: "capacité de l'écurie",
+  reponsesAudit: "réponses de l'audit",
+};
+
+const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
+
+/** Le rapport lisible : des comptes et des totaux, jamais un nom ni le montant d'une personne. */
+export function rapportMarkdown(r: RapportImport, absentes: string[], jourImport: string, fichierSauvegarde: string): string {
+  const L: string[] = [];
+  L.push(`# Rapport d'import du Clos du ${jourImport}`, "");
+  L.push(`Sauvegarde écrite : \`${fichierSauvegarde}\`. À reprendre dans Réglages, Avancé, sur une écurie vide : la reprise remplace tout ce qui est dans l'app.`, "");
+  if (absentes.length) {
+    L.push("## Tables absentes", "", "Ces fichiers n'ont pas été trouvés et valent une liste vide :", "");
+    for (const t of absentes) L.push(`- ${t}`);
+    L.push("");
+  }
+  L.push("## Repris", "");
+  const repris = Object.entries(r.repris);
+  if (!repris.length) L.push("Rien n'a été repris.");
+  for (const [liste, n] of repris) L.push(`- ${LIBELLES[liste] ?? liste} : ${n}`);
+  L.push("", "## Laissé de côté", "");
+  if (!r.laisses.length) L.push("Rien n'a été laissé de côté.");
+  for (const l of r.laisses) L.push(`- ${l.table} : ${pluriel(l.nombre, "ligne", "lignes")}, ${l.raison}`);
+  L.push("", "## Sans place dans Be Stable", "");
+  if (!r.sansPlace.length) L.push("Rien.");
+  for (const s of r.sansPlace) L.push(`- ${s.table} : ${pluriel(s.nombre, "ligne", "lignes")}`);
+  L.push("", "## Remarques", "");
+  if (!r.remarques.length) L.push("Aucune.");
+  for (const m of r.remarques) L.push(`- ${m}`);
+  L.push("");
+  return L.join("\n");
+}
+
+/** Lance l'import. Rend les chemins écrits ; lève une erreur lisible sinon. */
+export function importer(entree: string, sortie: string, maintenant: Date = new Date()): { sauvegarde: string; rapport: string } {
+  if (!fs.existsSync(entree) || !fs.statSync(entree).isDirectory()) throw new Error(`Le dossier des tables est introuvable : ${entree}`);
+  if (dansLeDepot(entree)) throw new Error("Le dossier des tables est dans le dépôt : il contient des données de clients. Utiliser un dossier ailleurs.");
+  if (dansLeDepot(sortie)) throw new Error("Le dossier de sortie est dans le dépôt : la sauvegarde contient des données de clients. Utiliser un dossier ailleurs.");
+  const { source, absentes } = lireTables(entree);
+  const { sauvegarde, rapport } = convertirClos(source, maintenant);
+  const jourImport = heureDeParis(maintenant).slice(0, 10);
+  fs.mkdirSync(sortie, { recursive: true });
+  const nomSauvegarde = `sauvegarde-clos-${jourImport}.json`;
+  const fSauvegarde = path.join(sortie, nomSauvegarde);
+  const fRapport = path.join(sortie, "rapport-import.md");
+  fs.writeFileSync(fSauvegarde, JSON.stringify(sauvegarde, null, 2) + "\n");
+  fs.writeFileSync(fRapport, rapportMarkdown(rapport, absentes, jourImport, nomSauvegarde));
+  return { sauvegarde: fSauvegarde, rapport: fRapport };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [entree, sortie] = process.argv.slice(2);
+  if (!entree || !sortie) {
+    console.error("Usage : npx jiti scripts/import-clos/convertir.mts <dossier des tables> <dossier de sortie>");
+    process.exit(2);
+  }
+  try {
+    const out = importer(path.resolve(entree), path.resolve(sortie));
+    console.log(`Sauvegarde : ${out.sauvegarde}\nRapport : ${out.rapport}`);
+  } catch (e) {
+    console.error(`Import refusé : ${e instanceof Error ? e.message : String(e)}`);
+    process.exit(1);
+  }
+}

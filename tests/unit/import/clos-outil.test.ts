@@ -1,0 +1,81 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { lireSauvegarde } from "@/lib/domain/valider";
+import { VERSION_DONNEES } from "@/stores/data-store";
+import { VERSION_REGLAGES } from "@/stores/settings-store";
+import { JEU, NOW } from "./clos-jeu";
+// @ts-expect-error : module .mts de l'outil, sans déclaration de types
+import { deballer, importer, TABLES } from "../../../scripts/import-clos/convertir.mts";
+
+const RACINE = path.resolve(__dirname, "..", "..", "..");
+let tmp: string;
+let entree: string;
+
+function ecrireTables(dossier: string, sans: string[] = []) {
+  fs.mkdirSync(dossier, { recursive: true });
+  for (const { fichier, cle } of TABLES as { fichier: string; cle: keyof typeof JEU }[]) {
+    if (sans.includes(fichier)) continue;
+    const v = JEU[cle];
+    fs.writeFileSync(path.join(dossier, `${fichier}.json`), JSON.stringify(cle === "ecurie" ? (v ? [v] : []) : v));
+  }
+}
+
+beforeAll(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), "clos-outil-"));
+  entree = path.join(tmp, "tables");
+  ecrireTables(entree, ["clos_demandes"]);
+});
+afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+describe("l'outil d'import du Clos", () => {
+  it("écrit la sauvegarde et le rapport, lancés par la commande du mode d'emploi", () => {
+    const sortie = path.join(tmp, "sortie");
+    execFileSync("node", ["scripts/import-clos/lancer.mjs", entree, sortie], { cwd: RACINE, encoding: "utf8" });
+    const noms = fs.readdirSync(sortie).sort();
+    expect(noms).toHaveLength(2);
+    expect(noms[0]).toBe("rapport-import.md");
+    expect(noms[1]).toMatch(/^sauvegarde-clos-\d{4}-\d{2}-\d{2}\.json$/);
+    const f = fs.readdirSync(sortie).find((n) => n.startsWith("sauvegarde-clos-"))!;
+    const lu = lireSauvegarde(fs.readFileSync(path.join(sortie, f), "utf8"), { donnees: VERSION_DONNEES, reglages: VERSION_REGLAGES });
+    expect(lu.ok).toBe(true);
+  });
+
+  it("le rapport donne les comptes, le laissé de côté, les tables absentes, sans nom de client", () => {
+    const sortie = path.join(tmp, "sortie2");
+    const out = importer(entree, sortie, NOW);
+    expect(path.basename(out.sauvegarde)).toBe("sauvegarde-clos-2026-11-28.json");
+    const r = fs.readFileSync(out.rapport, "utf8");
+    for (const t of ["## Repris", "## Laissé de côté", "## Sans place dans Be Stable", "## Remarques", "clos_demandes"]) expect(r).toContain(t);
+    expect(r).toMatch(/- séances : 7/);
+    expect(r).toContain("ligne de démonstration");
+    for (const c of JEU.clients) if (c.name && !/^cl-|^demo/.test(c.name)) expect(r).not.toContain(c.name);
+    expect(r).not.toMatch(/\u2014/);
+  });
+
+  it("accepte les formes coalesce et json_agg", () => {
+    expect(deballer([{ coalesce: [{ id: 1 }] }])).toEqual([{ id: 1 }]);
+    expect(deballer([{ json_agg: [{ id: 1 }] }])).toEqual([{ id: 1 }]);
+    expect(deballer([{ id: 1 }])).toEqual([{ id: 1 }]);
+    const d = path.join(tmp, "enveloppe");
+    ecrireTables(d);
+    fs.writeFileSync(path.join(d, "clos_soins.json"), JSON.stringify([{ json_agg: JEU.soins }]));
+    const o = importer(d, path.join(tmp, "sortie3"), NOW);
+    expect(fs.readFileSync(o.rapport, "utf8")).toMatch(/- soins : 2/);
+  });
+
+  it("refuse un dossier de sortie dans le dépôt, sans rien écrire", () => {
+    const dedans = path.join(RACINE, "sortie-essai-clos");
+    expect(() => importer(entree, dedans, NOW)).toThrow(/dans le dépôt/);
+    expect(fs.existsSync(dedans)).toBe(false);
+    const r = spawnSync("node", ["scripts/import-clos/lancer.mjs", entree, dedans], { cwd: RACINE, encoding: "utf8" });
+    expect(r.status).toBe(1);
+    expect(fs.existsSync(dedans)).toBe(false);
+  });
+
+  it("refuse un dossier d'entrée dans le dépôt", () => {
+    expect(() => importer(path.join(RACINE, "scripts"), path.join(tmp, "x"), NOW)).toThrow(/dans le dépôt/);
+  });
+});
