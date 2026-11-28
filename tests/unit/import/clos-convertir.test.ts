@@ -316,6 +316,37 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     expect((migrerDonnees(lu.data, lu.versionDonnees) as StableData).objectifs).toEqual(x.objectifs);
   });
 
+  it("une vente d'une prestation en pause est gardée et signalée ; une cible de 0,4 vise une vente", () => {
+    const vide = { prestation_id: null, cible: null, title: null, done_at: null, created_by: null };
+    const jeu = {
+      ...JEU,
+      prestations: JEU.prestations.map((p) => (p.id === "stage-x9" ? { ...p, active: false } : p)),
+      objectifs: [
+        ...JEU.objectifs,
+        { ...vide, id: "obj-v-pause", mois: "2026-11", kind: "vente", prestation_id: "stage-x9", cible: 3, sort: 3 },
+        { ...vide, id: "obj-v-pause-oct", mois: "2026-10", kind: "vente", prestation_id: "stage-x9", cible: 2, sort: 3 },
+        { ...vide, id: "obj-v-petit", mois: "2026-11", kind: "vente", prestation_id: "particulier-ab12", cible: "0,4", sort: 4 },
+        { ...vide, id: "obj-ca-petit", mois: "2026-09", kind: "ca", cible: 0.4, sort: 0 },
+      ],
+    };
+    const { sauvegarde, rapport } = convertirClos(jeu, NOW);
+    const x = donnees(sauvegarde);
+    const stage = x.prestations!.find((p) => p.label === "Stage à la journée")!;
+    expect(stage.active).toBe(false);
+    expect(x.objectifs!.filter((o) => o.prestationId === stage.id).map((o) => o.cible)).toEqual([3, 2]);
+    expect(rapport.remarques).toContain("2 objectifs de ventes visent une prestation en pause ou retirée : ils comptent dans le total du mois.");
+    expect(x.objectifs!.find((o) => o.id === "clos-objectifs-obj-v-petit")).toMatchObject({ kind: "vente", cible: 1 });
+    expect(x.objectifs!.find((o) => o.id === "clos-objectifs-obj-ca-petit")).toMatchObject({ kind: "ca", cible: 1 });
+    expect(rapport.laisses.some((l) => l.table === "clos_objectifs")).toBe(false);
+    const lu = lireSauvegarde(JSON.stringify(sauvegarde), { donnees: VERSION_DONNEES, reglages: VERSION_REGLAGES });
+    expect(lu.ok).toBe(true);
+    // Une seule : le singulier.
+    const un = { ...jeu, objectifs: (jeu.objectifs as { id: string }[]).filter((o) => o.id !== "obj-v-pause-oct") };
+    expect(convertirClos(un, NOW).rapport.remarques).toContain("1 objectif de ventes vise une prestation en pause ou retirée : il compte dans le total du mois.");
+    // Sans prestation en pause, pas de remarque.
+    expect(convertirClos(JEU, NOW).rapport.remarques.join(" ")).not.toContain("en pause ou retirée");
+  });
+
   it("ignore les lignes de démonstration (identifiants demo-*, cl-n, h-n)", () => {
     const { rapport } = convertirClos(JEU, NOW);
     const texte = JSON.stringify(donnees(convertirClos(JEU, NOW).sauvegarde));

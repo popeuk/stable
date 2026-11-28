@@ -954,6 +954,8 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   const objectifs: Objectif[] = [];
   const dejaVus = new Set<string>();
   const parSorte = { ca: 0, vente: 0, tache: 0 };
+  /** Les ventes gardées qui visent une prestation en pause (l'écran dit « Prestation retirée »). */
+  let ventesEnPause = 0;
   for (const o of objectifsClos) {
     // Le rapport ne porte que l'identifiant : jamais le titre d'une tâche.
     const laisser = (raison: string) => c.laisser("clos_objectifs", raison, o.id);
@@ -965,12 +967,13 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     const kind = texte(o.kind);
     const obj: Objectif = { id: ID.objectif(o.id), mois, kind: "tache", sort: nombre(o.sort) ?? 0 };
     if (kind === "ca") {
-      // Le chiffre visé, arrondi à l'euro ; au Clos, une ligne sans cible n'existe pas.
-      const cible = Math.round(nombre(o.cible) ?? 0);
-      if (cible <= 0) {
+      // Le chiffre visé, arrondi à l'euro (au moins 1) ; au Clos, une ligne sans cible n'existe pas.
+      const brut = nombre(o.cible) ?? 0;
+      if (brut <= 0) {
         laisser("chiffre d'affaires sans cible");
         continue;
       }
+      const cible = Math.max(1, Math.round(brut));
       if (dejaVus.has(`ca|${mois}`)) {
         laisser("doublon");
         continue;
@@ -983,18 +986,20 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
         laisser("prestation non reprise");
         continue;
       }
-      // Un nombre de ventes : un entier, au moins 1.
-      const cible = Math.round(nombre(o.cible) ?? 0);
-      if (cible <= 0) {
+      // Un nombre de ventes : un entier, au moins 1 (comparé avant l'arrondi : 0,4 vise une vente).
+      const brut = nombre(o.cible) ?? 0;
+      if (brut <= 0) {
         laisser("cible nulle ou négative");
         continue;
       }
+      const cible = Math.max(1, Math.round(brut));
       if (dejaVus.has(`vente|${mois}|${prestationId}`)) {
         laisser("doublon");
         continue;
       }
       dejaVus.add(`vente|${mois}|${prestationId}`);
       Object.assign(obj, { kind: "vente", prestationId, cible });
+      if (prestations.find((p) => p.id === prestationId)?.active === false) ventesEnPause++;
     } else if (kind === "tache") {
       const title = texte(o.title);
       if (!title) {
@@ -1015,6 +1020,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     parSorte[obj.kind]++;
   }
   data.objectifs = objectifs;
+  if (ventesEnPause) c.remarques.push(`${ventesEnPause} ${ventesEnPause > 1 ? "objectifs de ventes visent" : "objectif de ventes vise"} une prestation en pause ou retirée : ${ventesEnPause > 1 ? "ils comptent" : "il compte"} dans le total du mois.`);
   if (parSorte.ca) c.compter("objectifsCa", parSorte.ca);
   if (parSorte.vente) c.compter("objectifsVentes", parSorte.vente);
   if (parSorte.tache) c.compter("objectifsTaches", parSorte.tache);
