@@ -159,6 +159,6 @@ describe("Fiche cheval : ses cavaliers et ses pensions (28 novembre 2026)", () =
     const l = bloc("Ses pensions")!.querySelector<HTMLElement>(".hc-pn")!;
     expect(l.querySelector(".spn-t small")?.textContent).toBe("Margot Roy");
     expect(l.getAttribute("href")).toBe(`/client?c=${idDuNom("Margot Roy")}`);
-    expect([...boite.querySelectorAll(".hc-puce")].map((a) => a.getAttribute("aria-label"))).toEqual(["Margot Roy", "Claire Martin", "Léa Petit"]);
+    expect([...boite.querySelectorAll(".hc-puce")].map((a) => a.getAttribute("aria-label"))).toEqual(["Margot Roy, propriétaire", "Claire Martin, demi-pension", "Léa Petit"]);
   });
 });

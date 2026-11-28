@@ -68,7 +68,7 @@ export function SesCavaliersEtPensions({ horseId }: { horseId: string }) {
           <h3>Ses cavaliers</h3>
           <div className="hc-puces">
             {cavaliers.map((c) => (
-              <Link key={c.id} href={adresseClient(c.nom)} className="hc-puce" aria-label={c.nom}>
+              <Link key={c.id} href={adresseClient(c.nom)} className="hc-puce" aria-label={`${c.nom}${c.role !== "cavalier" ? `, ${DIT[c.role]}` : ""}`}>
                 <span className="hc-i" aria-hidden="true">
                   {prenomDe(c.nom).charAt(0).toLocaleUpperCase("fr")}
                 </span>
@@ -80,38 +80,38 @@ export function SesCavaliersEtPensions({ horseId }: { horseId: string }) {
         </div>
       )}
       {(siennes.length > 0 || !parti) && (
-      <div className="cl-blk hc-blk">
-        <h3>Ses pensions</h3>
-        {siennes.map((p) => {
-          const payeur = payeurDe(p, data);
-          const corps = (
-            <>
-              <span className="spn-t">
-                <b>{p.label || "Pension"}</b>
-                <small>
-                  {payeur ?? "sans payeur"}
-                  {p.endDate ? ` · jusqu’au ${jour(p.endDate)}` : ""}
-                </small>
-              </span>
-              <span className="spn-prix">
-                {eurc(p.amount)}
-                <small>/mois</small>
-              </span>
-              {payeur ? <Ic n="chev" className="chev" /> : <span />}
-            </>
-          );
-          return payeur ? (
-            <Link key={p.id} href={adresseClient(payeur)} className="spn-ln hc-pn">
-              {corps}
-            </Link>
-          ) : (
-            <div key={p.id} className="spn-ln hc-pn">
-              {corps}
-            </div>
-          );
-        })}
-        {siennes.length === 0 && <p className="cl-auto">Ajoute sa pension depuis la fiche de son cavalier.</p>}
-      </div>
+        <div className="cl-blk hc-blk">
+          <h3>Ses pensions</h3>
+          {siennes.map((p) => {
+            const payeur = payeurDe(p, data);
+            const corps = (
+              <>
+                <span className="spn-t">
+                  <b>{p.label || "Pension"}</b>
+                  <small>
+                    {payeur ?? "sans payeur"}
+                    {p.endDate ? ` · jusqu’au ${jour(p.endDate)}` : ""}
+                  </small>
+                </span>
+                <span className="spn-prix">
+                  {eurc(p.amount)}
+                  <small>/mois</small>
+                </span>
+                {payeur ? <Ic n="chev" className="chev" /> : <span />}
+              </>
+            );
+            return payeur ? (
+              <Link key={p.id} href={adresseClient(payeur)} className="spn-ln hc-pn">
+                {corps}
+              </Link>
+            ) : (
+              <div key={p.id} className="spn-ln hc-pn">
+                {corps}
+              </div>
+            );
+          })}
+          {siennes.length === 0 && <p className="cl-auto">Ajoute sa pension depuis la fiche de son cavalier.</p>}
+        </div>
       )}
     </>
   );

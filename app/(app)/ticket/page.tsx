@@ -336,7 +336,7 @@ function Ticket({ horse }: { horse: Horse }) {
           </div>
         </div>
         <SesCavaliersEtPensions horseId={horse.id} />
-      <Identite key={horse.id} horse={horse} />
+        <Identite key={horse.id} horse={horse} />
         {leave}
         <div className="end" />
       </Ecran>
@@ -410,7 +410,7 @@ function Ticket({ horse }: { horse: Horse }) {
         />
         <div role="tabpanel">{panels[seg]}</div>
         <SesCavaliersEtPensions horseId={horse.id} />
-      <Identite key={horse.id} horse={horse} />
+        <Identite key={horse.id} horse={horse} />
         {leave}
         <div className="end" />
       </Ecran>
