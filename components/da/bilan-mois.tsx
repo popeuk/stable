@@ -2,16 +2,15 @@
 
 import Link from "next/link";
 import { useMemo, type ReactNode } from "react";
-import { Face, Ic, eur } from "@/components/carnet/ui";
+import { Face, eur } from "@/components/carnet/ui";
 import { useDataStore } from "@/stores/data-store";
-import { useSettingsStore } from "@/stores/settings-store";
 import { usePeriodStore } from "@/stores/period-store";
 import { bilanDuMois } from "@/lib/domain/bilan-mois";
 import { plannedRest } from "@/components/bs/goal-card";
 import { currentPeriod, samePeriod } from "@/lib/utils/period";
 import { localToday } from "@/lib/utils/local-date";
 import { adresseClient } from "@/lib/adresse-client";
-import { montantEnTexte, montantOuZero } from "@/lib/utils/montant";
+import { ObjectifsMois } from "@/components/da/objectifs-mois";
 
 /**
  * Le Bilan du Suivi (repris de l'app du Clos, ~/Dreadsprint-v2/components/BilanMois.tsx,
@@ -36,7 +35,7 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
     return (
       <div className="bilan-m">
         <p className="bm-vide">Rien de validé ni de frais en {nom} pour l’instant.</p>
-        <Objectifs />
+        <ObjectifsMois />
         {apres}
       </div>
     );
@@ -203,44 +202,8 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
         </section>
       )}
 
-      <Objectifs />
+      <ObjectifsMois />
       {apres}
     </div>
-  );
-}
-
-/**
- * Tes objectifs du mois : le chiffre d'affaires visé (comme au Clos) et ce
- * qu'il doit te rester. Les champs gardent le style de l'app.
- */
-function Objectifs() {
-  const objective = useSettingsStore((s) => s.objective);
-  const setObjective = useSettingsStore((s) => s.setObjective);
-  const objectiveCa = useSettingsStore((s) => s.objectiveCa);
-  const setObjectiveCa = useSettingsStore((s) => s.setObjectiveCa);
-  return (
-    <section className="bm-carte" aria-label="Tes objectifs du mois" id="objectifs">
-      <h3 className="bm-phrase">Tes objectifs du mois</h3>
-      <p className="bm-aide">Ils valent pour chaque mois, jusqu’à ce que tu les changes. Laisse vide si tu n’en as pas.</p>
-      <div className="bm-objs">
-        <label className="field">
-          <span>Le chiffre d’affaires visé</span>
-          <span className="input">
-            <input inputMode="decimal" defaultValue={montantEnTexte(objectiveCa)} placeholder="0" onChange={(e) => setObjectiveCa(montantOuZero(e.target.value))} />
-            <span className="u">€</span>
-          </span>
-        </label>
-        <label className="field">
-          <span>Ce qu’il doit te rester</span>
-          <span className="input">
-            <input inputMode="decimal" defaultValue={montantEnTexte(objective)} placeholder="0" onChange={(e) => setObjective(montantOuZero(e.target.value))} />
-            <span className="u">€</span>
-          </span>
-        </label>
-      </div>
-      <Link href="/argent?vue=leviers" className="bm-lien">
-        Des idées pour gagner plus <Ic n="arrow" className="" />
-      </Link>
-    </section>
   );
 }
