@@ -126,7 +126,8 @@ function Inner({ seance }: { seance: Seance }) {
     close();
   }
   function saveEdit() {
-    const patch: Partial<Seance> = { updatedBy: prenom || undefined };
+    const patch: Partial<Seance> = {};
+    if (prenom) patch.updatedBy = prenom;
     if (date !== seance.date) patch.date = date;
     if (start !== seance.start) patch.start = start;
     if (end !== seance.end) patch.end = end;
@@ -435,7 +436,7 @@ function Inscrire({ seance, passee }: { seance: Seance; passee: boolean }) {
     if (inscrits.has(personId)) return;
     const horseId = owner?.id ?? (seance.horseIds.length ? seance.horseIds[seance.participants.length % seance.horseIds.length] : undefined);
     const participants = [...seance.participants, { personId, horseId }];
-    st.updateSeance(seance.id, { participants, updatedBy: prenom || undefined }, "one");
+    st.updateSeance(seance.id, { participants, ...(prenom ? { updatedBy: prenom } : {}) }, "one");
     // Une séance déjà validée recompte avec le nouvel inscrit ; une séance passée pas encore validée attend « À valider ».
     const faite = seance.status === "done";
     if (faite) recompter(participants);
@@ -488,7 +489,7 @@ function Inscrire({ seance, passee }: { seance: Seance; passee: boolean }) {
           onChange={(ids) => {
             const st = useDataStore.getState();
             const snap = { seances: st.seances, revenues: st.revenues };
-            st.updateSeance(seance.id, { horseIds: ids, updatedBy: prenom || undefined }, "one");
+            st.updateSeance(seance.id, { horseIds: ids, ...(prenom ? { updatedBy: prenom } : {}) }, "one");
             if (passee && seance.status === "done") {
               if (seance.participants.length || ids.length) recompter(seance.participants);
               else st.unvalidateSeance(seance.id);

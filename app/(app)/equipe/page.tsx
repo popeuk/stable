@@ -335,7 +335,7 @@ function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
   };
   const addComment = () => {
     if (!comment.trim()) return;
-    upd({ comments: [...t.comments, { by: prenom, at: new Date().toISOString(), text: comment.trim() }] });
+    upd({ comments: [...t.comments, { by: prenom || "Équipe", at: new Date().toISOString(), text: comment.trim() }] });
     setComment("");
   };
 
@@ -419,9 +419,9 @@ function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
             <p className="k jr-k">Commentaires</p>
             {t.comments.map((c, i) => (
               <div key={i} className="li">
-                <span className="ini">{ini(c.by)}</span>
+                <span className="ini">{ini(c.by || "Équipe")}</span>
                 <span>
-                  <b>{c.by}</b>
+                  <b>{c.by || "Équipe"}</b>
                   <small>{c.text}</small>
                 </span>
                 <span />

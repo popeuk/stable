@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useDataStore } from "@/stores/data-store";
-import { useSettingsStore } from "@/stores/settings-store";
+import { usePrenom } from "@/lib/account/prenom";
 import { Face, Ic, eurc } from "@/components/carnet/ui";
 import { MAX_SEANCES, seriesDates } from "@/lib/domain/seances";
 import { addDays } from "@/lib/domain/care";
@@ -408,10 +408,10 @@ export function CoursTiles({ d, set, h, other, setOther, onDone }: { d: Draft; s
  */
 export function SeanceDetails({ d, set, h, today }: { d: Draft; set: SetD; h: Habitudes; today: string }) {
   const data = useDataStore();
-  const gerant = useSettingsStore((s) => s.gerant);
+  const prenom = usePrenom();
   const horses = data.horses.filter((x) => !x.isArchived);
   const people = (data.people ?? []).filter((p) => p.active);
-  const team = [gerant, ...(data.team ?? []).filter((m) => m.role === "employe").map((m) => m.name)].filter(Boolean);
+  const team = [...new Set([prenom, ...(data.team ?? []).filter((m) => m.role === "employe").map((m) => m.name)].filter(Boolean))];
   const lieux = [...new Set(["Carrière", "Manège", "Extérieur", ...(data.seances ?? []).map((s) => s.lieu).filter((x): x is string => !!x)])].slice(0, 6);
   const [other, setOther] = useState(!!d.custom);
   // Le nom tapé vit dans le brouillon : « C’est bon » l'inscrit même sans « Ajouter ».

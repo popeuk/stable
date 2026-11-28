@@ -107,4 +107,21 @@ describe("Équipe : chaque appareil signe de son prénom (I-007)", () => {
     expect(taches()[0].createdBy).toBeUndefined();
     expect(cartes().every((c) => !/\bpar\b/.test(net(c.textContent)))).toBe(true);
   });
+
+  it("un commentaire sans prénom est signé « Équipe », et un ancien commentaire sans auteur aussi", async () => {
+    prenomDuCompte = "";
+    preparer("", [tache({ id: "a", title: "Ferrer", comments: [{ by: "", at: "2026-11-01T10:00:00Z", text: "Ancien" }] })]);
+    await monter();
+    await act(async () => cartes()[0].click());
+    const champ = document.querySelector<HTMLInputElement | HTMLTextAreaElement>('input[placeholder*="ommentaire"], textarea[placeholder*="ommentaire"]')!;
+    expect(net(document.body.textContent)).toContain("Équipe");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(champ.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, "value")!.set!.call(champ, "Nouveau");
+      champ.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => champ.closest("div")!.querySelector("button")!.click());
+    expect(taches()[0].comments.map((c) => c.by)).toEqual(["", "Équipe"]);
+    expect(document.querySelectorAll(".sheet .li b").length).toBeGreaterThan(0);
+    expect([...document.querySelectorAll(".sheet .li b")].every((b) => net(b.textContent) === "Équipe")).toBe(true);
+  });
 });
