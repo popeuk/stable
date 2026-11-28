@@ -351,4 +351,19 @@ describe("pensions, liens et prix dans le carnet (28 novembre 2026)", () => {
       ["rev-pension-h2-2026-11-suite", 30, "Margot"],
     ]);
   });
+  it("deux changements de propriétaire le même jour : le dernier paie la part suivante", () => {
+    useDataStore.setState({ horses: [horse({ ownerName: "Claire" }), horse({ id: "h2", name: "Sirius", ownerName: "Claire" })], revenues: [recP("h2", "2026-11")] });
+    st().setOwner("h2", "Margot");
+    st().setOwner("h2", "Paul");
+    expect(etat("h2").map((r) => [r[0], r[1], r[2]])).toEqual([
+      ["rev-pension-h2-2026-11", 270, "Claire"],
+      ["rev-pension-h2-2026-11-suite", 30, "Paul"],
+    ]);
+    // Facturée à Margot entre-temps, elle lui reste.
+    useDataStore.setState({ revenues: [recP("h2", "2026-11")], horses: [horse({ ownerName: "Claire" }), horse({ id: "h2", name: "Sirius", ownerName: "Claire" })] });
+    st().setOwner("h2", "Margot");
+    useDataStore.setState({ invoices: [facture(["rev-pension-h2-2026-11-suite"])] });
+    st().setOwner("h2", "Paul");
+    expect(st().revenues.find((r) => r.id === "rev-pension-h2-2026-11-suite")?.payer).toBe("Margot");
+  });
 });

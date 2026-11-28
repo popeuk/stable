@@ -183,7 +183,8 @@ export function changerProprio(
       touched.push({ id: r.id, before: undefined, after: before });
       return { ...r, payer: before };
     }
-    if (r.rebillOf && before && r.payer === before && r.date >= today) {
+    // Une refacturation à venir, ou la part suivante d'aujourd'hui non facturée (deux changements le même jour) : au nouveau.
+    if ((r.rebillOf || (r.id.endsWith("-suite") && !facturees.has(r.id))) && before && r.payer === before && r.date >= today) {
       touched.push({ id: r.id, before, after: owner });
       const next: Revenue = { ...r, payer: owner };
       if (!owner) delete next.payer;
