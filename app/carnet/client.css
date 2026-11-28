@@ -108,3 +108,17 @@
 .carnet .sp-ln.propre .sp-t small { color: var(--out); font-weight: 600; }
 .carnet .sp-ln.propre .sp-amt { box-shadow: inset 0 0 0 1.5px var(--rose); background: var(--rose-soft); }
 .carnet .sp-blk > .cl-auto { margin-top: 10px; margin-bottom: 4px; }
+
+/* ---------- Ses pensions ---------- */
+.carnet .spn-li { border-bottom: 1px solid var(--line2); }
+.carnet .spn-li.finie .spn-ln { opacity: .6; }
+.carnet .spn-ln { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; min-height: 52px; padding: 8px 0; }
+.carnet .spn-t b { display: block; font-size: 14px; font-weight: 620; line-height: 1.2; }
+.carnet .spn-t small { font-size: 12px; color: var(--ink3); }
+.carnet .spn-prix { font-size: 14px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.carnet .spn-prix small { font-size: 11px; font-weight: 600; color: var(--ink3); }
+.carnet .spn-stop { min-height: 36px; padding: 0 12px; font-size: 13px; }
+.carnet .spn-li .pp-conf { margin: 0 0 10px; }
+.carnet .spn-amt input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 15px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+.carnet .spn-quoi { margin: 0; font-size: 14px; color: var(--ink); }
+.carnet .sc-form .cl-hint { margin: -6px 0 0; }

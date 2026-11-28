@@ -195,4 +195,14 @@ describe("pensions, liens et prix dans le carnet (28 novembre 2026)", () => {
     delie();
     expect(liensDuCheval(st(), "h1").map((l) => [l.personId, l.role])).toEqual(avant);
   });
+
+  it("supprimer une pension retire ses recettes non facturées, passé compris", () => {
+    const pid = st().addPensionContrat({ horseId: "h1", amount: 300, startDate: "2026-09-01" }, TODAY);
+    useDataStore.setState({ invoices: [facture([`rev-pc-${pid}-2026-09`])] });
+    st().retirerPensionContrat(pid, TODAY);
+    expect(st().pensions).toEqual([]);
+    expect(pc(pid)).toEqual([["2026-09", 300]]);
+    st().runAutopilot(TODAY);
+    expect(pc(pid)).toEqual([["2026-09", 300]]);
+  });
 });

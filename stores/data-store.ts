@@ -227,7 +227,7 @@ interface DataState extends StableData {
   updatePensionContrat: (id: string, patch: Partial<Omit<PensionContrat, "id">>, today: string) => void;
   /** Arrête une pension le jour `fin` (elle reste dans l'historique) ; le facturé ne bouge pas, le dernier mois se compte au prorata. */
   arreterPensionContrat: (id: string, fin: string, today: string) => void;
-  /** Supprime une pension et ses recettes à venir (les mois passés restent). */
+  /** Supprime une pension et ses recettes non facturées, passées comprises (le facturé reste). */
   retirerPensionContrat: (id: string, today: string) => void;
   /** Retire une prestation jamais utilisée ; sinon la met en pause (l'historique reste). */
   removePrestation: (id: string) => "supprimee" | "en_pause";
@@ -1072,11 +1072,12 @@ export const useDataStore = create<DataState>()(
         get().runAutopilot(today);
       },
 
-      retirerPensionContrat: (pid, today) =>
-        set((s) => ({
-          pensions: (s.pensions ?? []).filter((p) => p.id !== pid),
-          revenues: s.revenues.filter((r) => !(r.pensionId === pid && r.date.slice(0, 7) >= today.slice(0, 7))),
-        })),
+      // Retirée : ses recettes non facturées s'en vont avec elle, passé compris ; une recette facturée reste.
+      retirerPensionContrat: (pid) =>
+        set((s) => {
+          const pris = recettesFacturees(s.invoices);
+          return { pensions: (s.pensions ?? []).filter((p) => p.id !== pid), revenues: s.revenues.filter((r) => !(r.pensionId === pid && !pris.has(r.id))) };
+        }),
       removePrestation: (pid) => {
         const used = (get().seances ?? []).some((x) => x.prestationId === pid);
         if (used) {
