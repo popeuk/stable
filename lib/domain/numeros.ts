@@ -91,6 +91,14 @@ export function messageRetiree(r: ProvisoireRetiree): string {
   return `Ce mois de ${esc(r.facture.payer)} a déjà été facturé sur ton autre appareil, n° ${n} : la facture provisoire est retirée.${reste}`;
 }
 
+/** Ce que dit l'app au retour du réseau (components/bs/nuage-sync) : les factures numérotées, puis celles retirées ("" : rien à dire). */
+export function messageRetourReseau(n: { number: string }[], retirees: ProvisoireRetiree[]): string {
+  return [
+    ...(n.length ? [n.length > 1 ? `Le réseau est revenu : <strong>${n.length} factures</strong> ont reçu leur numéro.` : `Le réseau est revenu : la facture a reçu le n° <strong>${n[0].number}</strong>.`] : []),
+    ...retirees.map(messageRetiree),
+  ].join(" ");
+}
+
 /**
  * Deux factures différentes qui portent le même numéro (faites en même temps
  * sur deux appareils, avant cette règle ou quand la relecture n'a pas pu tout

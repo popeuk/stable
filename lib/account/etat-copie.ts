@@ -1,5 +1,8 @@
 import { heureDepuis } from "@/lib/account/place";
-import { etatBrut, TEXTE_TROP_ANCIEN, TIROIRS, type CodeRefus } from "@/lib/account/nuage";
+import { etatBrut, TIROIRS, type CodeRefus } from "@/lib/account/nuage";
+
+/** La phrase pour la gérante quand son navigateur ne sait pas lire ni écrire la copie en clair (sortie de lib/account/nuage pour le poids de l'Accueil). */
+export const TEXTE_TROP_ANCIEN = "Ton téléphone est trop ancien pour la copie en ligne : mets-le à jour pour partager avec ton équipe.";
 
 /** Le serveur refuse la copie : trop grosse (413) ou mal formée (400). */
 export type RefusCopie = "trop_gros" | "invalide" | null;

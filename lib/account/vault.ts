@@ -71,11 +71,11 @@ async function accountKey(): Promise<CryptoKey | null> {
   return key;
 }
 
-/** Chiffre (et compresse d'abord quand c'est gros et que le navigateur sait le faire). `forcerAncien` : toujours l'ancien format. */
-async function seal(plain: string, key: CryptoKey, forcerAncien = false): Promise<string> {
+/** Chiffre (et compresse d'abord quand c'est gros et que le navigateur sait le faire). */
+async function seal(plain: string, key: CryptoKey): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const brut = new TextEncoder().encode(plain);
-  const compresser = !forcerAncien && avecCompression(brut.length);
+  const compresser = avecCompression(brut.length);
   const donnees = compresser ? await passer(brut, new CompressionStream("gzip")) : brut;
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, donnees as BufferSource);
   return `${compresser ? PREFIX2 : PREFIX}${b64.to(iv)}.${b64.to(ct)}`;
@@ -187,12 +187,6 @@ brancherCoffre({
   ouvrir: ouvrirScelle,
   ecrire: async (name, clair) => {
     await ecrire(name, clair);
-  },
-  // Pour un serveur qui ne connaît pas encore « bs-enc2: » : le même contenu, chiffré sans compression.
-  ancienFormat: async (raw) => {
-    const key = await accountKey();
-    const clair = key ? await ouvrirScelle(raw) : null;
-    return key && clair !== null ? seal(clair, key, true) : null;
   },
 });
 

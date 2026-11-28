@@ -54,7 +54,7 @@ async function depuisDistant(contenu: string, ouvrirScelle: (s: string) => Promi
  * Une copie en ligne encore chiffrée (« bs-enc1: » / « bs-enc2: ») reste
  * lue, puis renvoyée en clair. Un navigateur sans CompressionStream ou sans
  * DecompressionStream (Safari iOS avant 16.4) ne synchronise plus du tout :
- * il garde ses données sur l'appareil, et on le signale (TEXTE_TROP_ANCIEN).
+ * il garde ses données sur l'appareil, et on le signale (TEXTE_TROP_ANCIEN, lib/account/etat-copie).
  * Le serveur garde la dernière version de chaque tiroir et les 30 précédentes.
  *
  * Chaque tiroir porte un numéro de version (`rev`). On envoie en disant
@@ -126,8 +126,6 @@ export interface Coffre {
   ouvrir(scelle: string): Promise<string | null>;
   /** Écrit un contenu en clair dans le tiroir (il est chiffré au passage). */
   ecrire(nom: string, clair: string): Promise<void>;
-  /** Plus utilisé par la copie en ligne depuis le 28 novembre 2026 (elle part en clair) ; vault.ts le fournit encore. */
-  ancienFormat?(scelle: string): Promise<string | null>;
 }
 let coffre: Coffre | null = null;
 export function brancherCoffre(c: Coffre) {
@@ -139,9 +137,6 @@ let minuteur: ReturnType<typeof setTimeout> | null = null;
 let enCours: Promise<void> | null = null;
 let derniere: { quand: string; ok: boolean } | null = null;
 
-/** La phrase pour la gérante quand son navigateur ne sait pas lire ni écrire la copie en clair. */
-export const TEXTE_TROP_ANCIEN = "Ton téléphone est trop ancien pour la copie en ligne : mets-le à jour pour partager avec ton équipe.";
-
 /**
  * Ce navigateur ne sait pas compresser ou décompresser (Safari iOS avant
  * 16.4) : il ne pourrait ni envoyer en clair ni lire la copie des autres
@@ -151,11 +146,15 @@ export function navigateurTropAncien(): boolean {
   return typeof CompressionStream !== "function" || typeof DecompressionStream !== "function";
 }
 let tropAncienSignale = false;
-/** Dit une fois par session que ce navigateur est trop ancien (rien de l'écurie dans le message). */
+/**
+ * Dit une fois par session que ce navigateur est trop ancien (rien de l'écurie
+ * dans le message). La phrase (TEXTE_TROP_ANCIEN) est dans lib/account/etat-copie,
+ * chargé à la demande : elle ne pèse pas sur l'Accueil.
+ */
 function signalerTropAncien() {
   if (tropAncienSignale) return;
   tropAncienSignale = true;
-  void signalerErreur("copie", TEXTE_TROP_ANCIEN);
+  void import("@/lib/account/etat-copie").then((m) => signalerErreur("copie", m.TEXTE_TROP_ANCIEN)).catch(() => {});
 }
 
 /**
@@ -330,7 +329,7 @@ async function appel(method: "GET" | "PUT" | "POST", body?: unknown): Promise<{ 
       signal: stop.signal,
     });
     // 426 : le serveur n'a pas vu l'en-tête X-BS-Format (ne devrait jamais arriver). Comme une panne, et Samuel le sait.
-    if (res.status === 426) void signalerErreur("copie", "copie en ligne : 426");
+    if (res.status === 426) void signalerErreur("copie", "copie en ligne refusée : 426");
     return { status: res.status, json: ((await res.json().catch(() => ({}))) ?? {}) as Record<string, unknown> };
   } catch {
     return { status: 0, json: {} };
@@ -352,6 +351,8 @@ async function appel(method: "GET" | "PUT" | "POST", body?: unknown): Promise<{ 
 interface Relecture {
   base?: string | null;
   bloquee?: string;
+  /** `resoudre` est en train de trancher : c'est sa fin qui décide, pas une relecture faite entre-temps. */
+  tri?: boolean;
 }
 const aRelire = new Map<string, Relecture>();
 export function ecritureBloquee(nom: string): boolean {
@@ -367,13 +368,11 @@ export function mettreDeCote(nom: string, valeur: string): boolean {
 export async function relu(nom: string, v: string | null): Promise<string | null> {
   const k = scopedKey(nom);
   const a = aRelire.get(k);
+  // En plein tri : l'écriture mise de côté reste, la fin de `resoudre` la refusionne ou l'écrit.
+  if (a?.tri) return v;
   try {
-    for (let b; a?.base && v !== null && (b = a.bloquee) !== undefined; ) {
-      a.bloquee = undefined;
-      const f = (await charger(() => import("@/lib/account/fusion"))).fusionner3(a.base, b, v, true);
-      if (f === null) break;
-      await coffre?.ecrire(nom, (v = f));
-    }
+    // La refusion (lib/account/departager) se charge à la demande, seulement quand une écriture a été mise de côté.
+    if (a?.bloquee !== undefined && v !== null) v = await (await charger(() => import("@/lib/account/departager"))).refusionner(a, v, (f) => coffre!.ecrire(nom, f));
   } catch {
     // La fusion n'a pas pu se charger (déjà signalé) : l'écran relit ce qui est arrivé.
   } finally {
@@ -459,9 +458,11 @@ async function resoudre(nom: Nom, d: Distant | null, simple = false): Promise<bo
   const a: Relecture = aRelire.get(k) ?? {};
   aRelire.set(k, a);
   let change = false;
+  a.tri = true;
   try {
     return (change = await trancher(nom, d, simple, a));
   } finally {
+    a.tri = false;
     // Rien de remplacé (ou une erreur) : l'écran n'a rien à relire, ce qui a été mis de côté s'écrit tel quel.
     if (!change && neuf && aRelire.get(k) === a) {
       aRelire.delete(k);
@@ -471,7 +472,6 @@ async function resoudre(nom: Nom, d: Distant | null, simple = false): Promise<bo
 }
 
 async function trancher(nom: Nom, d: Distant, simple: boolean, a: Relecture): Promise<boolean> {
-  if (!coffre) return false;
   const e = lireEtat()[nom] ?? { rev: 0 };
   const clairD = await depuisDistant(d.contenu, (s) => coffre!.ouvrir(s));
   if (clairD === null) {
@@ -482,7 +482,7 @@ async function trancher(nom: Nom, d: Distant, simple: boolean, a: Relecture): Pr
   }
   // « simple » (rien d'attendu) seulement si l'appareil a bien ce qui était aligné : une écriture
   // qui aurait échappé au suivi passe alors par le choix ci-dessous au lieu d'être remplacée.
-  let clairL = await coffre.lire(nom);
+  let clairL = await coffre!.lire(nom);
   if (a.base === undefined) a.base = clairL;
   if (simple && clairL !== null && (await empreinte(clairL)) === e.empreinte) clairL = null;
   if (clairL === null) return adopterDistant(nom, d, clairD);

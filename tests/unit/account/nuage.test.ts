@@ -72,7 +72,7 @@ const { vault } = await import("@/lib/account/vault");
 const { setSession } = await import("@/lib/account/session");
 const nuage = await import("@/lib/account/nuage");
 const { depuisDistant } = await import("@/lib/account/format-clair");
-const { etatNuage } = await import("@/lib/account/etat-copie");
+const { etatNuage, TEXTE_TROP_ANCIEN } = await import("@/lib/account/etat-copie");
 
 const cle = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
 const compte = { kind: "compte" as const, userId: 7, email: "g@x.fr", prenom: "Claire", token: "t", dataKey: cle, at: "" };
@@ -479,8 +479,8 @@ describe("la copie en ligne en clair (décision du 28 novembre 2026)", () => {
         expect((await lire()).horses.map((h: { name: string }) => h.name)).toEqual(["Tango"]);
         expect(range(tel).startsWith("bs-enc")).toBe(true);
         // Signalé une fois, avec la phrase pour la gérante ; Mon compte le sait.
-        expect(erreurs).toEqual([["copie", nuage.TEXTE_TROP_ANCIEN]]);
-        expect(nuage.TEXTE_TROP_ANCIEN).toBe("Ton téléphone est trop ancien pour la copie en ligne : mets-le à jour pour partager avec ton équipe.");
+        await vi.waitFor(() => expect(erreurs).toEqual([["copie", TEXTE_TROP_ANCIEN]]));
+        expect(TEXTE_TROP_ANCIEN).toBe("Ton téléphone est trop ancien pour la copie en ligne : mets-le à jour pour partager avec ton équipe.");
         expect(etatNuage()).toMatchObject({ allume: false, tropAncien: true });
       } finally {
         g2[manque] = garde;
@@ -677,7 +677,7 @@ describe("revue finale : rien ne se perd, l'ancienne app à l'écart", () => {
     expect(noms((await lire()).clients)).toEqual(["Hugo"]);
     expect(etatNuage().attente).toBe(true);
     expect(nuage.etatBrut().derniere?.ok).toBe(false);
-    expect(erreurs).toContainEqual(["copie", "copie en ligne : 426"]);
+    expect(erreurs).toContainEqual(["copie", "copie en ligne refusée : 426"]);
   });
 
   it("I1 : la copie de l'appareil qui ne peut pas être gardée (429) n'est pas remplacée, elle repart ensuite", async () => {
@@ -766,6 +766,31 @@ describe("revue finale : rien ne se perd, l'ancienne app à l'écart", () => {
       espion.mockRestore();
     }
     expect(geste).toBe(false);
+    const st = await lire();
+    expect(noms(st.horses)).toEqual(["Sirius", "Opale"]);
+    expect(noms(st.clients)).toEqual(["Hugo"]);
+  });
+
+  it("I2 : une relecture faite pendant le tri ne fait pas perdre l'écriture mise de côté", async () => {
+    const { pc, tel } = await deuxAppareils();
+    await opale(pc);
+    tel.entrer();
+    const vrai = crypto.subtle.digest.bind(crypto.subtle);
+    let geste = true;
+    const espion = vi.spyOn(crypto.subtle, "digest").mockImplementation(((algo: AlgorithmIdentifier, d: BufferSource) => {
+      if (geste) {
+        geste = false;
+        // Un geste, puis une relecture de l'écran venue d'ailleurs, avant que la synchro ait fini de trier.
+        void vault.setItem("be-stable-data", ecurie(["Sirius"], ["Hugo"]));
+        void vault.getItem("be-stable-data");
+      }
+      return vrai(algo, d);
+    }) as typeof crypto.subtle.digest);
+    try {
+      await nuage.synchroniser();
+    } finally {
+      espion.mockRestore();
+    }
     const st = await lire();
     expect(noms(st.horses)).toEqual(["Sirius", "Opale"]);
     expect(noms(st.clients)).toEqual(["Hugo"]);

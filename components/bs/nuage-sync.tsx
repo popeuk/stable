@@ -14,12 +14,9 @@ async function numeroterLesProvisoires() {
   if (!st.hydrated || !(st.invoices ?? []).some((i) => i.provisoire)) return;
   try {
     const { numerotees: n, retirees } = await st.numeroterEnAttente(localToday());
-    const { messageRetiree } = await import("@/lib/domain/numeros");
-    const dit = [
-      ...(n.length ? [n.length > 1 ? `Le réseau est revenu : <strong>${n.length} factures</strong> ont reçu leur numéro.` : `Le réseau est revenu : la facture a reçu le n° <strong>${n[0].number}</strong>.`] : []),
-      ...retirees.map(messageRetiree),
-    ];
-    if (dit.length) useUiStore.getState().say(dit.join(" "));
+    // Le message se compose dans lib/domain/numeros, chargé à la demande (hors du paquet de l'Accueil).
+    const dit = (await import("@/lib/domain/numeros")).messageRetourReseau(n, retirees);
+    if (dit) useUiStore.getState().say(dit);
   } catch {
     // Pas pu l'enregistrer (téléphone plein) : elle reste provisoire, le bandeau de place le dit.
   }

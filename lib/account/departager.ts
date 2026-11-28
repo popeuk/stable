@@ -39,3 +39,21 @@ export function departager(
   if (fusion !== null) return { gagnant: clair === distant.clair ? "distant" : "locale", clair, fusion: true };
   return { gagnant: distantGagne ? "distant" : "locale", clair, fusion: false };
 }
+
+/**
+ * Une écriture de l'écran mise de côté pendant qu'un tiroir était remplacé
+ * (lib/account/nuage, `relu`) : refusionnée sur ce qui est arrivé (`v`), à
+ * partir de la version de l'appareil d'avant (`a.base`). Ce qu'elle a changé
+ * reste, elle l'emporte là où les deux ont changé la même chose. Si une autre
+ * arrive pendant l'écriture, on recommence avec elle. Rend ce que l'écran doit
+ * charger (`v` tel quel si la fusion n'est pas possible).
+ */
+export async function refusionner(a: { base?: string | null; bloquee?: string }, v: string, ecrire: (v: string) => Promise<void>): Promise<string> {
+  for (let b; a.base && (b = a.bloquee) !== undefined; ) {
+    a.bloquee = undefined;
+    const f = fusionner3(a.base, b, v, true);
+    if (f === null) break;
+    await ecrire((v = f));
+  }
+  return v;
+}
