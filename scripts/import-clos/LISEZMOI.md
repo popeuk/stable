@@ -1,6 +1,6 @@
 # Reprendre le Clos dans Be Stable
 
-Trois étapes. Tout se passe sur le Mac, dans des dossiers situés hors du dépôt : l'outil refuse un dossier d'entrée ou de sortie dans le dépôt, car ces fichiers contiennent les données des clients.
+Quatre étapes. Tout se passe sur le Mac, dans des dossiers situés hors du dépôt : l'outil refuse un dossier d'entrée ou de sortie dans le dépôt, car ces fichiers contiennent les données des clients.
 
 ## 1. Lire les tables du Clos (lecture seule)
 
@@ -10,7 +10,9 @@ Trois étapes. Tout se passe sur le Mac, dans des dossiers situés hors du dép�
 
 ## 2. Convertir
 
-Depuis la racine du dépôt (`~/stable-preprod`) :
+**Convertir le jour même de la reprise.** La date de la conversion est figée dans la sauvegarde : elle fixe les mois comptés payés (tous ceux d'avant le mois de la conversion), le mois de l'objectif et les pensions que l'app rattrape. Une sauvegarde convertie un autre mois que celui de la reprise dirait faux.
+
+Depuis la racine du dépôt (`~/stable-preprod`), dépendances installées (`npm install`) :
 
 ```
 node scripts/import-clos/lancer.mjs ~/clos-tables.json ~/clos-sortie
@@ -22,7 +24,7 @@ ou, pour la voie table par table, avec le dossier à la place du fichier :
 node scripts/import-clos/lancer.mjs ~/clos-tables ~/clos-sortie
 ```
 
-Le lanceur charge `convertir.mts` avec l'alias `@/` du projet (via `jiti`). Il écrit dans le dossier de sortie :
+Le lanceur charge `convertir.mts` avec l'alias `@/` du projet (via `jiti`). jiti vient avec les dépendances du projet : ne pas l'installer à part. Il écrit dans le dossier de sortie :
 
 - `sauvegarde-clos-AAAA-MM-JJ.json` : la sauvegarde ;
 - `rapport-import.md` : ce qui est repris, laissé de côté, sans place, et les remarques (des comptes et des totaux, sans nom de client).
@@ -34,3 +36,9 @@ Lire le rapport avant de continuer.
 Dans l'app, Réglages, Avancé, « Reprendre une sauvegarde », choisir `sauvegarde-clos-AAAA-MM-JJ.json`, sur une écurie vide.
 
 **Attention : la reprise remplace tout ce qui est dans l'app.** Ne la faire que sur une écurie vide ou dont on accepte de perdre le contenu.
+
+Les mois d'avant le mois de la conversion sont comptés payés : corriger un impayé à la main dans la fiche du client.
+
+## 4. Après la reprise
+
+Effacer `~/clos-tables.json` (ou le dossier `~/clos-tables/`) et le dossier de sortie (`~/clos-sortie`) : ils contiennent les données des clients, l'app les a maintenant.

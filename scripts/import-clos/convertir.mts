@@ -41,12 +41,15 @@ function reel(p: string): string {
     if (haut === cur) break;
     cur = haut;
   }
-  return path.join(fs.realpathSync(cur), ...reste);
+  return path.join(fs.realpathSync.native(cur), ...reste);
 }
 
+/** Le disque du Mac ne distingue pas la casse : ~/STABLE-PREPROD est le dépôt. */
+const sansCasse = (p: string) => (process.platform === "darwin" ? p.toLowerCase() : p);
+
 export function dansLeDepot(p: string, racine: string = RACINE): boolean {
-  const rel = path.relative(fs.realpathSync(racine), reel(p));
-  return rel !== ".." && !rel.startsWith("../");
+  const rel = path.relative(sansCasse(fs.realpathSync.native(racine)), sansCasse(reel(p)));
+  return rel !== ".." && !rel.startsWith("../") && !path.isAbsolute(rel);
 }
 
 /** Déballe `[{"coalesce": [...]}]` ou `[{"json_agg": [...]}]` (ce que rend parfois l'outil SQL). */
@@ -133,6 +136,8 @@ const LIBELLES: Record<string, string> = {
   tasks: "cartes du tableau d'équipe",
   capacity: "capacité de l'écurie",
   reponsesAudit: "réponses de l'audit",
+  payments: "paiements des mois clos (comptés payés)",
+  prestationsDesSeances: "prestations créées depuis des titres de séance",
 };
 
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;

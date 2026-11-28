@@ -106,4 +106,25 @@ describe("l'outil d'import du Clos", () => {
   it("refuse un dossier d'entrée dans le dépôt", () => {
     expect(() => importer(path.join(RACINE, "scripts"), path.join(tmp, "x"), NOW)).toThrow(/dans le dépôt/);
   });
+
+  // Sur le Mac, le disque ne distingue pas la casse : ~/STABLE-PREPROD est le dépôt.
+  it.runIf(process.platform === "darwin")("refuse le dépôt écrit avec une autre casse, sans rien écrire", () => {
+    const autreCasse = path.join(path.dirname(RACINE), path.basename(RACINE).toUpperCase(), "sortie-essai-casse");
+    try {
+      expect(() => importer(entree, autreCasse, NOW)).toThrow(/dans le dépôt/);
+      expect(fs.existsSync(path.join(RACINE, "sortie-essai-casse"))).toBe(false);
+    } finally {
+      // Si le garde-fou manque, l'essai a écrit le jeu inventé dans le dépôt : on l'efface.
+      fs.rmSync(path.join(RACINE, "sortie-essai-casse"), { recursive: true, force: true });
+    }
+    expect(() => importer(path.join(path.dirname(RACINE), path.basename(RACINE).toUpperCase(), "package.json"), path.join(tmp, "z"), NOW)).toThrow(/dans le dépôt/);
+  });
+
+  it("le mode d'emploi dit quand convertir, quoi effacer après, et d'où vient jiti", () => {
+    const l = fs.readFileSync(path.join(RACINE, "scripts/import-clos/LISEZMOI.md"), "utf8");
+    expect(l).toContain("le jour même de la reprise");
+    expect(l).toMatch(/Effacer `~\/clos-tables\.json`.*et le dossier de sortie/);
+    expect(l).toContain("jiti vient avec les dépendances du projet");
+    expect(l).not.toMatch(/\u2014/);
+  });
 });
