@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, type Equipe } from "@/lib/account/api";
 import { getSession, ouvrirEspace, updateAccount } from "@/lib/account/session";
 import { Ic } from "@/components/carnet/ui";
@@ -20,11 +20,31 @@ import { useUiStore } from "@/stores/ui-store";
  *  - on m'invite : j'accepte ou je refuse ;
  *  - c'est mon écurie : j'invite, je vois qui a accepté, je retire.
  * Styles : app/carnet/livret.css (ce-) et equipe (eq-).
+ *
+ * L'hébergeur du site refuse parfois une rafale de lectures (429, 28 novembre
+ * 2026) : un refus passager ou une coupure ne vide pas la section. On relit
+ * l'équipe après 2, 5, 15 puis 40 secondes en gardant ce qui est affiché, et
+ * « Ça n'a pas marché » ne vient qu'à la fin, avec « Réessayer ». Le
+ * formulaire d'invitation n'a pas besoin de la liste : il reste là pendant ce
+ * temps, dans l'écurie du compte.
  */
+
+/** Les délais avant chaque nouvelle lecture de l'équipe : 5 essais en un peu plus d'une minute. */
+export const RELECTURES_MS = [2000, 5000, 15000, 40000];
+
+/** Un refus qui passe tout seul : l'hébergeur freine (429), le site est indisponible (503), ou le réseau a coupé (0). */
+export function refusPassager(e: unknown): boolean {
+  return e instanceof ApiError && (e.status === 429 || e.status === 503 || e.status === 0);
+}
+
 export function EquipeEcurie() {
   const say = useUiStore((s) => s.say);
   const [eq, setEq] = useState<Equipe | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  // La lecture de l'équipe a échoué après tous les essais : le message et « Réessayer ».
+  const [echec, setEchec] = useState<string | null>(null);
+  const minuteur = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const monte = useRef(true);
   const [email, setEmail] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [compte, setCompte] = useState(false);
@@ -32,26 +52,47 @@ export function EquipeEcurie() {
   // Le site n'a pas encore l'équipe (pc-bestable avant 1.10.0) : la section se tait.
   const [absente, setAbsente] = useState(false);
 
+  /**
+   * Lit l'équipe. Après un refus passager, la lecture suivante part plus tard
+   * (`RELECTURES_MS`), sans attendre : la promesse rendue est celle du premier essai.
+   */
   const lire = useCallback(async () => {
-    try {
-      const e = await api.equipe();
-      setEq(e);
-      setErreur(null);
-      // Le gérant qui a une équipe : la copie en ligne se relit plus souvent (components/bs/nuage-sync).
-      const s = getSession();
-      if (s?.kind === "compte" && !s.espace) updateAccount({ avecEquipe: e.membres.some((m) => m.accepte) });
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) return setAbsente(true);
-      setErreur(e instanceof ApiError ? e.message : "L’équipe ne s’est pas chargée. Réessaie.");
-    }
+    if (minuteur.current) clearTimeout(minuteur.current);
+    minuteur.current = null;
+    const essayer = async (n: number): Promise<void> => {
+      try {
+        const e = await api.equipe();
+        if (!monte.current) return;
+        setEq(e);
+        setEchec(null);
+        // Le gérant qui a une équipe : la copie en ligne se relit plus souvent (components/bs/nuage-sync).
+        const s = getSession();
+        if (s?.kind === "compte" && !s.espace) updateAccount({ avecEquipe: e.membres.some((m) => m.accepte) });
+      } catch (e) {
+        if (!monte.current) return;
+        if (e instanceof ApiError && e.status === 404) return setAbsente(true);
+        if (refusPassager(e) && n < RELECTURES_MS.length) {
+          minuteur.current = setTimeout(() => void essayer(n + 1), RELECTURES_MS[n]);
+          return;
+        }
+        setEchec(e instanceof ApiError ? e.message : "L’équipe ne s’est pas chargée. Réessaie.");
+      }
+    };
+    await essayer(0);
   }, []);
 
   useEffect(() => {
+    monte.current = true;
     const s = getSession();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCompte(s?.kind === "compte");
     setEspace(s?.kind === "compte" && s.espace ? { id: s.espace.id, nom: s.espace.nom, gerant: s.espace.gerant } : null);
     if (s?.kind === "compte") void lire();
+    return () => {
+      monte.current = false;
+      if (minuteur.current) clearTimeout(minuteur.current);
+      minuteur.current = null;
+    };
   }, [lire]);
 
   if (!compte || (absente && !espace)) return null;
@@ -61,6 +102,7 @@ export function EquipeEcurie() {
     try {
       await f();
       if (ok) say(ok);
+      setErreur(null);
       await lire();
     } catch (e) {
       setErreur(e instanceof ApiError ? e.message : "Ça n’a pas marché. Réessaie.");
@@ -78,6 +120,14 @@ export function EquipeEcurie() {
     <section className="ce-case eq rise" aria-label="L’équipe de l’écurie">
       <h2>L’équipe de l’écurie</h2>
       {erreur && <p className="eq-err" role="alert">{erreur}</p>}
+      {echec && (
+        <p className="eq-err" role="alert">
+          {echec}{" "}
+          <button type="button" className="eq-lien" onClick={() => void lire()}>
+            Réessayer
+          </button>
+        </p>
+      )}
 
       {espace && (
         <div className="eq-ici">
@@ -137,9 +187,9 @@ export function EquipeEcurie() {
           </button>
         ))}
 
-      {!espace && eq && (
+      {!espace && (
         <>
-          {eq.membres.length > 0 && (
+          {eq && eq.membres.length > 0 && (
             <ul className="eq-membres">
               {eq.membres.map((m) => (
                 <li key={m.email}>

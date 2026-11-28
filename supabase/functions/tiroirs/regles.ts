@@ -55,6 +55,26 @@ export const CACHE_OK_MS = 2 * 60_000;
 export const CACHE_REFUS_MS = 5 * 60_000;
 
 /**
+ * L'écurie demandée (X-BS-Espace) est-elle ouverte à ce compte : la sienne,
+ * ou une écurie dont le site le compte dans l'équipe (« espaces » de `/moi`) ?
+ */
+export function ecurieOuverte(espace: number, qui: { id: number; espaces: number[] }): boolean {
+  return espace === qui.id || qui.espaces.includes(espace);
+}
+
+/**
+ * Faut-il redemander `/moi` au site avant de répondre 403 ? Oui, une fois,
+ * quand l'écurie demandée n'est pas dans les espaces gardés en mémoire pour
+ * ce jeton : un membre qui vient d'accepter une invitation l'ouvre tout de
+ * suite, sans attendre que la mémoire (`CACHE_OK_MS`, 2 minutes) s'efface.
+ * Jamais quand la réponse vient d'arriver du site (elle est déjà à jour).
+ * La relecture compte dans la limite par adresse IP, comme toute vérification.
+ */
+export function relireAvant403(espace: number, qui: { id: number; espaces: number[] }, deMemoire: boolean): boolean {
+  return deMemoire && !ecurieOuverte(espace, qui);
+}
+
+/**
  * Le jeton de mon-ecurie.fr : « <numéro du compte>.<64 caractères hexadécimaux> »
  * (pc-bestable, inc/jetons.php). Tout autre format est refusé sans appeler le site.
  */

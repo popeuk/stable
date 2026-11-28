@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENVOIS_PAR_MINUTE, Fenetre, GARDES_PAR_MINUTE, MAX, Memoire, appAJour, canal, contenuAccepte, jetonBienForme, refus426, versionsEnTrop } from "@/supabase/functions/tiroirs/regles";
+import { ENVOIS_PAR_MINUTE, Fenetre, GARDES_PAR_MINUTE, MAX, Memoire, appAJour, canal, contenuAccepte, ecurieOuverte, jetonBienForme, refus426, relireAvant403, versionsEnTrop } from "@/supabase/functions/tiroirs/regles";
 
 const hex = "a".repeat(64);
 
@@ -84,5 +84,20 @@ describe("la fonction tiroirs : ses garde-fous", () => {
     // Les copies gardées ne prennent rien aux envois, et ont leur limite.
     for (let i = 0; i < 6; i++) expect(gardes.depasse("7|32", 1000 + i)).toBe(false);
     expect(gardes.depasse("7|32", 2000)).toBe(true);
+  });
+
+  it("un membre qui vient d'accepter une invitation : on redemande /moi une fois avant le 403", () => {
+    const enMemoire = { id: 7, espaces: [32] };
+    // Sa propre écurie, ou une écurie déjà connue : rien à relire.
+    expect(ecurieOuverte(7, enMemoire)).toBe(true);
+    expect(ecurieOuverte(32, enMemoire)).toBe(true);
+    expect(relireAvant403(7, enMemoire, true)).toBe(false);
+    expect(relireAvant403(32, enMemoire, true)).toBe(false);
+    // L'écurie qu'il vient de rejoindre n'est pas encore dans la mémoire : on relit.
+    expect(ecurieOuverte(40, enMemoire)).toBe(false);
+    expect(relireAvant403(40, enMemoire, true)).toBe(true);
+    // La réponse vient d'arriver du site : elle est à jour, c'est bien un 403.
+    expect(relireAvant403(40, enMemoire, false)).toBe(false);
+    expect(relireAvant403(40, { id: 7, espaces: [32, 40] }, false)).toBe(false);
   });
 });

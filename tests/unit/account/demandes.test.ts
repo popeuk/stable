@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const mem = new Map<string, string>();
 (globalThis as unknown as { localStorage: object }).localStorage = {
@@ -44,6 +44,46 @@ describe("la sonde du site", () => {
     expect(await routesSite()).toBe(null);
     globalThis.fetch = f;
     if (nav) Object.defineProperty(globalThis, "navigator", nav);
+  });
+});
+
+describe("une seule lecture de /demandes à l'ouverture d'un écran (28 novembre 2026)", () => {
+  const avecCompte = async (reponse: () => Promise<Response>) => {
+    vi.resetModules();
+    // getSession ne lit la session que dans un navigateur.
+    (globalThis as { window?: unknown }).window = globalThis;
+    mem.set("be-stable-session", JSON.stringify({ kind: "compte", userId: 7, email: "g@exemple.test", prenom: "G", token: "7.t", dataKey: "k", at: "" }));
+    const appels: string[] = [];
+    const f = globalThis.fetch;
+    globalThis.fetch = ((u: string) => {
+      appels.push(String(u));
+      return reponse();
+    }) as typeof fetch;
+    const m = await import("@/lib/account/demandes");
+    const fin = () => {
+      globalThis.fetch = f;
+      mem.delete("be-stable-session");
+      delete (globalThis as { window?: unknown }).window;
+    };
+    return { m, appels, fin };
+  };
+
+  it("les demandes et la sonde de Contact partagent la même lecture", async () => {
+    const { m, appels, fin } = await avecCompte(async () => new Response(JSON.stringify({ fiche: null, demandes: [] }), { status: 200 }));
+    const [, dispo] = await Promise.all([m.useDemandes.getState().charger(), m.routesSite(), m.useDemandes.getState().charger()]);
+    expect(dispo).toBe(true);
+    expect(appels.filter((u) => u.includes("/demandes"))).toHaveLength(1);
+    expect(m.useDemandes.getState().etat).toBe("pret");
+    fin();
+  });
+
+  it("la sonde seule lit les demandes une fois, et un 404 cache le Contact", async () => {
+    const { m, appels, fin } = await avecCompte(async () => new Response(JSON.stringify({ code: "rest_no_route" }), { status: 404 }));
+    expect(await m.routesSite()).toBe(false);
+    await m.useDemandes.getState().charger();
+    expect(appels).toHaveLength(1);
+    expect(m.useDemandes.getState().etat).toBe("absent");
+    fin();
   });
 });
 

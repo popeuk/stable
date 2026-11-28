@@ -40,12 +40,24 @@ let sonde: Promise<boolean | null> | null = null;
  * true : les routes existent ; false : le site répond 404 (pas encore la
  * 1.5.0), refuse ou ne répond pas alors qu'on est en ligne ; null : hors
  * ligne, on ne sait pas (on réessaiera).
+ *
+ * Avec un compte, la sonde ne lance pas sa propre lecture de `/demandes` :
+ * elle attend celle des demandes (`useDemandes`), partie au même moment, et
+ * lit son issue (28 novembre 2026 : deux lectures de la même route à
+ * l'ouverture des Réglages, et l'hébergeur répondait 429).
  */
 export function routesSite(): Promise<boolean | null> {
   sonde ??= (async () => {
     const s = getSession();
+    if (s?.kind === "compte") {
+      await useDemandes.getState().charger();
+      if (typeof issue === "number") return issue !== 404;
+      sonde = null;
+      return typeof navigator !== "undefined" && navigator.onLine === false ? null : false;
+    }
     try {
-      const r = await fetch(`${API}/demandes`, { headers: { Accept: "application/json", ...(s?.kind === "compte" ? { "X-BS-Token": s.token } : {}) }, credentials: "omit" });
+      // Sans compte (démo, écurie essayée) : une lecture sans jeton, pour savoir si la route existe.
+      const r = await fetch(`${API}/demandes`, { headers: { Accept: "application/json" }, credentials: "omit" });
       if (r.status === 404) return false;
       return true;
     } catch {
@@ -59,6 +71,11 @@ export function routesSite(): Promise<boolean | null> {
 }
 
 /* ---------- Les demandes du compte ---------- */
+
+/** La lecture des demandes en cours : un deuxième appel l'attend au lieu d'en lancer une autre. */
+let enCours: Promise<void> | null = null;
+/** L'issue de la dernière lecture : le statut rendu par le site, ou « reseau » (coupure, trop long). */
+let issue: number | "reseau" | null = null;
 
 const cleVues = () => scopedKey("bs-demandes-vues");
 function lireVuesIci(): number[] {
@@ -106,19 +123,29 @@ export const useDemandes = create<Etat>((set, get) => ({
     if (s?.kind !== "compte") return set({ etat: "absent", pour: "", demandes: [], fiche: null });
     const g = get();
     // Une lecture toutes les 5 minutes au plus (au retour sur l'app, au changement d'écran).
-    if (!force && g.pour === s.token && Date.now() - g.lu < 5 * 60_000) return;
+    if (!force && g.pour === s.token && Date.now() - g.lu < 5 * 60_000) return enCours ?? undefined;
     set({ pour: s.token, lu: Date.now() });
+    const lecture = (async () => {
+      try {
+        const r = await api.demandes();
+        issue = 200;
+        const vuesIci = lireVuesIci();
+        set({ etat: "pret", fiche: r.fiche, demandes: r.demandes ?? [], vuesIci });
+        // Les demandes vues ici quand le site ne répondait pas : on le lui redit.
+        for (const d of r.demandes ?? []) if (!d.vue && vuesIci.includes(d.id)) void api.demandeVue(d.id).catch(() => {});
+      } catch (e) {
+        issue = e instanceof ApiError && e.status > 0 ? e.status : "reseau";
+        if (e instanceof ApiError && e.status === 404) set({ etat: "absent" });
+        else if (e instanceof ApiError && e.status === 401) set({ etat: "absent" });
+        // Hors ligne ou site lent : on garde ce qu'on avait, on relira plus tard.
+        else set({ lu: 0 });
+      }
+    })();
+    enCours = lecture;
     try {
-      const r = await api.demandes();
-      const vuesIci = lireVuesIci();
-      set({ etat: "pret", fiche: r.fiche, demandes: r.demandes ?? [], vuesIci });
-      // Les demandes vues ici quand le site ne répondait pas : on le lui redit.
-      for (const d of r.demandes ?? []) if (!d.vue && vuesIci.includes(d.id)) void api.demandeVue(d.id).catch(() => {});
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) set({ etat: "absent" });
-      else if (e instanceof ApiError && e.status === 401) set({ etat: "absent" });
-      // Hors ligne ou site lent : on garde ce qu'on avait, on relira plus tard.
-      else set({ lu: 0 });
+      await lecture;
+    } finally {
+      if (enCours === lecture) enCours = null;
     }
   },
   noter(id, reponses) {

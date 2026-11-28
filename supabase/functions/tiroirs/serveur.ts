@@ -32,6 +32,9 @@
 // par minute et par compte|écurie,
 // jeton au bon format avant tout appel au site, refus gardés 5 minutes,
 // jetons bons gardés 2 minutes, appels au site limités par adresse IP.
+// Une écurie demandée qui n'est pas dans les espaces gardés en mémoire :
+// on redemande `/moi` au site une fois avant le 403 (un membre qui vient
+// d'accepter une invitation l'ouvre tout de suite), dans la même limite par IP.
 // Les compteurs vivent dans la mémoire de l'instance : ils freinent un abus,
 // ils ne sont pas exacts à l'unité quand Supabase lance plusieurs instances.
 import { createClient } from "npm:@supabase/supabase-js@2.108.2";
@@ -49,8 +52,10 @@ import {
   appAJour,
   canal,
   contenuAccepte,
+  ecurieOuverte,
   jetonBienForme,
   refus426,
+  relireAvant403,
   versionsEnTrop,
 } from "./regles.ts";
 
@@ -125,10 +130,18 @@ function entetes(req: Request): Record<string, string> {
   return h;
 }
 
-async function compte(monecurie: string, token: string, adresse: string): Promise<{ id: number; espaces: number[] } | "refuse" | "injoignable" | "trop"> {
+/** Le compte d'un jeton ; `deMemoire` : la réponse vient de la mémoire de l'instance, pas du site à l'instant. */
+interface Qui {
+  id: number;
+  espaces: number[];
+  deMemoire: boolean;
+}
+
+/** Le compte du jeton, de la mémoire si elle l'a ; `relire` : on redemande au site, sans la mémoire. */
+async function compte(monecurie: string, token: string, adresse: string, relire = false): Promise<Qui | "refuse" | "injoignable" | "trop"> {
   if (!jetonBienForme(token) || refuses.lire(token)) return "refuse";
-  const c = connus.lire(token);
-  if (c) return c;
+  const c = relire ? undefined : connus.lire(token);
+  if (c) return { ...c, deMemoire: true };
   if (verifs.depasse(adresse)) return "trop";
   const stop = new AbortController();
   const t = setTimeout(() => stop.abort(), 15000);
@@ -145,9 +158,8 @@ async function compte(monecurie: string, token: string, adresse: string): Promis
     // Le numéro du jeton doit être celui du compte rendu par le site.
     if (token.split(".")[0] !== String(id)) return "refuse";
     const espaces = Array.isArray(j?.espaces) ? j.espaces.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
-    const c = { id, espaces };
-    connus.poser(token, c);
-    return c;
+    connus.poser(token, { id, espaces });
+    return { id, espaces, deMemoire: false };
   } catch {
     return "injoignable";
   } finally {
@@ -199,15 +211,28 @@ export function servir(c: Config): void {
 
     const token = req.headers.get("X-BS-Token") ?? "";
     if (!token || token.length > 512) return rep(401, { code: "session_expiree", message: "Connexion nécessaire." });
-    const qui = await compte(c.monecurie, token, ip(req));
-    if (qui === "trop") return rep(429, { code: "trop_d_essais", message: "Trop d’essais. Réessaie dans une minute." });
-    if (qui === "refuse") return rep(401, { code: "session_expiree", message: "Connexion nécessaire." });
-    if (qui === "injoignable") return rep(503, { code: "monecurie_injoignable", message: "bestable.fr ne répond pas." });
+    const refus = (q: Qui | "refuse" | "injoignable" | "trop") =>
+      q === "trop"
+        ? rep(429, { code: "trop_d_essais", message: "Trop d’essais. Réessaie dans une minute." })
+        : q === "refuse"
+          ? rep(401, { code: "session_expiree", message: "Connexion nécessaire." })
+          : q === "injoignable"
+            ? rep(503, { code: "monecurie_injoignable", message: "bestable.fr ne répond pas." })
+            : null;
+    let qui = await compte(c.monecurie, token, ip(req));
+    if (typeof qui === "string") return refus(qui)!;
     // L'écurie ouverte : la sienne, ou celle d'un gérant qui l'a dans son équipe (X-BS-Espace).
     const demande = req.headers.get("X-BS-Espace");
     const espace = demande ? Number(demande) : qui.id;
     if (!Number.isInteger(espace) || espace <= 0) return rep(400, { code: "invalide" });
-    if (espace !== qui.id && !qui.espaces.includes(espace)) return rep(403, { code: "hors_equipe", message: "Tu ne fais plus partie de cette équipe." });
+    // Pas dans les espaces gardés en mémoire : il vient peut-être d'accepter une
+    // invitation. On redemande au site une fois (comptée dans la limite par IP).
+    if (relireAvant403(espace, qui, qui.deMemoire)) {
+      const relu = await compte(c.monecurie, token, ip(req), true);
+      if (typeof relu === "string") return refus(relu)!;
+      qui = relu;
+    }
+    if (!ecurieOuverte(espace, qui)) return rep(403, { code: "hors_equipe", message: "Tu ne fais plus partie de cette équipe." });
     // `userId` est l'écurie des tiroirs lus et écrits ; c'est aussi elle qui
     // donne le canal, pour que le gérant et ses membres soient sur le même.
     const userId = espace;
