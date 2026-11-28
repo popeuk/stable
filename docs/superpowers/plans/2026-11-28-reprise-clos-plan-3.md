@@ -119,3 +119,12 @@ tags:
 - [ ] **Step 1:** Sur la préversion locale (téléphone 375 x 812), dérouler : relier un cheval en demi-pension puis en propriétaire (le ticket du cheval dit le même propriétaire), poser un prix propre et voir le montant d'une séance à venir changer, ajouter une pension commencée le mois d'avant (Suivi compte les deux mois), l'arrêter à aujourd'hui (le mois est au prorata), supprimer le cheval (plus rien de posté).
 - [ ] **Step 2:** Mesurer le poids de l'Accueil (230 Ko au plus).
 - [ ] **Step 3:** Cocher I-057, I-058, I-059 dans l'inventaire avec la preuve ; page lisible ; journal du wiki ; pousser sur `preprod`.
+
+### Task 8: Les deux défauts de l'équipe vus à l'essai du plan 2
+
+**Files:** Modify `supabase/functions/tiroirs/serveur.ts` (et essais des règles dans `tests/unit/sync/`), `components/bs/equipe-ecurie.tsx` (et l'appel de `/equipe`, `/demandes` au montage) ; Test : essais correspondants.
+
+- [ ] **Step 1: Write the failing tests** : (a) un membre qui vient d'accepter une invitation ouvre la copie en ligne de l'écurie tout de suite : quand l'écurie demandée n'est pas dans les espaces gardés en mémoire pour ce jeton, la fonction redemande `/moi` au site une fois (sans attendre les 2 minutes du cache) avant de répondre 403 ; (b) un refus 429 ou une coupure sur `GET /equipe` ne vide pas la section Équipe : l'app réessaie avec un délai croissant (au moins 4 essais sur une minute), garde ce qu'elle a déjà affiché, et ne montre « Ça n'a pas marché » qu'à la fin ; `/equipe` et `/demandes` ne partent qu'une fois par ouverture d'écran.
+- [ ] **Step 2: Run**, FAIL. **Step 3: Implement**. **Step 4: Run** `npx vitest run`, PASS ; `deno check` des deux fonctions.
+- [ ] **Step 5:** Le contrôleur redéploie `tiroirs-preprod` (accord de Samuel du 28 novembre pour la préprod) et refait l'essai d'acceptation : accès immédiat.
+- [ ] **Step 6: Commit** `git commit -m "Équipe : accès tout de suite après l'acceptation, la section tient face à un refus"`
