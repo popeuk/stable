@@ -63,28 +63,55 @@ export function deballer(valeur: unknown): unknown {
   return valeur;
 }
 
-/** Lit les tables du dossier. Une table absente vaut [] (et est signalée) ; clos_ecurie vaut sa première ligne ou null. */
-export function lireTables(dossier: string): { source: SourceClos; absentes: string[] } {
+/** Range les lignes de chaque table dans SourceClos ; une table absente vaut [] et est signalée. clos_ecurie vaut sa première ligne ou null. */
+function assembler(brutes: Record<string, unknown>): { source: SourceClos; absentes: string[] } {
   const source: Record<string, unknown> = {};
   const absentes: string[] = [];
   for (const { fichier, cle } of TABLES) {
-    const f = path.join(dossier, `${fichier}.json`);
     let lignes: unknown[] = [];
-    if (!fs.existsSync(f)) absentes.push(fichier);
+    if (!(fichier in brutes)) absentes.push(fichier);
     else {
-      let brut: unknown;
-      try {
-        brut = deballer(JSON.parse(fs.readFileSync(f, "utf8")));
-      } catch {
-        throw new Error(`${fichier}.json n'est pas un JSON lisible.`);
-      }
+      const brut = deballer(typeof brutes[fichier] === "string" ? JSON.parse(brutes[fichier] as string) : brutes[fichier]);
       if (brut === null) lignes = [];
       else if (Array.isArray(brut)) lignes = brut;
-      else throw new Error(`${fichier}.json doit contenir un tableau JSON.`);
+      else throw new Error(`${fichier} doit contenir un tableau JSON.`);
     }
     source[cle] = cle === "ecurie" ? (lignes[0] ?? null) : lignes;
   }
   return { source: source as unknown as SourceClos, absentes };
+}
+
+/** Lit un dossier (un fichier JSON par table). */
+export function lireTables(dossier: string): { source: SourceClos; absentes: string[] } {
+  const brutes: Record<string, unknown> = {};
+  for (const { fichier } of TABLES) {
+    const f = path.join(dossier, `${fichier}.json`);
+    if (!fs.existsSync(f)) continue;
+    try {
+      brutes[fichier] = JSON.parse(fs.readFileSync(f, "utf8"));
+    } catch {
+      throw new Error(`${fichier}.json n'est pas un JSON lisible.`);
+    }
+  }
+  return assembler(brutes);
+}
+
+/**
+ * Lit un seul fichier : l'objet `{ clos_cours: [...], ... }`, la forme de l'export de
+ * l'éditeur SQL (`[{"clos": {...}}]`), ou l'un des deux en chaîne JSON.
+ */
+export function lireFichier(fichier: string): { source: SourceClos; absentes: string[] } {
+  let v: unknown;
+  try {
+    v = JSON.parse(fs.readFileSync(fichier, "utf8"));
+    if (typeof v === "string") v = JSON.parse(v);
+    if (Array.isArray(v) && v.length === 1 && v[0] && typeof v[0] === "object" && "clos" in v[0]) v = (v[0] as { clos: unknown }).clos;
+    if (typeof v === "string") v = JSON.parse(v);
+  } catch {
+    throw new Error(`${path.basename(fichier)} n'est pas un JSON lisible.`);
+  }
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error(`${path.basename(fichier)} doit contenir l'objet des tables du Clos.`);
+  return assembler(v as Record<string, unknown>);
 }
 
 /** Les listes de Be Stable, en français pour le rapport. */
@@ -139,10 +166,11 @@ export function rapportMarkdown(r: RapportImport, absentes: string[], jourImport
 
 /** Lance l'import. Rend les chemins écrits ; lève une erreur lisible sinon. */
 export function importer(entree: string, sortie: string, maintenant: Date = new Date()): { sauvegarde: string; rapport: string } {
-  if (!fs.existsSync(entree) || !fs.statSync(entree).isDirectory()) throw new Error(`Le dossier des tables est introuvable : ${entree}`);
-  if (dansLeDepot(entree)) throw new Error("Le dossier des tables est dans le dépôt : il contient des données de clients. Utiliser un dossier ailleurs.");
+  if (!fs.existsSync(entree)) throw new Error(`Le dossier ou le fichier des tables est introuvable : ${entree}`);
+  const unFichier = fs.statSync(entree).isFile();
+  if (dansLeDepot(entree)) throw new Error("Les tables sont dans le dépôt : elles contiennent des données de clients. Les mettre ailleurs.");
   if (dansLeDepot(sortie)) throw new Error("Le dossier de sortie est dans le dépôt : la sauvegarde contient des données de clients. Utiliser un dossier ailleurs.");
-  const { source, absentes } = lireTables(entree);
+  const { source, absentes } = unFichier ? lireFichier(entree) : lireTables(entree);
   const { sauvegarde, rapport } = convertirClos(source, maintenant);
   const jourImport = heureDeParis(maintenant).slice(0, 10);
   fs.mkdirSync(sortie, { recursive: true });
@@ -157,7 +185,7 @@ export function importer(entree: string, sortie: string, maintenant: Date = new 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [entree, sortie] = process.argv.slice(2);
   if (!entree || !sortie) {
-    console.error("Usage : node scripts/import-clos/lancer.mjs <dossier des tables> <dossier de sortie>");
+    console.error("Usage : node scripts/import-clos/lancer.mjs <fichier ou dossier des tables> <dossier de sortie>");
     process.exit(2);
   }
   try {

@@ -66,6 +66,34 @@ describe("l'outil d'import du Clos", () => {
     expect(fs.readFileSync(o.rapport, "utf8")).toMatch(/- soins : 2/);
   });
 
+  it("accepte un seul fichier, sous ses trois formes", () => {
+    const objet: Record<string, unknown> = {};
+    for (const { fichier, cle } of TABLES as { fichier: string; cle: keyof typeof JEU }[]) {
+      const v = JEU[cle];
+      objet[fichier] = cle === "ecurie" ? (v ? [v] : []) : v;
+    }
+    delete objet.clos_demandes;
+    const formes: Record<string, unknown> = {
+      objet,
+      export: [{ clos: objet }],
+      chaine: JSON.stringify([{ clos: JSON.stringify(objet) }]),
+    };
+    const reference = fs.readFileSync(importer(entree, path.join(tmp, "ref"), NOW).sauvegarde, "utf8");
+    for (const [nom, contenu] of Object.entries(formes)) {
+      const f = path.join(tmp, `${nom}.json`);
+      fs.writeFileSync(f, typeof contenu === "string" ? contenu : JSON.stringify(contenu));
+      const o = importer(f, path.join(tmp, `sortie-${nom}`), NOW);
+      expect(fs.readFileSync(o.sauvegarde, "utf8")).toBe(reference);
+      expect(fs.readFileSync(o.rapport, "utf8")).toContain("clos_demandes");
+    }
+    const r = spawnSync("node", ["scripts/import-clos/lancer.mjs", path.join(tmp, "objet.json"), path.join(tmp, "sortie-cli")], { cwd: RACINE, encoding: "utf8" });
+    expect(r.status).toBe(0);
+  });
+
+  it("refuse un fichier dans le dépôt", () => {
+    expect(() => importer(path.join(RACINE, "package.json"), path.join(tmp, "y"), NOW)).toThrow(/dans le dépôt/);
+  });
+
   it("refuse un dossier de sortie dans le dépôt, sans rien écrire", () => {
     const dedans = path.join(RACINE, "sortie-essai-clos");
     expect(() => importer(entree, dedans, NOW)).toThrow(/dans le dépôt/);

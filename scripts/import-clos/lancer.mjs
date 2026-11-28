@@ -10,7 +10,7 @@ const outil = await jiti.import(path.join(ici, "convertir.mts"));
 // Quand l'outil est chargé par le lanceur, il ne reconnaît pas argv[1] : on l'appelle ici.
 const [entree, sortie] = process.argv.slice(2);
 if (!entree || !sortie) {
-  console.error("Usage : node scripts/import-clos/lancer.mjs <dossier des tables> <dossier de sortie>");
+  console.error("Usage : node scripts/import-clos/lancer.mjs <fichier ou dossier des tables> <dossier de sortie>");
   process.exit(2);
 }
 try {

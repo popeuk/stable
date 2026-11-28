@@ -4,15 +4,19 @@ Trois étapes. Tout se passe sur le Mac, dans des dossiers situés hors du dép�
 
 ## 1. Lire les tables du Clos (lecture seule)
 
-Ouvrir `lire.sql` et lancer les requêtes **une à une** dans l'éditeur SQL de Supabase (il n'affiche que le résultat de la dernière requête lancée). Pour chacune, enregistrer le résultat (un tableau JSON) dans le fichier au nom de la table, dans un dossier à part, par exemple `~/clos-tables/`. Vérifier que la cellule n'est pas tronquée sur une grosse table ; sinon utiliser « Download » ou « Export » en JSON ou CSV. Ne rien écrire dans la base.
+**En un seul fichier (la voie normale).** Dans l'éditeur SQL de Supabase, lancer `lire-tout.sql` (une seule requête `select`, rien n'est écrit), puis « Download », JSON. Garder le fichier hors du dépôt, par exemple `~/clos-tables.json`. L'outil accepte l'objet `{ "clos_cours": [...], ... }`, la forme que rend l'export (`[{"clos": {...}}]`) ou l'une des deux en chaîne JSON. Une table absente vaut une liste vide et est signalée dans le rapport.
 
-Les 15 fichiers : `clos_cours.json`, `clos_clients.json`, `clos_client_fiches.json`, `clos_prestations.json`, `clos_chevaux.json`, `clos_client_chevaux.json`, `clos_client_prix.json`, `clos_pensions.json`, `clos_mouvements.json`, `clos_soins.json`, `clos_task_lists.json`, `clos_tasks.json`, `clos_ecurie.json`, `clos_objectifs.json`, `clos_demandes.json`.
-
-L'outil accepte aussi la forme `[{"coalesce": [...]}]` ou `[{"json_agg": [...]}]` que rend parfois l'éditeur SQL. Une table absente vaut une liste vide et est signalée dans le rapport.
+**Table par table (secours).** Si le fichier unique est tronqué ou refusé : lancer les requêtes de `lire.sql` une à une (l'éditeur n'affiche que la dernière), enregistrer chaque résultat dans le fichier au nom de la table, dans un dossier à part (par exemple `~/clos-tables/`), en vérifiant que la cellule n'est pas tronquée (sinon « Download » ou « Export » en JSON ou CSV). Les 15 fichiers : `clos_cours.json`, `clos_clients.json`, `clos_client_fiches.json`, `clos_prestations.json`, `clos_chevaux.json`, `clos_client_chevaux.json`, `clos_client_prix.json`, `clos_pensions.json`, `clos_mouvements.json`, `clos_soins.json`, `clos_task_lists.json`, `clos_tasks.json`, `clos_ecurie.json`, `clos_objectifs.json`, `clos_demandes.json`. Les formes `[{"coalesce": [...]}]` et `[{"json_agg": [...]}]` sont acceptées.
 
 ## 2. Convertir
 
 Depuis la racine du dépôt (`~/stable-preprod`) :
+
+```
+node scripts/import-clos/lancer.mjs ~/clos-tables.json ~/clos-sortie
+```
+
+ou, pour la voie table par table, avec le dossier à la place du fichier :
 
 ```
 node scripts/import-clos/lancer.mjs ~/clos-tables ~/clos-sortie
