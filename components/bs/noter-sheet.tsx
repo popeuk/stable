@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFeuille } from "@/components/bs/feuille";
 import { useDataStore } from "@/stores/data-store";
-import { useSettingsStore } from "@/stores/settings-store";
+import { usePrenom } from "@/lib/account/prenom";
 import { useUiStore, type NoterPrefill } from "@/stores/ui-store";
 import { CoursTiles, F, HorseChips, InField, Jours, Keypad, MoneyField, Puces, Q, Quand, SeanceDetails, Tiles, Wheel, hh, jourLabel, type SetD } from "@/components/bs/seance-form";
 import { QuoiTiles, TaskDetails } from "@/components/bs/task-form";
@@ -132,7 +132,7 @@ function NoterInner() {
   const close = useUiStore((s) => s.closeNoter);
   const say = useUiStore((s) => s.say);
   const markLine = useUiStore((s) => s.markLine);
-  const gerant = useSettingsStore((s) => s.gerant);
+  const prenom = usePrenom();
   const data = useDataStore();
   const today = localToday();
   const horses = useMemo(() => data.horses.filter((x) => !x.isArchived), [data.horses]);
@@ -337,7 +337,7 @@ function NoterInner() {
           lieu: d.lieu.trim() || undefined,
           notes,
           unitPrice: d.price ?? 0,
-          updatedBy: gerant,
+          createdBy: prenom || undefined,
         },
         seriesDates(d.date, d.rep, d.until),
       );
@@ -361,7 +361,7 @@ function NoterInner() {
           lieu: d.provider.trim() || undefined,
           cost: d.price ?? undefined,
           notes: d.notes.trim() || undefined,
-          createdBy: gerant,
+          createdBy: prenom || undefined,
         });
         close();
         say("C’est dans le planning.", undo);
@@ -403,7 +403,7 @@ function NoterInner() {
           lieu: d.lieu.trim() || undefined,
           cost: d.price ?? undefined,
           notes: extra,
-          createdBy: gerant,
+          createdBy: prenom || undefined,
         });
       }
       close();

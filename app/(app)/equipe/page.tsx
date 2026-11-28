@@ -9,7 +9,8 @@ import { PlanningTete } from "@/components/bs/planning-tete";
 import { useDesk } from "@/components/bs/desk-hook";
 import { Check, Empty, Ic, Seg, ini, sg } from "@/components/carnet/ui";
 import { useDataStore } from "@/stores/data-store";
-import { useSettingsStore } from "@/stores/settings-store";
+import { usePrenom } from "@/lib/account/prenom";
+import { pourPar } from "@/lib/utils/signature";
 import { useUiStore } from "@/stores/ui-store";
 import { localToday } from "@/lib/utils/local-date";
 import type { TeamTask } from "@/lib/domain/types";
@@ -52,7 +53,7 @@ function Equipe() {
   const data = useDataStore();
   // Mon équipe : les gens qui travaillent à l'écurie (les pros sont à part).
   const nEquipe = (data.team ?? []).filter((m) => m.role !== "prestataire").length;
-  const gerant = useSettingsStore((s) => s.gerant);
+  const prenom = usePrenom();
   const openNoter = useUiStore((s) => s.openNoter);
   const say = useUiStore((s) => s.say);
   const [vue, setVue] = useState<"tableau" | "liste">(() => {
@@ -88,8 +89,8 @@ function Equipe() {
   const today = localToday();
   const lists = data.taskLists ?? [];
   const tasks = useMemo(
-    () => (data.tasks ?? []).filter((t) => !mine || t.forWho.includes(gerant)).sort((a, b) => a.sort - b.sort),
-    [data.tasks, mine, gerant],
+    () => (data.tasks ?? []).filter((t) => !mine || t.forWho.includes(prenom)).sort((a, b) => a.sort - b.sort),
+    [data.tasks, mine, prenom],
   );
 
   function pick(v: "tableau" | "liste") {
@@ -101,7 +102,7 @@ function Equipe() {
   function addQuick(listId: string) {
     const title = (quick[listId] ?? "").trim();
     if (!title) return;
-    useDataStore.getState().addTask({ title, listId, labels: [], forWho: [], createdBy: gerant });
+    useDataStore.getState().addTask({ title, listId, labels: [], forWho: [], createdBy: prenom || undefined });
     setQuick({ ...quick, [listId]: "" });
     say(`Tâche ajoutée : <strong>${esc(title)}</strong>.`);
   }
@@ -142,6 +143,7 @@ function Equipe() {
           </span>
         )}
         <b>{t.title}</b>
+        {pourPar(t) && <small className="jr-par">{pourPar(t)}</small>}
         <span className="jr-meta">
           {t.due && (
             <span className={late ? "jr-late" : ""}>
@@ -184,6 +186,7 @@ function Equipe() {
         <span className="ini">{t.forWho[0] ? ini(t.forWho[0]) : "·"}</span>
         <span>
           <b>{t.title}</b>
+          {pourPar(t) && <small className="jr-par">{pourPar(t)}</small>}
           <small>
             {bits.join(" · ")}
             {t.due && (
@@ -309,7 +312,7 @@ function Equipe() {
 
 function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const data = useDataStore();
-  const gerant = useSettingsStore((s) => s.gerant);
+  const prenom = usePrenom();
   const say = useUiStore((s) => s.say);
   const t = (data.tasks ?? []).find((x) => x.id === id);
   const [item, setItem] = useState("");
@@ -318,7 +321,7 @@ function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
   if (!t) return null;
   const st = useDataStore.getState;
   const lists = data.taskLists ?? [];
-  const members = [gerant, ...(data.team ?? []).filter((m) => m.role === "employe").map((m) => m.name)];
+  const members = [...new Set([prenom, ...(data.team ?? []).filter((m) => m.role === "employe").map((m) => m.name)].filter(Boolean))];
   const upd = (p: Partial<TeamTask>) => st().updateTask(t.id, p);
   const snap = () => {
     const s = st();
@@ -332,7 +335,7 @@ function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
   };
   const addComment = () => {
     if (!comment.trim()) return;
-    upd({ comments: [...t.comments, { by: gerant, at: new Date().toISOString(), text: comment.trim() }] });
+    upd({ comments: [...t.comments, { by: prenom, at: new Date().toISOString(), text: comment.trim() }] });
     setComment("");
   };
 

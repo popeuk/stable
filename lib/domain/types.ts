@@ -483,6 +483,8 @@ export interface Seance {
   seriesId?: string;
   /** Facturer un absent qui n'a pas prévenu. */
   chargeAbsent?: boolean;
+  /** Qui l'a créée, posé par l'appareil. */
+  createdBy?: string;
   updatedBy?: string;
   rev: number;
 }

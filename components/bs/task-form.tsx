@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useDataStore } from "@/stores/data-store";
-import { useSettingsStore } from "@/stores/settings-store";
+import { usePrenom } from "@/lib/account/prenom";
 import { F, InField, Jours, MoneyField, Puces, Repetition, Tiles, Toggles, Wheel, type SetD } from "@/components/bs/seance-form";
 import type { Draft, Habitudes, Rep } from "@/lib/domain/ajouter";
 
@@ -51,9 +51,9 @@ const RAPPELS = ["La veille", "1 h avant", "Pas de rappel"];
 
 export function TaskDetails({ d, set, h, today }: { d: Draft; set: SetD; h: Habitudes; today: string }) {
   const data = useDataStore();
-  const gerant = useSettingsStore((s) => s.gerant);
+  const prenom = usePrenom();
   const lists = data.taskLists ?? [];
-  const members = [gerant, ...(data.team ?? []).filter((m) => m.role === "employe").map((m) => m.name)].filter(Boolean);
+  const members = [...new Set([prenom, ...(data.team ?? []).filter((m) => m.role === "employe").map((m) => m.name)].filter(Boolean))];
   const nbHorses = data.horses.filter((x) => !x.isArchived).length;
   const [other, setOther] = useState(!!d.quoi && !h.quoi.includes(d.quoi));
   const rdv = d.start != null;

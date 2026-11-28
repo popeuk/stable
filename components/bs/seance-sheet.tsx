@@ -5,7 +5,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFeuille } from "@/components/bs/feuille";
 import { useDataStore } from "@/stores/data-store";
-import { useSettingsStore } from "@/stores/settings-store";
+import { usePrenom } from "@/lib/account/prenom";
+import { signature } from "@/lib/utils/signature";
 import { useUiStore } from "@/stores/ui-store";
 import { esc } from "@/components/bs/ui";
 import { Chips, Face, Ic, Money, Seg, eurc, ini } from "@/components/carnet/ui";
@@ -59,7 +60,7 @@ function Inner({ seance }: { seance: Seance }) {
   const say = useUiStore((s) => s.say);
   const data = useDataStore();
   const st = useDataStore.getState;
-  const gerant = useSettingsStore((s) => s.gerant);
+  const prenom = usePrenom();
   const [view, setView] = useState<"fiche" | "presence" | "annuler" | "modifier" | "supprimer">(view0);
   const [reason, setReason] = useState("");
   const [date, setDate] = useState(seance.date);
@@ -125,7 +126,7 @@ function Inner({ seance }: { seance: Seance }) {
     close();
   }
   function saveEdit() {
-    const patch: Partial<Seance> = { updatedBy: gerant };
+    const patch: Partial<Seance> = { updatedBy: prenom || undefined };
     if (date !== seance.date) patch.date = date;
     if (start !== seance.start) patch.start = start;
     if (end !== seance.end) patch.end = end;
@@ -264,7 +265,7 @@ function Inner({ seance }: { seance: Seance }) {
           ))}
         {seance.status !== "cancelled" && <Inscrire seance={seance} passee={passee} />}
         {seance.notes && <p className="note">{seance.notes}</p>}
-        {seance.updatedBy && <p className="note" style={{ fontSize: 12 }}>Modifiée par {seance.updatedBy}</p>}
+        {signature(seance) && <p className="note" style={{ fontSize: 12 }}>{signature(seance)}</p>}
         <div className="card jr-tot">
           <span className="k">{appel && aChange ? "Comptera" : passee ? (vide ? "Pour l’instant" : "Rapporté") : "Rapportera"}</span>
           <b className="mid">
@@ -405,7 +406,7 @@ function Inner({ seance }: { seance: Seance }) {
 function Inscrire({ seance, passee }: { seance: Seance; passee: boolean }) {
   const data = useDataStore();
   const say = useUiStore((s) => s.say);
-  const gerant = useSettingsStore((s) => s.gerant);
+  const prenom = usePrenom();
   const [typed, setTyped] = useState("");
   const horses = data.horses.filter((h) => !h.isArchived);
   const people = (data.people ?? []).filter((p) => p.active);
@@ -434,7 +435,7 @@ function Inscrire({ seance, passee }: { seance: Seance; passee: boolean }) {
     if (inscrits.has(personId)) return;
     const horseId = owner?.id ?? (seance.horseIds.length ? seance.horseIds[seance.participants.length % seance.horseIds.length] : undefined);
     const participants = [...seance.participants, { personId, horseId }];
-    st.updateSeance(seance.id, { participants, updatedBy: gerant }, "one");
+    st.updateSeance(seance.id, { participants, updatedBy: prenom || undefined }, "one");
     // Une séance déjà validée recompte avec le nouvel inscrit ; une séance passée pas encore validée attend « À valider ».
     const faite = seance.status === "done";
     if (faite) recompter(participants);
@@ -487,7 +488,7 @@ function Inscrire({ seance, passee }: { seance: Seance; passee: boolean }) {
           onChange={(ids) => {
             const st = useDataStore.getState();
             const snap = { seances: st.seances, revenues: st.revenues };
-            st.updateSeance(seance.id, { horseIds: ids, updatedBy: gerant }, "one");
+            st.updateSeance(seance.id, { horseIds: ids, updatedBy: prenom || undefined }, "one");
             if (passee && seance.status === "done") {
               if (seance.participants.length || ids.length) recompter(seance.participants);
               else st.unvalidateSeance(seance.id);

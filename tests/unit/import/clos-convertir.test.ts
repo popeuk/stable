@@ -36,6 +36,28 @@ function reprendre(sauvegarde: unknown, today: string): StableData {
 }
 
 describe("convertir le Clos en une sauvegarde Be Stable", () => {
+  it("garde qui a créé la séance et qui l'a changée, seulement si ce n'est pas la même personne", () => {
+    const x = donnees(
+      convertirClos(
+        {
+          ...JEU,
+          cours: [
+            { ...JEU.cours[0], created_by: "Vérane", updated_by: "Samuel" },
+            { ...JEU.cours[1], created_by: "Vérane", updated_by: "Vérane" },
+            { ...JEU.cours[2], created_by: null, updated_by: "Samuel" },
+          ],
+        },
+        NOW,
+      ).sauvegarde,
+    );
+    expect(x.seances!.find((s) => s.id === `clos-cours-${JEU.cours[0].id}`)).toMatchObject({ createdBy: "Vérane", updatedBy: "Samuel" });
+    const meme = x.seances!.find((s) => s.id === `clos-cours-${JEU.cours[1].id}`)!;
+    expect(meme.createdBy).toBe("Vérane");
+    expect(meme.updatedBy).toBeUndefined();
+    const seul = x.seances!.find((s) => s.id === `clos-cours-${JEU.cours[2].id}`)!;
+    expect(seul.createdBy).toBeUndefined();
+    expect(seul.updatedBy).toBe("Samuel");
+  });
   it("reprend chaque table au bon endroit", () => {
     const { sauvegarde, rapport } = convertirClos(JEU, NOW);
     const d = donnees(sauvegarde);

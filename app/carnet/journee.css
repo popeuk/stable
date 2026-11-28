@@ -124,6 +124,7 @@
 .carnet .jr-t.drag { opacity: .45; }
 .carnet .jr-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .carnet .jr-tag { padding: 1px 7px; border-radius: 10px; background: var(--mist); font-size: 12px; font-weight: 650; color: var(--ink2); }
+.carnet .jr-par { display: block; font-size: 12px; color: var(--ink3); margin-top: 2px; }
 .carnet .jr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; font-size: 12px; color: var(--ink3); }
 .carnet .jr-meta > span { display: inline-flex; align-items: center; gap: 3px; }
 .carnet .jr-meta svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }

@@ -634,8 +634,10 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     if (notes) s.notes = notes;
     const serie = texte(k.series_id);
     if (serie) s.seriesId = ID.serie(serie);
-    const par = texte(k.updated_by) ?? texte(k.created_by);
-    if (par) s.updatedBy = par;
+    const cree = texte(k.created_by);
+    const modifie = texte(k.updated_by);
+    if (cree) s.createdBy = cree;
+    if (modifie && modifie !== cree) s.updatedBy = modifie;
     seances.push(s);
     // La même fonction que l'app à la validation, avec des identifiants qui ne changent pas d'un import à l'autre.
     let n = 0;
