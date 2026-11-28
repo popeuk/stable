@@ -3,6 +3,7 @@ import type { ISODate, Revenue, Seance, StableData, TeamTask } from "@/lib/domai
 import { CARE_META, addDays, type CareEvent } from "@/lib/domain/care";
 import { heure } from "@/lib/utils/heure";
 import { r2 } from "@/lib/utils/arrondi";
+import { finDe } from "@/lib/domain/echeance";
 
 /**
  * Les séances du planning (repris du planning des cours du Clos) et la
@@ -224,7 +225,7 @@ export function dayItems(data: StableData, date: ISODate, today: ISODate, nowHHM
       key: t.id,
       type: "task",
       start: t.due.length > 10 ? t.due.slice(11, 16) : undefined,
-      end: rdv && t.end ? t.end : undefined,
+      end: finDe(t) ?? undefined,
       title: t.title,
       sub: [rdv ? "rendez-vous" : "", rdv ? t.lieu : "", t.forWho.join(", "), t.labels.join(" · ")].filter(Boolean).join(" · "),
       money: t.cost ? -t.cost : undefined,

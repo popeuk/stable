@@ -7,12 +7,20 @@ export interface Echeance {
   end: string | null;
 }
 
+/**
+ * La fin d'une tâche. Invariant : seul un rendez-vous a une fin. Une ancienne
+ * tâche qui garde un `end` (rendez-vous devenu tâche) n'en a pas.
+ */
+export function finDe(t: Pick<TeamTask, "kind" | "end">): string | null {
+  return t.kind === "rdv" && t.end ? t.end : null;
+}
+
 export function lireEcheance(t: TeamTask): Echeance {
   const due = t.due;
   return {
     date: due ? due.slice(0, 10) : null,
     start: due && due.length > 10 ? due.slice(11, 16) : null,
-    end: t.end ?? null,
+    end: finDe(t),
   };
 }
 
@@ -31,4 +39,14 @@ export function poserEcheance(t: TeamTask, e: Echeance): Partial<TeamTask> {
   if (!start) return { due, kind: "tache", end: undefined };
   const end = e.end && e.end > start ? e.end : undefined;
   return { due, end };
+}
+
+/**
+ * Ce que le message ajoute après « Échéance : … » : le rendez-vous qui perd
+ * son heure devient une tâche ; celui dont la fin tombe avant le début la perd.
+ */
+export function suiteEcheance(t: TeamTask, e: Echeance, p: Partial<TeamTask>): string {
+  if (t.kind === "rdv" && p.kind === "tache") return ", devient une tâche";
+  if (e.end && p.due && p.kind !== "tache" && p.end === undefined) return ", fin retirée";
+  return "";
 }

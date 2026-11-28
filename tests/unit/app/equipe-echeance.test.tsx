@@ -102,6 +102,9 @@ describe("Équipe : changer l'échéance dans la fiche (I-046)", () => {
     await saisir(champ("Heure"), "");
     expect(taches()[0]).toMatchObject({ due: "2026-12-24", kind: "tache" });
     expect(taches()[0].end).toBeUndefined();
+    expect(net(useUiStore.getState().toast?.html)).toContain("Échéance : ");
+    expect(net(useUiStore.getState().toast?.html)).toContain(", devient une tâche");
+    expect(net(useUiStore.getState().toast?.html)).not.toContain("fin retirée");
   });
 
   const allumees = () => [...document.querySelectorAll<HTMLButtonElement>(".sheet button.chip[aria-pressed='true']")].map((b) => net(b.textContent)).filter((n) => ["Sans date", "Aujourd’hui", "Demain", "Autre jour"].includes(n));

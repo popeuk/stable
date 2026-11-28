@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { lireEcheance, poserEcheance } from "@/lib/domain/echeance";
+import { finDe, lireEcheance, poserEcheance, suiteEcheance } from "@/lib/domain/echeance";
+import { dayItems } from "@/lib/domain/seances";
 import type { TeamTask } from "@/lib/domain/types";
 
 const t = (p: Partial<TeamTask> = {}): TeamTask => ({ id: "t", title: "T", listId: "l", labels: [], forWho: [], checklist: [], comments: [], sort: 1, ...p }) as TeamTask;
@@ -46,5 +47,40 @@ describe("lireEcheance", () => {
   });
   it("rend la fin d'un rendez-vous", () => {
     expect(lireEcheance(t({ kind: "rdv", due: "2026-12-03T09:15", end: "10:00" })).end).toBe("10:00");
+  });
+});
+
+describe("finDe", () => {
+  it("seul un rendez-vous a une fin", () => {
+    expect(finDe(t({ kind: "rdv", end: "15:00" }))).toBe("15:00");
+    expect(finDe(t({ kind: "tache", end: "15:00" }))).toBeNull();
+    expect(finDe(t({ end: "15:00" }))).toBeNull();
+    expect(finDe(t({ kind: "rdv" }))).toBeNull();
+  });
+  it("lireEcheance d'une tâche qui garde un vieux end n'a pas de fin", () => {
+    expect(lireEcheance(t({ kind: "tache", due: "2026-12-03T14:00", end: "15:00" })).end).toBeNull();
+  });
+  it("le planning ne montre pas la fin d'une tâche", () => {
+    const data = { tasks: [t({ kind: "tache", due: "2026-12-03T14:00", end: "15:00" }), t({ id: "r", kind: "rdv", due: "2026-12-03T10:00", end: "11:00" })], taskLists: [] } as never;
+    const items = dayItems(data, "2026-12-03", "2026-12-03", "08:00");
+    expect(items.find((i) => i.key === "t")?.end).toBeUndefined();
+    expect(items.find((i) => i.key === "r")?.end).toBe("11:00");
+  });
+});
+
+describe("suiteEcheance", () => {
+  it("un rendez-vous qui perd son heure devient une tâche, et le message le dit", () => {
+    const r = t({ kind: "rdv", due: "2026-12-03T14:00", end: "15:00" });
+    const e = { date: "2026-12-03", start: null, end: "15:00" };
+    expect(suiteEcheance(r, e, poserEcheance(r, e))).toBe(", devient une tâche");
+  });
+  it("une fin avant le nouveau début : fin retirée", () => {
+    const r = t({ kind: "rdv", due: "2026-12-03T14:00", end: "15:00" });
+    const e = { date: "2026-12-03", start: "16:00", end: "15:00" };
+    expect(suiteEcheance(r, e, poserEcheance(r, e))).toBe(", fin retirée");
+  });
+  it("une tâche : rien de plus", () => {
+    const e = { date: "2026-12-03", start: null, end: null };
+    expect(suiteEcheance(t(), e, poserEcheance(t(), e))).toBe("");
   });
 });

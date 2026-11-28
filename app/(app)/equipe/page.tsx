@@ -20,7 +20,7 @@ import { montantEnTexte, montantOuZero } from "@/lib/utils/montant";
 import { useFeuille } from "@/components/bs/feuille";
 import { heure } from "@/lib/utils/heure";
 import { nbAValider } from "@/lib/domain/compte-auto";
-import { lireEcheance, poserEcheance, type Echeance } from "@/lib/domain/echeance";
+import { lireEcheance, poserEcheance, suiteEcheance, type Echeance } from "@/lib/domain/echeance";
 import { addDays } from "@/lib/domain/care";
 import { jourLabel } from "@/components/bs/seance-form";
 
@@ -388,8 +388,7 @@ function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
     const undo = snap();
     const p = poserEcheance(t, e);
     upd(p);
-    const finRetiree = !!e.end && !!p.due && p.kind !== "tache" && p.end === undefined;
-    say(e.date ? `Échéance : ${esc(jourLabel(e.date, today))}${e.start ? `, à ${esc(heure(e.start))}` : ""}${finRetiree ? ", fin retirée" : ""}` : "Plus de date pour cette tâche.", undo);
+    say(e.date ? `Échéance : ${esc(jourLabel(e.date, today))}${e.start ? `, à ${esc(heure(e.start))}` : ""}${suiteEcheance(t, e, p)}` : t.kind === "rdv" ? "Plus de date : le rendez-vous devient une tâche." : "Plus de date pour cette tâche.", undo);
   };
   const demain = addDays(today, 1);
   const surMesure = !!ech.date && ech.date !== today && ech.date !== demain;
