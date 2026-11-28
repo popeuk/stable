@@ -102,6 +102,16 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     expect(bouton(ca, /^Modifier$/)).toBeTruthy();
   });
 
+  it("le réglage de départ ne sert pas de cible à un mois passé", async () => {
+    useSettingsStore.setState({ objectiveCa: 300 });
+    usePeriodStore.setState({ active: { year: 2026, month: 10 }, preset: "month" });
+    await monter();
+    const ca = carte().querySelector(".da-obj-ca")!;
+    expect(net(ca.querySelector(".da-obj-fig small")?.textContent)).toBe("réalisés ce mois-ci");
+    expect(ca.querySelector(".da-obj-barre")).toBeNull();
+    expect(bouton(ca, /^Fixer le chiffre du mois$/)).toBeTruthy();
+  });
+
   it("fixer le chiffre n'écrit que ce mois ; Échap annule ; un texte faux ne fait rien ; vide dit « pas de chiffre », même avec un départ ; le focus revient", async () => {
     useSettingsStore.setState({ objectiveCa: 300 });
     await monter();
@@ -196,6 +206,20 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     expect(net(toast.html)).toContain("Cours particulier");
     await act(async () => toast.undo!());
     expect(objectifs()).toEqual([expect.objectContaining({ id: "v1", cible: 10 })]);
+  });
+
+  it("retirer une vente retire aussi son doublon caché (deux appareils), et « Annuler » les remet toutes", async () => {
+    useDataStore.setState({
+      objectifs: [obj({ id: "v1", prestationId: "pr-cours", cible: 10 }), obj({ id: "v2", prestationId: "pr-cours", cible: 4, sort: 2 }), obj({ id: "v3", prestationId: "pr-balade", cible: 5, sort: 3 })],
+    });
+    await monter();
+    expect(lignesVente()).toHaveLength(2);
+    await clic(bouton(lignesVente()[0], /^Retirer l'objectif Cours particulier$/));
+    expect(objectifs().map((o) => o.id)).toEqual(["v3"]);
+    expect(lignesVente().map((l) => net(l.querySelector(".da-obj-l b")?.textContent))).toEqual(["Balade"]);
+    await act(async () => useUiStore.getState().toast!.undo!());
+    expect(objectifs().map((o) => o.id).sort()).toEqual(["v1", "v2", "v3"]);
+    expect(lignesVente().map((l) => net(l.querySelector(".da-obj-l b")?.textContent))).toEqual(["Cours particulier", "Balade"]);
   });
 
   it("« Annuler » ne remet pas une vente si la prestation en a déjà repris une ce mois-ci, et le dit", async () => {

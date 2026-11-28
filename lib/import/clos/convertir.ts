@@ -1025,11 +1025,10 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   if (parSorte.vente) c.compter("objectifsVentes", parSorte.vente);
   if (parSorte.tache) c.compter("objectifsTaches", parSorte.tache);
   // Le chiffre du mois en cours reste aussi le réglage de départ (objectiveCa), comme avant la liste.
+  // Toujours écrit (0 sans chiffre) : la reprise remplace celui déjà réglé sur le compte.
   const caCourant = objectifs.find((o) => o.kind === "ca" && o.mois === moisCourant);
-  if (caCourant) {
-    settings.objectiveCa = caCourant.cible;
-    c.compter("objectiveCa");
-  }
+  settings.objectiveCa = caCourant?.cible ?? 0;
+  if (caCourant) c.compter("objectiveCa");
   const demandes = lignes("clos_demandes", src.demandes as { id: string }[], (r) => [r.id]);
   if (demandes.length) c.sansPlace.push({ table: "clos_demandes", nombre: demandes.length });
 

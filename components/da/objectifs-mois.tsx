@@ -10,7 +10,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { usePeriodStore } from "@/stores/period-store";
 import { useUiStore } from "@/stores/ui-store";
 import { monthBreakdown } from "@/lib/domain/ticket";
-import { caViseDuMois, changerCible, cocher, objectifFait, objectifsDuMois, poserCa, recopier, retirer, ventesDuMois } from "@/lib/domain/objectifs";
+import { aRetirer, caViseDuMois, changerCible, cocher, objectifFait, objectifsDuMois, poserCa, recopier, retirer, ventesDuMois } from "@/lib/domain/objectifs";
 import type { Objectif } from "@/lib/domain/types";
 import { addMonths, periodKey } from "@/lib/utils/period";
 import { lireMontant, montantEnTexte, montantOuZero } from "@/lib/utils/montant";
@@ -32,15 +32,18 @@ const nomDuMois = (mois: string) => {
 const deNom = (nom: string) => `${/^[aeiouy]/i.test(nom) ? "d’" : "de "}${nom}`;
 const ecrire = (f: (list: Objectif[]) => Objectif[]) => useDataStore.setState((s) => ({ objectifs: f(s.objectifs ?? []) }));
 /**
- * Remet un objectif retiré (le « Annuler » du message), s'il n'est pas déjà
- * revenu. Une vente dont la prestation a déjà repris une vente ce mois-là
- * n'est pas remise (ce serait un doublon) : faux.
+ * Remet ce qu'a retiré la croix (le « Annuler » du message : une vente et ses
+ * doublons, ou une tâche), sauf ce qui est déjà revenu. Une vente dont la
+ * prestation a déjà repris une autre vente ce mois-là n'est pas remise (ce
+ * serait un doublon) : faux.
  */
-const remettre = (o: Objectif): boolean => {
+const remettre = (partis: Objectif[]): boolean => {
   const l = useDataStore.getState().objectifs ?? [];
-  if (l.some((x) => x.id === o.id)) return true;
-  if (o.kind === "vente" && l.some((x) => x.mois === o.mois && x.kind === "vente" && x.prestationId === o.prestationId)) return false;
-  useDataStore.setState({ objectifs: [...l, o] });
+  const manque = partis.filter((o) => !l.some((x) => x.id === o.id));
+  const o = partis[0];
+  if (!o || !manque.length) return true;
+  if (o.kind === "vente" && l.some((x) => x.mois === o.mois && x.kind === "vente" && x.prestationId === o.prestationId && !partis.some((p) => p.id === x.id))) return false;
+  useDataStore.setState({ objectifs: [...l, ...manque] });
   return true;
 };
 const aCible = (o: Objectif) => typeof o.cible === "number" && o.cible > 0;
@@ -79,10 +82,11 @@ export function ObjectifsMois() {
   const nAvant = caAvant + objectifsDuMois(data, avant).filter((o) => o.kind === "vente" && aCible(o) && actives.has(o.prestationId ?? "")).length;
 
   const retirerAvecRetour = (o: Objectif, quoi: string) => {
+    const partis = aRetirer(useDataStore.getState().objectifs ?? [], o.id);
     ecrire((l) => retirer(l, o.id));
     say(`Objectif retiré : <strong>${esc(quoi)}</strong>.`, () => {
       // Le bouton « Annuler » ferme le message juste après : le nouveau passe ensuite.
-      if (!remettre(o)) setTimeout(() => say("Cette prestation a déjà un objectif ce mois-ci : il est gardé."), 0);
+      if (!remettre(partis)) setTimeout(() => say("Cette prestation a déjà un objectif ce mois-ci : il est gardé."), 0);
     });
   };
   const reprendre = () => {

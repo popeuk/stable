@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ajouterTache, ajouterVente, caViseDuMois, changerCible, cocher, objectifFait, objectifsDuMois, poserCa, recopier, retirer, tenus, ventesDuMois } from "@/lib/domain/objectifs";
+import { aRetirer, ajouterTache, ajouterVente, caViseDuMois, changerCible, cocher, objectifFait, objectifsDuMois, poserCa, recopier, retirer, teteDuMois, tenus, ventesDuMois } from "@/lib/domain/objectifs";
 import type { Objectif, Participant, Seance, SeanceStatus } from "@/lib/domain/types";
 import { nettoyer } from "@/lib/domain/valider";
 
@@ -70,29 +70,42 @@ describe("ventesDuMois : ce qui est réalisé et ce qui est prévu", () => {
 describe("caViseDuMois : un chiffre par mois, sinon le départ", () => {
   it("prend la ligne du mois, sinon le réglage de départ (0 = pas d'objectif)", () => {
     const objectifs = [ligne({ id: "a", kind: "ca", cible: 3500, sort: 0 })];
-    expect(caViseDuMois({ objectifs }, "2026-11", 2000)).toBe(3500);
-    expect(caViseDuMois({ objectifs }, "2026-10", 2000)).toBe(2000);
-    expect(caViseDuMois({}, "2026-10", 0)).toBe(0);
+    expect(caViseDuMois({ objectifs }, "2026-11", 2000, "2026-11")).toBe(3500);
+    expect(caViseDuMois({ objectifs }, "2026-12", 2000, "2026-11")).toBe(2000);
+    expect(caViseDuMois({}, "2026-12", 0, "2026-11")).toBe(0);
+  });
+
+  it("le départ ne vaut que pour le mois en cours et les mois à venir : un mois passé sans ligne rend 0", () => {
+    const objectifs = [ligne({ id: "a", kind: "ca", cible: 3000, mois: "2026-09", sort: 0 })];
+    expect(caViseDuMois({ objectifs }, "2026-10", 2000, "2026-11")).toBe(0);
+    expect(caViseDuMois({ objectifs }, "2025-12", 2000, "2026-11")).toBe(0);
+    expect(caViseDuMois({ objectifs }, "2026-09", 2000, "2026-11")).toBe(3000);
+    expect(caViseDuMois({ objectifs }, "2026-11", 2000, "2026-11")).toBe(2000);
+    // Sans mois en cours donné : celui de l'horloge, en heure locale.
+    const d = new Date();
+    const ceMois = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    expect(caViseDuMois({ objectifs: [] }, ceMois, 2000)).toBe(2000);
+    expect(caViseDuMois({ objectifs: [] }, "2000-01", 2000)).toBe(0);
   });
 
   it("poser décembre ne change pas novembre", () => {
     const nouvelId = ids();
     let list = poserCa([], "2026-11", 3500, nouvelId);
     list = poserCa(list, "2026-12", 4000, nouvelId);
-    expect(caViseDuMois({ objectifs: list }, "2026-11", 2000)).toBe(3500);
-    expect(caViseDuMois({ objectifs: list }, "2026-12", 2000)).toBe(4000);
+    expect(caViseDuMois({ objectifs: list }, "2026-11", 2000, "2026-11")).toBe(3500);
+    expect(caViseDuMois({ objectifs: list }, "2026-12", 2000, "2026-11")).toBe(4000);
     list = poserCa(list, "2026-12", 4200, nouvelId);
     expect(list.filter((o) => o.kind === "ca")).toHaveLength(2);
-    expect(caViseDuMois({ objectifs: list }, "2026-11", 2000)).toBe(3500);
-    expect(caViseDuMois({ objectifs: list }, "2026-12", 2000)).toBe(4200);
+    expect(caViseDuMois({ objectifs: list }, "2026-11", 2000, "2026-11")).toBe(3500);
+    expect(caViseDuMois({ objectifs: list }, "2026-12", 2000, "2026-11")).toBe(4200);
   });
 
   it("poser rien garde une ligne sans cible : « pas de chiffre ce mois-ci », même avec un départ", () => {
     const nouvelId = ids();
     const list = poserCa(poserCa([], "2026-11", 3500, nouvelId), "2026-11", null, nouvelId);
     expect(list).toEqual([{ id: "obj-1000-1", mois: "2026-11", kind: "ca", sort: 0 }]);
-    expect(caViseDuMois({ objectifs: list }, "2026-11", 2000)).toBe(0);
-    expect(caViseDuMois({ objectifs: list }, "2026-12", 2000)).toBe(2000);
+    expect(caViseDuMois({ objectifs: list }, "2026-11", 2000, "2026-11")).toBe(0);
+    expect(caViseDuMois({ objectifs: list }, "2026-12", 2000, "2026-11")).toBe(2000);
     expect(poserCa([ligne({ id: "a", kind: "ca", cible: 10, sort: 0 })], "2026-11", 0)).toEqual([{ id: "a", mois: "2026-11", kind: "ca", sort: 0 }]);
     // Sans ligne : une ligne sans cible est posée ; déjà sans cible : rien ne change.
     expect(poserCa([], "2026-11", null, ids())).toEqual([{ id: "obj-1000-1", mois: "2026-11", kind: "ca", sort: 0 }]);
@@ -102,7 +115,7 @@ describe("caViseDuMois : un chiffre par mois, sinon le départ", () => {
   });
 
   it("une ligne sans cible l'emporte sur le départ et rend 0", () => {
-    expect(caViseDuMois({ objectifs: [ligne({ id: "a", kind: "ca", sort: 0 })] }, "2026-11", 2000)).toBe(0);
+    expect(caViseDuMois({ objectifs: [ligne({ id: "a", kind: "ca", sort: 0 })] }, "2026-11", 2000, "2026-11")).toBe(0);
   });
 
   it("un chiffre illisible ne change rien", () => {
@@ -217,6 +230,22 @@ describe("les réducteurs : une nouvelle liste à chaque geste", () => {
     expect("doneAt" in defaite[0]).toBe(false);
   });
 
+  it("retirer une vente retire toutes celles de la même prestation ce mois-là : le doublon caché ne réapparaît pas", () => {
+    const list = [
+      ligne({ id: "v1", kind: "vente", prestationId: "cours", cible: 60, sort: 1 }),
+      ligne({ id: "v2", kind: "vente", prestationId: "cours", cible: 40, sort: 2 }),
+      ligne({ id: "v3", kind: "vente", prestationId: "balade", cible: 5, sort: 3 }),
+      ligne({ id: "v4", kind: "vente", prestationId: "cours", cible: 8, mois: "2026-12", sort: 1 }),
+      ligne({ id: "t1", kind: "tache", title: "Foin", sort: 4 }),
+    ];
+    expect(aRetirer(list, "v1").map((o) => o.id)).toEqual(["v1", "v2"]);
+    const apres = retirer(list, "v1");
+    expect(apres.map((o) => o.id)).toEqual(["v3", "v4", "t1"]);
+    expect(objectifsDuMois({ objectifs: apres }, "2026-11").map((o) => o.id)).toEqual(["v3", "t1"]);
+    expect(aRetirer(list, "t1").map((o) => o.id)).toEqual(["t1"]);
+    expect(aRetirer(list, "inconnu")).toEqual([]);
+  });
+
   it("retirer enlève la ligne", () => {
     const list = ajouterTache(ajouterTache([], "2026-11", "A", ids()), "2026-11", "B", () => "obj-1000-9");
     expect(retirer(list, "obj-1000-1").map((o) => o.title)).toEqual(["B"]);
@@ -298,11 +327,31 @@ describe("la validation des objectifs à la lecture", () => {
       { ...ligne({ id: "d", kind: "tache", title: "Foin" }), sort: "1" },
       ligne({ id: "e", kind: "tache" }),
       ligne({ id: "f", kind: "vente", prestationId: "cours", cible: 0 }),
+      ligne({ id: "f2", kind: "vente", prestationId: "cours" }),
+      ligne({ id: "f3", kind: "vente", cible: 4 }),
+      ligne({ id: "f4", kind: "vente", prestationId: "cours", cible: 0.5 }),
       { ...ligne({ id: "g", kind: "ca" }), cible: "3500" },
       ligne({ id: "h", kind: "ca" }),
     ];
     const n = nettoyer({ horses: [], objectifs });
-    expect(n.problemes).toEqual(["6 lignes dans les objectifs du mois"]);
+    expect(n.problemes).toEqual(["9 lignes dans les objectifs du mois"]);
     expect((n.data.objectifs as Objectif[]).map((o) => o.id)).toEqual(["a", "h"]);
+  });
+});
+
+describe("teteDuMois : la ligne du bas", () => {
+  const tete = (mois: string, jour: string, depart = 3000) => teteDuMois({ data: { objectifs: [] }, mois, depart, fait: 1200, maintenant: new Date(`${jour}T10:00:00`), eur: (n) => `${n} €` });
+
+  it("le dernier jour du mois en cours dit « Dernier jour du mois », la veille « Encore 1 jour ce mois-ci »", () => {
+    expect(tete("2026-11", "2026-11-30").bas).toBe("Dernier jour du mois");
+    expect(tete("2026-11", "2026-11-29").bas).toBe("Encore 1 jour ce mois-ci");
+    expect(tete("2026-11", "2026-11-28").bas).toBe("Encore 2 jours ce mois-ci");
+  });
+
+  it("un mois passé sans ligne ne prend pas le départ : « Pas d’objectif ce mois-là » ; le mois en cours et à venir, si", () => {
+    const passe = tete("2026-10", "2026-11-28");
+    expect([passe.sans, passe.pct, passe.petit, passe.bas, passe.lien]).toEqual([true, null, "réalisés, sans objectif", "Pas d’objectif ce mois-là", "Voir"]);
+    expect(tete("2026-11", "2026-11-28").petit).toBe("réalisés sur 3000 €");
+    expect(tete("2026-12", "2026-11-28").petit).toBe("réalisés sur 3000 €");
   });
 });

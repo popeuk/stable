@@ -188,6 +188,26 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     expect(boite.querySelector(".da-ob-auj")).toBeTruthy();
   });
 
+  it("le réglage de départ ne vaut pas pour un mois passé : « Pas d'objectif ce mois-là » ; ce mois-ci et à venir, il compte", async () => {
+    useSettingsStore.setState({ objectiveCa: 3000 });
+    await monterSuivi();
+    expect(suivi().petit).toBe("réalisés sur 3 000 €");
+    await clic(boite.querySelector<HTMLButtonElement>('button[aria-label="Mois précédent"]')!);
+    expect(suivi().titre).toBe("Objectif d'octobre");
+    expect([suivi().petit, suivi().pct, suivi().barre, suivi().bas, suivi().lien]).toEqual(["réalisés, sans objectif", null, "0%", "Pas d'objectif ce mois-là", "Voir"]);
+    const suiv = boite.querySelector<HTMLButtonElement>('button[aria-label="Mois suivant"]')!;
+    await clic(suiv);
+    await clic(suiv);
+    expect(suivi().titre).toBe("Objectif de décembre");
+    expect(suivi().petit).toBe("réalisés sur 3 000 €");
+    act(() => racine.unmount());
+    racine = createRoot(boite);
+    usePeriodStore.setState({ active: { year: 2026, month: 10 }, preset: "month" });
+    await monterAccueil();
+    expect(accueil().titre).toBe("Objectif de novembre");
+    expect(accueil().petit).toBe("réalisés sur 3 000 €");
+  });
+
   it("la carte de l'Accueil lit toujours le mois en cours, et son lien ramène le Suivi sur ce mois-ci", async () => {
     useDataStore.setState({ objectifs: [obj({ id: "ca12", mois: "2026-12", kind: "ca", cible: 5000, sort: 0 })] });
     usePeriodStore.setState({ active: { year: 2026, month: 12 }, preset: "month" });

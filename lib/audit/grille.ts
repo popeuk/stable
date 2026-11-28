@@ -211,14 +211,14 @@ export function mesureVivre(e: Pick<EntreeGrille, "data" | "capacity" | "objecti
   };
 
   // Objectif.
-  // Le chiffre visé du mois en cours (objectifs du mois, sinon le réglage de départ).
-  const caVise = caViseDuMois(data, mois, e.objectiveCa);
+  // Le chiffre visé du mois de l'audit (objectifs du mois, sinon le réglage de départ).
+  const caVise = caViseDuMois(data, mois, e.objectiveCa, mois);
   out["v-objectif"] =
     caVise > 0
       ? { points: 2, constat: `Un chiffre d’affaires est visé ce mois-ci : ${caVise.toLocaleString("fr-FR")} €.` }
       : e.objective > 0
-        ? { points: 1, constat: `Tu vises qu’il te reste ${e.objective.toLocaleString("fr-FR")} € par mois, sans chiffre d’affaires visé.`, geste: { titre: "Fixer le chiffre d’affaires visé du mois", qui: "Toi, dans l’Analyse", effort: "2 min" } }
-        : { points: 0, constat: "Pas d’objectif pour le mois.", geste: { titre: "Fixer ton objectif du mois", qui: "Toi, dans l’Analyse", effort: "2 min" } };
+        ? { points: 1, constat: `Tu vises qu’il te reste ${e.objective.toLocaleString("fr-FR")} € par mois, sans chiffre d’affaires visé.`, geste: { titre: "Fixer le chiffre d’affaires visé du mois", qui: "Toi, dans le Suivi", effort: "2 min" } }
+        : { points: 0, constat: "Pas d’objectif pour le mois.", geste: { titre: "Fixer ton objectif du mois", qui: "Toi, dans le Suivi", effort: "2 min" } };
 
   // Les trois questions.
   for (const id of Object.keys(QUESTIONS_VIVRE)) {

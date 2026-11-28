@@ -50,7 +50,7 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     expect(d.taskLists!.map((l) => l.title)).toEqual(["À faire"]);
     expect(d.tasks).toHaveLength(3);
     expect(d.reponsesAudit).toEqual({ "critere-essai": "Des balades le dimanche." });
-    expect(reglages(sauvegarde)).toEqual({ capacity: 14 });
+    expect(reglages(sauvegarde)).toEqual({ capacity: 14, objectiveCa: 0 });
     // Les identifiants : clos-<table>-<id du Clos>, et les identifiants composites de Be Stable.
     expect(personne("Hugo L.").id).toBe(`clos-clients-${IDS.HUGO}`);
     expect(d.horses.map((h) => h.id)).toEqual([`clos-chevaux-${IDS.TEMPETE}`, `clos-chevaux-${IDS.PIROUETTE}`]);
@@ -243,8 +243,8 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
       { id: "clos-objectifs-j0000000-0000-4000-8000-000000000003", mois: "2026-11", kind: "tache", title: "Commander le foin pour l'hiver", doneAt: "2026-11-15T09:00:00+00:00", sort: 2, createdBy: "Vérane" },
     ]);
     expect(rapport.repris).toMatchObject({ objectifsCa: 1, objectifsVentes: 1, objectifsTaches: 1 });
-    // Le chiffre d'octobre n'est pas celui du mois en cours : le réglage n'en sait rien.
-    expect(reglages(sauvegarde)).toEqual({ capacity: 14 });
+    // Le chiffre d'octobre n'est pas celui du mois en cours : le réglage passe à 0 (pas de départ).
+    expect(reglages(sauvegarde)).toEqual({ capacity: 14, objectiveCa: 0 });
     expect(rapport.repris.objectiveCa).toBeUndefined();
     expect(rapport.sansPlace.some((s) => s.table === "clos_objectifs")).toBe(false);
   });
@@ -267,6 +267,19 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
       ["2026-12", 4000],
     ]);
     expect(rapport.repris).toMatchObject({ objectifsCa: 3, objectiveCa: 1 });
+  });
+
+  it("le réglage de départ est toujours écrit : un chiffre déjà réglé sur le compte ne survit pas à la reprise", async () => {
+    const { useSettingsStore } = await import("@/stores/settings-store");
+    useSettingsStore.setState({ objectiveCa: 5000 });
+    const sans = lireSauvegarde(JSON.stringify(convertirClos(JEU, NOW).sauvegarde), { donnees: VERSION_DONNEES, reglages: VERSION_REGLAGES });
+    if (!sans.ok || !sans.settings) throw new Error("sauvegarde illisible");
+    // La même écriture que l'écran (components/bs/reprendre-sauvegarde).
+    useSettingsStore.setState(sans.settings);
+    expect(useSettingsStore.getState().objectiveCa).toBe(0);
+    // Un mois en cours posé sans chiffre (« pas de chiffre ») : 0 aussi.
+    const vide = { id: "obj-ca-nov", mois: "2026-11", kind: "ca", prestation_id: null, cible: null, title: null, done_at: null, sort: 0, created_by: null };
+    expect(reglages(convertirClos({ ...JEU, objectifs: [...JEU.objectifs, vide] }, NOW).sauvegarde).objectiveCa).toBe(0);
   });
 
   it("laisse de côté, et compte, ce qui ne tient pas ; garde la première d'un doublon", () => {
@@ -385,7 +398,7 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     if (!lu.ok) return;
     expect(lu.versionDonnees).toBe(7);
     expect(lu.versionReglages).toBe(8);
-    expect(lu.settings).toEqual({ capacity: 14 });
+    expect(lu.settings).toEqual({ capacity: 14, objectiveCa: 0 });
     const repris = migrerDonnees(lu.data, lu.versionDonnees) as StableData & { pensionsAu?: string };
     expect(repris.seances).toHaveLength(7);
     expect(repris.horses.every((h) => h.stays?.length === 1)).toBe(true);

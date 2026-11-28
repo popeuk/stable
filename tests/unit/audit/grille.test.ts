@@ -103,6 +103,11 @@ describe("la grille d'audit", () => {
     expect(mesureVivre({ data: data(), capacity: 0, objective: 1000, objectiveCa: 0 }, NOW)["v-objectif"].points).toBe(1);
   });
 
+  it("l'objectif : le geste renvoie vers le Suivi, où se fixe le chiffre du mois", () => {
+    expect(mesureVivre({ data: data(), capacity: 0, objective: 1000, objectiveCa: 0 }, NOW)["v-objectif"].geste?.qui).toBe("Toi, dans le Suivi");
+    expect(mesureVivre({ data: data(), capacity: 0, objective: 0, objectiveCa: 0 }, NOW)["v-objectif"].geste?.qui).toBe("Toi, dans le Suivi");
+  });
+
   it("l'objectif : lit le chiffre visé du mois en cours, pas celui d'un autre mois", () => {
     const v = (objectifs: StableData["objectifs"], objectiveCa: number, objective = 0) => mesureVivre({ data: data({ objectifs }), capacity: 0, objective, objectiveCa }, NOW)["v-objectif"];
     // Le chiffre posé pour novembre vaut 2, même sans réglage de départ.

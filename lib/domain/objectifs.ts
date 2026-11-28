@@ -1,5 +1,6 @@
 import { isEmptySeance } from "@/lib/domain/seances";
 import type { Objectif, StableData } from "@/lib/domain/types";
+import { currentPeriod, periodKey } from "@/lib/utils/period";
 
 /**
  * Les objectifs du mois (repris des objectifs du Clos, lib/clos.ts) : un
@@ -8,9 +9,8 @@ import type { Objectif, StableData } from "@/lib/domain/types";
  * texte AAAA-MM en heure locale (currentPeriod, periodKey).
  *
  * Domaine pur, testé. Les réducteurs rendent une nouvelle liste ; les
- * écrans les appellent avec `useDataStore.setState`. Rien de ce qui est
- * chargé par l'Accueil (le magasin, lib/domain/seances, la coque) n'importe
- * ce module : il ne pèse pas sur l'Accueil.
+ * écrans les appellent avec `useDataStore.setState`. L'Accueil l'importe
+ * (sa carte de tête lit `teteDuMois`) : il est dans son paquet, au plus court.
  */
 
 let compteur = 0;
@@ -42,12 +42,13 @@ const ligneCa = (list: Objectif[], mois: string) => list.filter((o) => o.mois ==
 
 /**
  * Le chiffre d'affaires visé ce mois-là : la ligne du mois, sinon `depart`
- * (le réglage). Une ligne sans cible dit « pas de chiffre ce mois-ci » et
- * l'emporte sur le départ. 0 = pas d'objectif.
+ * (le réglage), seulement pour le mois en cours (`ceMois`, l'horloge en heure
+ * locale) et ceux à venir : un mois passé sans ligne rend 0. Une ligne sans
+ * cible dit « pas de chiffre ce mois-ci » et l'emporte sur le départ. 0 = pas d'objectif.
  */
-export function caViseDuMois(data: Pick<StableData, "objectifs">, mois: string, depart: number): number {
+export function caViseDuMois(data: Pick<StableData, "objectifs">, mois: string, depart: number, ceMois = periodKey(currentPeriod())): number {
   const l = ligneCa(data.objectifs ?? [], mois);
-  return l ? (l.cible ?? 0) : depart;
+  return l ? (l.cible ?? 0) : mois >= ceMois ? depart : 0;
 }
 
 /**
@@ -142,8 +143,16 @@ export function cocher(list: Objectif[], id: string, maintenant: string): Object
   });
 }
 
+/** Ce que retire la croix : la ligne ; pour une vente, toutes celles de la même prestation ce mois-là (un doublon caché ne revient pas). */
+export function aRetirer(list: Objectif[], id: string): Objectif[] {
+  const o = list.find((x) => x.id === id);
+  if (!o) return [];
+  return o.kind === "vente" ? list.filter((x) => x.kind === "vente" && x.mois === o.mois && x.prestationId === o.prestationId) : [o];
+}
+
 export function retirer(list: Objectif[], id: string): Objectif[] {
-  return list.filter((o) => o.id !== id);
+  const partis = aRetirer(list, id);
+  return list.filter((o) => !partis.includes(o));
 }
 
 /**
@@ -235,7 +244,7 @@ export function teteDuMois(e: {
   const ceMois = `${maintenant.getFullYear()}-${String(maintenant.getMonth() + 1).padStart(2, "0")}`;
   const nom = new Date(an, m - 1, 15).toLocaleDateString("fr-FR", { month: "long" });
   const titre = `Objectif ${/^[aeiouy]/i.test(nom) ? "d’" : "de "}${nom}${an !== maintenant.getFullYear() ? ` ${an}` : ""}`;
-  const cible = caViseDuMois(data, mois, e.depart);
+  const cible = caViseDuMois(data, mois, e.depart, ceMois);
   const { tenus: t, total } = tenus(data, mois);
   const fait = Math.max(0, Math.round(e.fait));
   const sans = !(cible > 0) && total === 0;
@@ -243,7 +252,7 @@ export function teteDuMois(e: {
   const peutFixer = mois >= ceMois;
   const fin = new Date(an, m, 0).getDate();
   const reste = fin - maintenant.getDate();
-  const quand = mois === ceMois ? `Encore ${reste} jour${reste > 1 ? "s" : ""} ce mois-ci` : mois < ceMois ? "Mois terminé" : `${fin} jours ce mois-là`;
+  const quand = mois === ceMois ? (reste ? `Encore ${reste} jour${reste > 1 ? "s" : ""} ce mois-ci` : "Dernier jour du mois") : mois < ceMois ? "Mois terminé" : `${fin} jours ce mois-là`;
   return {
     titre,
     grand: cible > 0 || sans ? eur(fait) : `${t} sur ${total}`,
