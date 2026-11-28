@@ -181,4 +181,18 @@ describe("pensions, liens et prix dans le carnet (28 novembre 2026)", () => {
     expect(st().horses.find((h) => h.id === "h1")?.ownerName).toBeUndefined();
     expect(liensDuCheval(st(), "h1")).toEqual([]);
   });
+
+  it("relier se défait : liens et propriétaire d'avant", () => {
+    st().setLien("p-margot", "h1", "cavalier");
+    const avant = liensDuCheval(st(), "h1").map((l) => [l.personId, l.role]);
+    const undo = st().relierCheval("p-margot", "h1", "proprietaire");
+    expect(st().horses.find((h) => h.id === "h1")?.ownerName).toBe("Margot");
+    undo();
+    expect(st().horses.find((h) => h.id === "h1")?.ownerName).toBe("Claire");
+    expect(liensDuCheval(st(), "h1").map((l) => [l.personId, l.role])).toEqual(avant);
+    const delie = st().relierCheval("p-margot", "h1", null);
+    expect(liensDuCheval(st(), "h1").map((l) => l.personId)).toEqual(["p-claire"]);
+    delie();
+    expect(liensDuCheval(st(), "h1").map((l) => [l.personId, l.role])).toEqual(avant);
+  });
 });

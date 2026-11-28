@@ -85,3 +85,17 @@
 .carnet .cl-qa { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .carnet .cl-qa .cl-addnum { grid-column: span 2; grid-auto-flow: column; justify-content: center; gap: 8px; font-size: 14px; box-shadow: inset 0 0 0 1.5px var(--acc); }
 .carnet .cl-pd .in { white-space: nowrap; }
+
+/* Ses chevaux (fiche client) : une ligne par cheval relié, son lien en dessous. */
+.carnet .sc-li { padding-bottom: 12px; border-bottom: 1px solid var(--line2); }
+.carnet .sc-li .pp-row { border-bottom: 0; padding-bottom: 4px; }
+.carnet .sc-li a { color: inherit; text-decoration: none; }
+.carnet .sc-li .pp-row > a:first-child { display: flex; }
+.carnet .sc-li .seg button { min-height: 40px; }
+.carnet .sc-li .pp-conf { margin-top: 10px; }
+.carnet .sc-add { margin: 12px 0 4px; }
+.carnet .sc-blk > .cl-auto { margin-bottom: 4px; }
+.carnet .sc-blk > .cl-auto a { color: inherit; }
+.carnet .sc-form { display: grid; gap: 14px; padding-bottom: 4px; }
+.carnet .sc-form .cl-acts { grid-template-columns: 1fr 1fr; margin-top: 2px; }
+.carnet .sc-form .pp-conf { margin: 0; }

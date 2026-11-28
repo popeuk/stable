@@ -219,7 +219,7 @@ interface DataState extends StableData {
   /** Lien d'une personne à un cheval : propriétaire, demi-pension, cavalier ; nul pour le retirer (lib/domain/liens). */
   setLien: (personId: string, horseId: string, role: LienRole | null) => void;
   /** Relie un client à un cheval comme setLien ; « proprietaire » passe par setOwner (la fiche cheval dit pareil), le quitter retire ownerName. */
-  relierCheval: (personId: string, horseId: string, role: LienRole | null) => void;
+  relierCheval: (personId: string, horseId: string, role: LienRole | null) => () => void;
   /** Le prix propre d'un client pour une prestation ; nul pour revenir au prix de la prestation. */
   setPrixClient: (personId: string, prestationId: string, price: number | null) => void;
   /** Une pension saisie (lib/domain/pensions-contrats). Rend son id. */
@@ -999,11 +999,17 @@ export const useDataStore = create<DataState>()(
         const s = get();
         const nom = (s.people ?? []).find((p) => p.id === personId)?.name;
         const h = s.horses.find((x) => x.id === horseId);
-        if (!nom || !h) return;
+        if (!nom || !h) return () => {};
         const proprio = role === "proprietaire";
-        if (proprio !== (cleClient(h.ownerName ?? "") === cleClient(nom))) get().setOwner(horseId, proprio ? nom : null);
+        const avant = (s.horseLinks ?? []).filter((l) => l.horseId === horseId);
+        const undo = proprio !== (cleClient(h.ownerName ?? "") === cleClient(nom)) ? get().setOwner(horseId, proprio ? nom : null) : undefined;
         // Le propriétaire se lit dans ownerName : aucun lien « proprietaire » noté ne le contredit.
         set((st) => ({ horseLinks: avecLien((st.horseLinks ?? []).filter((l) => !(proprio && l.horseId === horseId && l.role === "proprietaire")), personId, horseId, proprio ? null : role) }));
+        // Annuler : les liens de ce cheval comme avant, et son propriétaire d'avant.
+        return () => {
+          set((st) => ({ horseLinks: [...(st.horseLinks ?? []).filter((l) => l.horseId !== horseId), ...avant] }));
+          undo?.();
+        };
       },
 
       setPrixClient: (personId, prestationId, price) =>

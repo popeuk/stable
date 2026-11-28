@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { Suspense, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SaFormule } from "@/components/bs/formule";
 import { ChampAdresse } from "@/components/bs/champ-adresse";
@@ -29,7 +28,8 @@ import { dernierMoyen, enMoyen, moyenDit, suggestionsPartielles } from "@/lib/do
 import { brouillon, deMois, facturesDe, recettesFacturees } from "@/lib/domain/facture";
 import { FeuilleMoyen } from "@/components/bs/moyen-paiement";
 import type { PaymentMethod } from "@/lib/domain/types";
-import { useFeuille } from "@/components/bs/feuille";
+import { FeuilleBas } from "@/components/bs/feuille-bas";
+import { SesChevaux } from "@/components/bs/fiche-ses-chevaux";
 import { vibrer } from "@/lib/utils/vibrer";
 import { adresseClient, adresseFacture, nomDeLAdresse } from "@/lib/adresse-client";
 import { FACTURATION, QUATRE_PARTIES } from "@/lib/fonctions";
@@ -534,6 +534,8 @@ function Fiche({ nom, mois }: { nom: string; mois: Period | null }) {
         </div>
       )}
 
+      <SesChevaux nom={nom} pid={pid} />
+
       <div className="cl-blk cl-infos" ref={infos}>
         <h3>Ses infos</h3>
         <label className="field">
@@ -674,29 +676,6 @@ function Bulle() {
   );
 }
 
-function Feuille({ titre, onClose, children }: { titre: string; onClose: () => void; children: ReactNode }) {
-  const ref = useFeuille(onClose, { verrou: true });
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div className="carnet carnet-portal">
-      <div className="sheet-wrap open">
-        <div className="scrim" onClick={onClose} />
-        <div className="sheet" role="dialog" aria-modal="true" aria-label={titre} ref={ref}>
-          <div className="grab" />
-          <div className="shd">
-            <b>{titre}</b>
-            <button type="button" className="x" onClick={onClose} aria-label="Fermer">
-              <Ic n="x" className="" />
-            </button>
-          </div>
-          {children}
-        </div>
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
 function PartSheet({ qui, nom, due, moyen, jour: jour0, today, onClose, onOk }: { qui: string; nom: string; due: number; moyen?: PaymentMethod; jour: string; today: string; onClose: () => void; onOk: (v: number, m: PaymentMethod, cheque: string, jour: string) => void }) {
   // Rien de prérempli : on tape ce qui a été payé, ou on touche une suggestion.
   const [v, setV] = useState("");
@@ -707,7 +686,7 @@ function PartSheet({ qui, nom, due, moyen, jour: jour0, today, onClose, onOk }: 
   const val = montantOuZero(v);
   const ok = () => (m ? onOk(val, m, chq, jour) : setDemande(true));
   return (
-    <Feuille titre={`${qui} a payé une partie`} onClose={onClose}>
+    <FeuilleBas titre={`${qui} a payé une partie`} onClose={onClose}>
       <div className="pad cl-pform">
         <p className="note">
           {accord(nom, "Il", "Elle")} te doit {eurc(due)}. Combien {accord(nom, "t’a-t-il", "t’a-t-elle")} payé ?
@@ -731,14 +710,14 @@ function PartSheet({ qui, nom, due, moyen, jour: jour0, today, onClose, onOk }: 
         </button>
         <p className="cl-hint">Le reste, {accord(nom, "il", "elle")} te le doit encore. Au-delà de {eurc(due)}, c’est une avance.</p>
       </div>
-    </Feuille>
+    </FeuilleBas>
   );
 }
 
 function NotesSheet({ qui, notes, onClose, onAdd }: { qui: string; notes: NonNullable<Person["notes"]>; onClose: () => void; onAdd: (t: string) => void }) {
   const [t, setT] = useState("");
   return (
-    <Feuille titre={`Notes sur ${qui}`} onClose={onClose}>
+    <FeuilleBas titre={`Notes sur ${qui}`} onClose={onClose}>
       <div className="pad cl-nform">
         {notes.length ? (
           notes.map((n) => (
@@ -755,6 +734,6 @@ function NotesSheet({ qui, notes, onClose, onAdd }: { qui: string; notes: NonNul
           Enregistrer la note
         </button>
       </div>
-    </Feuille>
+    </FeuilleBas>
   );
 }

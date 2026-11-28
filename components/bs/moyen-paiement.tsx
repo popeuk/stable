@@ -1,9 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { useFeuille } from "@/components/bs/feuille";
-import { Ic } from "@/components/carnet/ui";
+import { FeuilleBas } from "@/components/bs/feuille-bas";
 import { MOYENS, saisieCheque } from "@/lib/domain/paiement";
 import type { PaymentMethod } from "@/lib/domain/types";
 import "@/app/carnet/facture.css";
@@ -57,27 +55,11 @@ export function MoyenChoix({
  * se ferme à Échap, et rend le focus à ce qui l'a ouverte.
  */
 export function FeuilleMoyen({ titre, onClose, children }: { titre: string; onClose: () => void; children: ReactNode }) {
-  // La mécanique partagée des feuilles (focus, Tab, Échap de la seule feuille du dessus, retour du focus),
-  // avec le choix déjà fait comme premier arrêt.
-  const ref = useFeuille(onClose, { verrou: true, premier: '[aria-checked="true"]' });
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div className="carnet carnet-portal">
-      <div className="sheet-wrap open">
-        <div className="scrim" onClick={onClose} />
-        <div className="sheet" role="dialog" aria-modal="true" aria-label={titre} ref={ref}>
-          <div className="grab" />
-          <div className="shd">
-            <b>{titre}</b>
-            <button type="button" className="x" onClick={onClose} aria-label="Fermer">
-              <Ic n="x" className="" />
-            </button>
-          </div>
-          {children}
-        </div>
-      </div>
-    </div>,
-    document.body,
+  // Le choix déjà fait comme premier arrêt.
+  return (
+    <FeuilleBas titre={titre} onClose={onClose} premier='[aria-checked="true"]'>
+      {children}
+    </FeuilleBas>
   );
 }
 

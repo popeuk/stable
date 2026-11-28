@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { esc } from "@/components/bs/ui";
 import { Face, Ic, ini } from "@/components/carnet/ui";
 import { useDataStore } from "@/stores/data-store";
@@ -10,7 +9,7 @@ import { useUiStore } from "@/stores/ui-store";
 import { cleSouple, filtrerProprios, proprietaires } from "@/lib/domain/proprio";
 import { accord, prenomDe } from "@/lib/domain/clients";
 import type { Horse } from "@/lib/domain/types";
-import { useFeuille } from "@/components/bs/feuille";
+import { FeuilleBas } from "@/components/bs/feuille-bas";
 import { adresseChevalDe } from "@/lib/adresse-client";
 import "@/app/carnet/proprio.css";
 
@@ -143,29 +142,6 @@ export function ChoisirProprio({
 
 /* ---------- La feuille d'une fiche client ---------- */
 
-function Feuille({ titre, onClose, children }: { titre: string; onClose: () => void; children: ReactNode }) {
-  const ref = useFeuille(onClose, { verrou: true });
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div className="carnet carnet-portal">
-      <div className="sheet-wrap open">
-        <div className="scrim" onClick={onClose} />
-        <div className="sheet" role="dialog" aria-modal="true" aria-label={titre} ref={ref}>
-          <div className="grab" />
-          <div className="shd">
-            <b>{titre}</b>
-            <button type="button" className="x" onClick={onClose} aria-label="Fermer">
-              <Ic n="x" className="" />
-            </button>
-          </div>
-          {children}
-        </div>
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
 type Confirme = null | { horse: Horse; quoi: "detacher" | "prendre" };
 
 /**
@@ -236,7 +212,7 @@ export function ChevauxDuClient({
     ) : null;
 
   return (
-    <Feuille titre={`Les chevaux de ${qui}`} onClose={onClose}>
+    <FeuilleBas titre={`Les chevaux de ${qui}`} onClose={onClose}>
       <div className="pad pp-sheet">
         {siens.length > 0 && (
           <>
@@ -294,6 +270,6 @@ export function ChevauxDuClient({
           </button>
         )}
       </div>
-    </Feuille>
+    </FeuilleBas>
   );
 }
