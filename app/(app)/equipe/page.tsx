@@ -95,9 +95,10 @@ function Equipe() {
       () => useDataStore.setState(snap),
     );
   }
-  // Téléphone : appui long sur une carte, puis la glisser au doigt.
+  // Au doigt (téléphone, iPad en paysage) : appui long sur une carte, puis la glisser.
+  // Le hook ne réagit qu'aux doigts : il reste actif même sur grand écran.
   const plateau = useRef<HTMLDivElement>(null);
-  const doigt = useGlisserDoigt({ actif: !desk && vue === "tableau", plateau, onLacher: deplacer });
+  const doigt = useGlisserDoigt({ actif: vue === "tableau", plateau, onLacher: deplacer });
   const today = localToday();
   const lists = data.taskLists ?? [];
   const tasks = useMemo(
@@ -329,7 +330,7 @@ function Equipe() {
         )}
         <div className="pad rise" style={{ animationDelay: ".22s" }}>
           <p className="note jr-small">
-            {desk ? "Glisse une tâche d’une colonne à l’autre. " : vue === "tableau" ? "Appuie longuement sur une tâche pour la glisser d’une colonne à l’autre. " : ""}Quand une tâche qui a un coût passe en « {lists.find((l) => l.isDone)?.title ?? "Fait"} », le montant va dans les frais de l’écurie, partagé entre les chevaux. Les tâches avec une date apparaissent aussi dans le planning.
+            {vue !== "tableau" ? "" : desk ? "Glisse une tâche d’une colonne à l’autre (au doigt : appui long). " : "Appuie longuement sur une tâche pour la glisser d’une colonne à l’autre. "}Quand une tâche qui a un coût passe en « {lists.find((l) => l.isDone)?.title ?? "Fait"} », le montant va dans les frais de l’écurie, partagé entre les chevaux. Les tâches avec une date apparaissent aussi dans le planning.
           </p>
         </div>
         <div className="end" />

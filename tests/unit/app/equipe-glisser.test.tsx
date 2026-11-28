@@ -4,8 +4,9 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-// Téléphone : l'écran large ne répond jamais.
-window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia;
+// Téléphone par défaut : l'écran large ne répond pas. `large` simule l'iPad en paysage.
+let large = false;
+window.matchMedia = ((q: string) => ({ matches: large, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia;
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -223,5 +224,51 @@ describe("Équipe : glisser une tâche au doigt (I-043)", () => {
     await act(async () => carte().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse", pointerId: 2, clientX: 50, clientY: 50 })));
     await attendre(400);
     expect(document.querySelector(".jr-t.doigt")).toBeNull();
+  });
+});
+
+describe("Équipe : sur grand écran tactile (iPad en paysage)", () => {
+  beforeEach(async () => {
+    large = true;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    sousLeDoigt = null;
+    document.elementFromPoint = () => sousLeDoigt;
+    useSettingsStore.setState({ gerant: "Samuel" });
+    useUiStore.setState({ toast: null } as never);
+    useDataStore.setState({
+      taskLists: [
+        { id: "l-afaire", title: "À faire" },
+        { id: "l-encours", title: "En cours" },
+      ],
+      tasks: [tache()],
+      team: [],
+      sharedExpenses: [],
+    });
+    boite = document.createElement("div");
+    document.body.appendChild(boite);
+    racine = createRoot(boite);
+    await act(async () => racine.render(createElement(Page)));
+  });
+  afterEach(() => {
+    act(() => racine.unmount());
+    boite.remove();
+    document.body.innerHTML = "";
+    vi.useRealTimers();
+    large = false;
+  });
+
+  it("le texte d'aide parle de la souris et du doigt ; la carte reste glissable à la souris", () => {
+    expect(net(boite.textContent)).toContain("Glisse une tâche d’une colonne à l’autre (au doigt : appui long).");
+    expect(carte().getAttribute("draggable")).toBe("true");
+  });
+
+  it("appui long au doigt, glisser, lâcher : la tâche change de colonne", async () => {
+    await bas();
+    await attendre(350);
+    expect(document.querySelector(".jr-t.doigt")).toBeTruthy();
+    sousLeDoigt = colonne("l-encours").querySelector("h3");
+    await bouge(300, 60);
+    await haut(300, 60);
+    expect(taches()[0].listId).toBe("l-encours");
   });
 });
