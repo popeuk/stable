@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aRetirer, ajouterTache, ajouterVente, caViseDuMois, changerCible, cocher, objectifFait, objectifsDuMois, poserCa, recopier, retirer, teteDuMois, tenus, ventesDuMois } from "@/lib/domain/objectifs";
+import { aRetirer, ajouterTache, ajouterVente, caViseDuMois, changerCible, cocher, enMois, messageReprise, objectifFait, objectifsDuMois, poserCa, recopier, retirer, teteDuMois, tenus, ventesDuMois } from "@/lib/domain/objectifs";
 import type { Objectif, Participant, Seance, SeanceStatus } from "@/lib/domain/types";
 import { nettoyer } from "@/lib/domain/valider";
 
@@ -353,5 +353,55 @@ describe("teteDuMois : la ligne du bas", () => {
     expect([passe.sans, passe.pct, passe.petit, passe.bas, passe.lien]).toEqual([true, null, "réalisés, sans objectif", "Pas d’objectif ce mois-là", "Voir"]);
     expect(tete("2026-11", "2026-11-28").petit).toBe("réalisés sur 3000 €");
     expect(tete("2026-12", "2026-11-28").petit).toBe("réalisés sur 3000 €");
+  });
+});
+
+describe("enMois, messageReprise, pourcentage réel", () => {
+  const e = (n: number) => `${n} €`;
+  it("enMois : « ce mois-ci » seulement pour le mois en cours, sinon « en octobre » (l'année si ce n'est pas l'année en cours)", () => {
+    expect(enMois("2026-11", "2026-11")).toBe("ce mois-ci");
+    expect(enMois("2026-10", "2026-11")).toBe("en octobre");
+    expect(enMois("2026-12", "2026-11")).toBe("en décembre");
+    expect(enMois("2027-04", "2026-11")).toBe("en avril 2027");
+  });
+
+  it("messageReprise : le chiffre est dit à part, il ne compte pas parmi les objectifs ; singulier pour 1", () => {
+    expect(messageReprise({ n: 3, ca: 4000 }, e, "d’octobre")).toBe("2 objectifs repris d’octobre, chiffre de 4000 € repris.");
+    expect(messageReprise({ n: 2, ca: 4000 }, e, "d’octobre")).toBe("1 objectif repris d’octobre, chiffre de 4000 € repris.");
+    expect(messageReprise({ n: 2 }, e, "d’octobre")).toBe("2 objectifs repris d’octobre.");
+    expect(messageReprise({ n: 1, ca: 4000 }, e, "d’octobre")).toBe("Chiffre de 4000 € repris d’octobre.");
+  });
+
+  it("recopier rend le chiffre repris (copié, ou posé dans un « pas de chiffre »)", () => {
+    const list: Objectif[] = [
+      { id: "c", mois: "2026-10", kind: "ca", cible: 4000, sort: 0 },
+      { id: "v", mois: "2026-10", kind: "vente", prestationId: "cours", cible: 5, sort: 1 },
+    ];
+    expect(recopier(list, "2026-10", "2026-11", ["cours"], () => "n").ca).toBe(4000);
+    expect(recopier([...list, { id: "z", mois: "2026-11", kind: "ca", sort: 0 }], "2026-10", "2026-11", ["cours"], () => "n").ca).toBe(4000);
+    expect(recopier([list[1]], "2026-10", "2026-11", ["cours"], () => "n").ca).toBeUndefined();
+  });
+
+  it("teteDuMois : le pourcentage est le vrai (136 %), la barre reste à pleine largeur", () => {
+    const t = teteDuMois({ data: { objectifs: [{ id: "c", mois: "2026-11", kind: "ca", cible: 4000, sort: 0 }], seances: [] }, mois: "2026-11", depart: 0, fait: 5440, maintenant: new Date("2026-11-28T10:00:00"), eur: e });
+    expect([t.pct, t.barre]).toEqual([136, 100]);
+  });
+});
+
+describe("ajouterVente : deux ajouts de suite gardent des identifiants distincts", () => {
+  it("les deux ventes restent, même dans la même milliseconde", () => {
+    const a = ajouterVente([], "2026-11", "cours", 10);
+    const b = ajouterVente(a, "2026-11", "balade", 5);
+    expect(new Set(b.map((o) => o.id)).size).toBe(2);
+    expect(b).toHaveLength(2);
+  });
+});
+
+describe("teteDuMois : « ce mois-ci » seulement sur le mois en cours", () => {
+  const tete = (mois: string) => teteDuMois({ data: { objectifs: [{ id: "c", mois, kind: "ca", cible: 4000, sort: 0 }], seances: [] }, mois, depart: 0, fait: 100, maintenant: new Date("2026-11-28T10:00:00"), eur: (n) => `${n} €` });
+  it("un mois passé ou à venir ne dit jamais « ce mois-ci »", () => {
+    expect(tete("2026-11").bas).toBe("Encore 2 jours ce mois-ci");
+    expect(tete("2026-10").bas).toBe("Mois terminé");
+    expect(tete("2026-12").bas).toBe("31 jours ce mois-là");
   });
 });

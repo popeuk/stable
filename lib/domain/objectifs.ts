@@ -162,9 +162,9 @@ export function retirer(list: Objectif[], id: string): Objectif[] {
  * de la même prestation) est sauté, comme une vente dont la prestation
  * n'est plus active (`actives` : leurs identifiants ; comptée dans
  * `retirees`). Un « pas de chiffre » de `vers` prend le chiffre repris.
- * Garde la cible et le rang. Rend le nombre repris.
+ * Garde la cible et le rang. Rend le nombre repris (`n`, chiffre compris) et, s'il est repris, le chiffre (`ca`).
  */
-export function recopier(list: Objectif[], de: string, vers: string, actives: Iterable<string>, nouvelId: () => string = idParDefaut): { list: Objectif[]; n: number; retirees: number } {
+export function recopier(list: Objectif[], de: string, vers: string, actives: Iterable<string>, nouvelId: () => string = idParDefaut): { list: Objectif[]; n: number; retirees: number; ca?: number } {
   const ok = new Set(actives);
   const aCible = (o: Objectif) => typeof o.cible === "number" && o.cible > 0;
   const cle = (o: Objectif) => (o.kind === "ca" ? "ca" : `vente:${o.prestationId ?? ""}`);
@@ -194,7 +194,8 @@ export function recopier(list: Objectif[], de: string, vers: string, actives: It
   }
   const base = caVide ? list.map((o) => (o.id === caVide ? { ...o, cible: caRepris } : o)) : list;
   const n = neufs.length + (caVide ? 1 : 0);
-  return { list: n ? [...base, ...neufs] : list, n, retirees };
+  const ca = caVide ? caRepris : neufs.find((o) => o.kind === "ca")?.cible;
+  return { list: n ? [...base, ...neufs] : list, n, retirees, ...(ca !== undefined ? { ca } : {}) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -219,6 +220,38 @@ export interface TeteDuMois {
   lien: string;
   /** Rien de visé ce mois-là. */
   sans: boolean;
+}
+
+/** Le nom du mois : « novembre », « octobre ». */
+export function nomDuMois(mois: string): string {
+  const [an, m] = mois.split("-").map(Number);
+  return new Date(an, m - 1, 15).toLocaleDateString("fr-FR", { month: "long" });
+}
+
+/**
+ * Où situer un mois dans une phrase : « ce mois-ci » pour le mois en cours,
+ * sinon « en octobre » (« en avril 2027 » si ce n'est pas l'année en cours).
+ * `ceMois` : le mois en cours, AAAA-MM.
+ */
+export function enMois(mois: string, ceMois: string = periodKey(currentPeriod())): string {
+  if (mois === ceMois) return "ce mois-ci";
+  const an = mois.split("-")[0];
+  return `en ${nomDuMois(mois)}${an !== ceMois.split("-")[0] ? ` ${an}` : ""}`;
+}
+
+/** La ligne « Cette prestation a déjà un objectif … » : « ce mois-ci » ou « en octobre ». */
+export const dejaUnObjectif = (mois: string, ceMois?: string) => `déjà un objectif ${enMois(mois, ceMois)}`;
+
+/**
+ * Le message de « Reprendre les objectifs » : seuls les ventes et les tâches
+ * comptent comme objectifs (comme la tête) ; le chiffre d'affaires repris est
+ * dit à part. « 2 objectifs repris, chiffre de 4 000 € repris. »
+ */
+export function messageReprise(r: { n: number; ca?: number }, eur: (n: number) => string, deNom: string): string {
+  const autres = r.n - (r.ca !== undefined ? 1 : 0);
+  const chiffre = r.ca !== undefined ? `chiffre de ${eur(r.ca)} repris` : "";
+  if (autres <= 0) return `${chiffre.charAt(0).toUpperCase()}${chiffre.slice(1)} ${deNom}.`;
+  return `${autres} objectif${autres > 1 ? "s" : ""} repris ${deNom}${chiffre ? `, ${chiffre}` : ""}.`;
 }
 
 const tenusEnMots = (total: number) => `objectif${total > 1 ? "s" : ""} tenu${total > 1 ? "s" : ""}`;
@@ -248,7 +281,8 @@ export function teteDuMois(e: {
   const { tenus: t, total } = tenus(data, mois);
   const fait = Math.max(0, Math.round(e.fait));
   const sans = !(cible > 0) && total === 0;
-  const pct = cible > 0 ? Math.min(100, Math.round((fait / cible) * 100)) : total ? Math.round((t / total) * 100) : 0;
+  // Le vrai pourcentage (136 % si le réalisé dépasse la cible) ; seule la barre est plafonnée.
+  const pct = cible > 0 ? Math.round((fait / cible) * 100) : total ? Math.round((t / total) * 100) : 0;
   const peutFixer = mois >= ceMois;
   const fin = new Date(an, m, 0).getDate();
   const reste = fin - maintenant.getDate();
@@ -258,7 +292,7 @@ export function teteDuMois(e: {
     grand: cible > 0 || sans ? eur(fait) : `${t} sur ${total}`,
     petit: cible > 0 ? `réalisés sur ${eur(cible)}` : sans ? "réalisés, sans objectif" : tenusEnMots(total),
     pct: sans ? null : pct,
-    barre: pct,
+    barre: Math.max(0, Math.min(100, pct)),
     bas: cible > 0 && total ? `${t} sur ${total} ${tenusEnMots(total)}` : !(cible > 0) && total ? `${eur(fait)} réalisés` : sans ? (peutFixer ? "Pas encore d’objectif" : "Pas d’objectif ce mois-là") : quand,
     lien: sans && peutFixer ? "Fixer mon objectif" : "Voir",
     sans,

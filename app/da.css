@@ -273,11 +273,11 @@
 /* L'objectif du mois dans le vert (ObjectifDuMois du Clos) */
 .carnet .q5-carte.da-carte-verte { position: relative; overflow: hidden; padding: 18px 18px 16px; background: var(--vert-deep); box-shadow: 0 10px 24px -16px color-mix(in srgb, var(--vert-deep) 80%, transparent); color: #fff; }
 .carnet .q5-carte.da-carte-verte > h2 { font-size: 13px; font-weight: 650; letter-spacing: 0; color: var(--on-vert); }
-.carnet .q5-carte.da-carte-verte .q5-net { flex-wrap: nowrap; align-items: center; } /* comme la tête du Suivi (.da-ob-fig) : la pastille reste sur la ligne */
-.carnet .q5-carte.da-carte-verte .q5-net b { flex: none; font-size: 40px; font-weight: 800; line-height: 1; letter-spacing: -.035em; font-variation-settings: "wdth" 84; color: #fff; }
+.carnet .q5-carte.da-carte-verte .q5-net { flex-wrap: nowrap; align-items: center; gap: 6px; } /* comme la tête du Suivi (.da-ob-fig) : la pastille reste sur la ligne */
+.carnet .q5-carte.da-carte-verte .q5-net b { flex: none; font-size: clamp(28px, 8.6vw, 40px); font-weight: 800; line-height: 1; letter-spacing: -.035em; font-variation-settings: "wdth" 84; color: #fff; }
 .carnet .q5-carte.da-carte-verte .q5-net b.ko { color: var(--rose); }
-.carnet .q5-carte.da-carte-verte .q5-net small { min-width: 0; line-height: 1.2; font-size: 15px; font-weight: 600; color: var(--on-vert); }
-.carnet .q5-carte.da-carte-verte .q5-net em { flex: none; margin-left: auto; height: 28px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; background: var(--rose); color: var(--vert-deep); font-style: normal; font-size: 14px; font-weight: 780; }
+.carnet .q5-carte.da-carte-verte .q5-net small { min-width: 0; line-height: 1.2; font-size: clamp(11.5px, 3.4vw, 15px); font-weight: 600; white-space: nowrap; color: var(--on-vert); }
+.carnet .q5-carte.da-carte-verte .q5-net em { flex: none; margin-left: auto; height: 28px; padding: 0 7px; border-radius: 8px; display: inline-flex; align-items: center; background: var(--rose); color: var(--vert-deep); font-style: normal; font-size: 14px; font-weight: 780; }
 .carnet .q5-carte.da-carte-verte .q5-jauge { background: color-mix(in srgb, #fff 14%, transparent); }
 .carnet .q5-carte.da-carte-verte .q5-jauge span { background: var(--rose); transform-origin: left; animation: da-pousse 1.1s var(--da-ease) .15s backwards; }
 @keyframes da-pousse { from { transform: scaleX(0); } }
@@ -499,7 +499,7 @@
 .carnet .da-obj-ca { margin-top: 14px; padding: 18px 16px 16px; border-radius: var(--bloc-r); background: var(--vert); color: #fff; }
 .carnet .da-obj-fig b { display: block; font-size: clamp(40px, 12vw, 54px); font-weight: 760; line-height: 1; letter-spacing: -.04em; font-variation-settings: "wdth" 88; font-variant-numeric: tabular-nums; }
 .carnet .da-obj-fig small { display: block; margin-top: 4px; font-size: 14px; color: var(--on-vert); }
-.carnet .da-obj-barre { height: 12px; margin-top: 14px; border-radius: 6px; background: var(--rose); overflow: hidden; }
+.carnet .da-obj-barre { height: 12px; margin-top: 14px; border-radius: 6px; background: color-mix(in srgb, #fff 16%, transparent); overflow: hidden; } /* piste neutre : à 0, elle ne se lit pas comme pleine */
 .carnet .da-obj-barre i { display: block; height: 100%; background: #fff; transform-origin: left; animation: da-pousse 1.1s var(--da-ease) .15s backwards; }
 .carnet .da-obj-pied { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 12px; margin-top: 12px; }
 .carnet .da-obj-pied p { flex: 1 1 24ch; margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--on-vert); }
@@ -522,7 +522,7 @@
 .carnet .da-obj-pas button { width: 30px; height: 30px; border: 0; border-radius: 9px; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--line); font: inherit; font-size: 16px; line-height: 1; color: var(--ink); cursor: pointer; }
 .carnet .da-obj-pas button:disabled { opacity: .35; cursor: default; }
 .carnet .da-obj-pas em { min-width: 24px; font-style: normal; text-align: center; }
-.carnet .da-obj-vbarre { height: 8px; margin-top: 8px; border-radius: 4px; background: var(--rose); overflow: hidden; }
+.carnet .da-obj-vbarre { height: 8px; margin-top: 8px; border-radius: 4px; background: var(--line2); overflow: hidden; }
 .carnet .da-obj-vbarre i { display: block; height: 100%; background: var(--vert); transform-origin: left; animation: da-pousse .9s var(--da-ease) backwards; }
 .carnet .da-obj-s { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px; font-size: 13px; color: var(--ink2); }
 .carnet .da-obj-s .gagne { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--vert); }

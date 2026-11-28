@@ -107,7 +107,7 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     usePeriodStore.setState({ active: { year: 2026, month: 10 }, preset: "month" });
     await monter();
     const ca = carte().querySelector(".da-obj-ca")!;
-    expect(net(ca.querySelector(".da-obj-fig small")?.textContent)).toBe("réalisés ce mois-ci");
+    expect(net(ca.querySelector(".da-obj-fig small")?.textContent)).toBe("réalisés en octobre");
     expect(ca.querySelector(".da-obj-barre")).toBeNull();
     expect(bouton(ca, /^Fixer le chiffre du mois$/)).toBeTruthy();
   });
@@ -275,10 +275,10 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
       ],
     });
     await monter();
-    const b = bouton(carte(), /^Reprendre les objectifs d'octobre \(2\)$/);
+    const b = bouton(carte(), /^Reprendre les objectifs d'octobre \(1, plus le chiffre\)$/);
     expect(b).toBeTruthy();
     await clic(b);
-    expect(net(useUiStore.getState().toast?.html)).toBe("2 objectifs repris d'octobre.");
+    expect(net(useUiStore.getState().toast?.html)).toBe("1 objectif repris d'octobre, chiffre de 3 000 € repris.");
     const nov = objectifs().filter((o) => o.mois === "2026-11");
     expect(nov.map((o) => [o.kind, o.cible])).toEqual([
       ["ca", 3000],
@@ -308,6 +308,24 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     expect(bouton(carte(), /^Reprendre les objectifs/)).toBeUndefined();
     await act(async () => useDataStore.setState({ objectifs: [obj({ id: "v0", mois: "2026-10", prestationId: "pr-cours", cible: 12 }), obj({ id: "t1", kind: "tache", title: "Tondre" })] }));
     expect(bouton(carte(), /^Reprendre les objectifs/)).toBeUndefined();
+  });
+
+  it("une vente seule se reprend sans parler de chiffre ; le chiffre seul se reprend à part", async () => {
+    useDataStore.setState({ objectifs: [obj({ id: "v0", mois: "2026-10", prestationId: "pr-cours", cible: 12 }), obj({ id: "v2", mois: "2026-10", prestationId: "pr-balade", cible: 4, sort: 2 })] });
+    await monter();
+    await clic(bouton(carte(), /^Reprendre les objectifs d'octobre \(2\)$/));
+    expect(net(useUiStore.getState().toast?.html)).toBe("2 objectifs repris d'octobre.");
+    await act(async () => useDataStore.setState({ objectifs: [obj({ id: "c0", mois: "2026-10", kind: "ca", cible: 3000, sort: 0 })] }));
+    await clic(bouton(carte(), /^Reprendre le chiffre d'octobre$/));
+    expect(net(useUiStore.getState().toast?.html)).toBe("Chiffre de 3 000 € repris d'octobre.");
+  });
+
+  it("sur un autre mois, la feuille et le message de reprise disent le mois, pas « ce mois-ci »", async () => {
+    usePeriodStore.setState({ active: { year: 2026, month: 10 }, preset: "month" });
+    useDataStore.setState({ objectifs: [obj({ id: "v1", mois: "2026-10", prestationId: "pr-cours", cible: 10 }), obj({ id: "v2", mois: "2026-10", prestationId: "pr-balade", cible: 3, sort: 2 })] });
+    await monter();
+    await clic(bouton(carte(), /^Nouvel objectif$/));
+    expect(net(feuille()!.textContent)).toContain("Chaque prestation a déjà son objectif en octobre.");
   });
 
   it("le mois affiché est celui du Suivi : décembre a ses propres objectifs", async () => {

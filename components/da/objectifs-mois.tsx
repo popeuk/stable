@@ -10,7 +10,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { usePeriodStore } from "@/stores/period-store";
 import { useUiStore } from "@/stores/ui-store";
 import { monthBreakdown } from "@/lib/domain/ticket";
-import { aRetirer, caViseDuMois, changerCible, cocher, objectifFait, objectifsDuMois, poserCa, recopier, retirer, ventesDuMois } from "@/lib/domain/objectifs";
+import { aRetirer, caViseDuMois, changerCible, cocher, dejaUnObjectif, enMois, messageReprise, nomDuMois, objectifFait, objectifsDuMois, poserCa, recopier, retirer, ventesDuMois } from "@/lib/domain/objectifs";
 import type { Objectif } from "@/lib/domain/types";
 import { addMonths, periodKey } from "@/lib/utils/period";
 import { lireMontant, montantEnTexte, montantOuZero } from "@/lib/utils/montant";
@@ -24,10 +24,6 @@ import { lireMontant, montantEnTexte, montantOuZero } from "@/lib/utils/montant"
  */
 
 const pct = (a: number, b: number) => (b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0);
-const nomDuMois = (mois: string) => {
-  const [y, m] = mois.split("-").map(Number);
-  return new Date(y, m - 1, 15).toLocaleDateString("fr-FR", { month: "long" });
-};
 /** « de novembre », « d’octobre ». */
 const deNom = (nom: string) => `${/^[aeiouy]/i.test(nom) ? "d’" : "de "}${nom}`;
 const ecrire = (f: (list: Objectif[]) => Objectif[]) => useDataStore.setState((s) => ({ objectifs: f(s.objectifs ?? []) }));
@@ -79,21 +75,22 @@ export function ObjectifsMois() {
   // Ce que la reprise reprendrait vraiment : le chiffre posé, les ventes avec une cible d'une prestation active.
   const actives = new Set((data.prestations ?? []).filter((p) => p.active).map((p) => p.id));
   const caAvant = tout.some((o) => o.mois === avant && o.kind === "ca" && aCible(o)) ? 1 : 0;
-  const nAvant = caAvant + objectifsDuMois(data, avant).filter((o) => o.kind === "vente" && aCible(o) && actives.has(o.prestationId ?? "")).length;
+  // Comme la tête : le chiffre ne compte pas parmi les objectifs, il est dit à part.
+  const nAvant = objectifsDuMois(data, avant).filter((o) => o.kind === "vente" && aCible(o) && actives.has(o.prestationId ?? "")).length;
 
   const retirerAvecRetour = (o: Objectif, quoi: string) => {
     const partis = aRetirer(useDataStore.getState().objectifs ?? [], o.id);
     ecrire((l) => retirer(l, o.id));
     say(`Objectif retiré : <strong>${esc(quoi)}</strong>.`, () => {
       // Le bouton « Annuler » ferme le message juste après : le nouveau passe ensuite.
-      if (!remettre(partis)) setTimeout(() => say("Cette prestation a déjà un objectif ce mois-ci : il est gardé."), 0);
+      if (!remettre(partis)) setTimeout(() => say(`Cette prestation a ${dejaUnObjectif(mois)} : il est gardé.`), 0);
     });
   };
   const reprendre = () => {
     const r = recopier(useDataStore.getState().objectifs ?? [], avant, mois, actives);
     useDataStore.setState({ objectifs: r.list });
     const laisses = r.retirees ? ` ${r.retirees} prestation${r.retirees > 1 ? "s" : ""} retirée${r.retirees > 1 ? "s" : ""}, laissée${r.retirees > 1 ? "s" : ""} de côté.` : "";
-    say(`${r.n} objectif${r.n > 1 ? "s" : ""} repris ${esc(deNom(nomDuMois(avant)))}.${laisses}`);
+    say(`${esc(messageReprise(r, eur, deNom(nomDuMois(avant))))}${laisses}`);
   };
 
   return (
@@ -143,9 +140,9 @@ export function ObjectifsMois() {
         )}
       </div>
 
-      {moisVide && nAvant > 0 && (
+      {moisVide && nAvant + caAvant > 0 && (
         <button type="button" className="btn line da-obj-reprendre" onClick={reprendre}>
-          {`Reprendre les objectifs ${deNom(nomDuMois(avant))} (${nAvant})`}
+          {nAvant > 0 ? `Reprendre les objectifs ${deNom(nomDuMois(avant))} (${nAvant}${caAvant ? ", plus le chiffre" : ""})` : `Reprendre le chiffre ${deNom(nomDuMois(avant))}`}
         </button>
       )}
 
@@ -198,10 +195,10 @@ function ChiffreDuMois({ mois, fait, cible }: { mois: string; fait: number; cibl
     <div className="da-obj-ca">
       <div className="da-obj-fig">
         <b>{eur(fait)}</b>
-        <small>{cible > 0 ? `sur ${eur(cible)} visés` : "réalisés ce mois-ci"}</small>
+        <small>{cible > 0 ? `sur ${eur(cible)} visés` : `réalisés ${enMois(mois)}`}</small>
       </div>
       {cible > 0 && (
-        <div className="da-obj-barre" role="img" aria-label={`${pct(fait, cible)} % de l’objectif`}>
+        <div className="da-obj-barre" role="img" aria-label={`${Math.round((fait / cible) * 100)} % de l’objectif`}>
           <i style={{ width: `${pct(fait, cible)}%` }} />
         </div>
       )}

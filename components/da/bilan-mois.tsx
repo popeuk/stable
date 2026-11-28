@@ -7,7 +7,8 @@ import { useDataStore } from "@/stores/data-store";
 import { usePeriodStore } from "@/stores/period-store";
 import { bilanDuMois } from "@/lib/domain/bilan-mois";
 import { plannedRest } from "@/components/bs/goal-card";
-import { currentPeriod, samePeriod } from "@/lib/utils/period";
+import { enMois } from "@/lib/domain/objectifs";
+import { currentPeriod, periodKey, samePeriod } from "@/lib/utils/period";
 import { localToday } from "@/lib/utils/local-date";
 import { adresseClient } from "@/lib/adresse-client";
 import { ObjectifsMois } from "@/components/da/objectifs-mois";
@@ -137,7 +138,7 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
       {/* 4. Les clients */}
       {b.clients.length > 0 && (
         <section className="bm-carte" aria-label="Les clients">
-          <h3 className="bm-phrase">{b.clients.length > 3 ? `Tes 3 meilleurs clients rapportent ${b.partTop3} % de ce que rapportent tous tes clients.` : `${b.clients.length} client${b.clients.length > 1 ? "s" : ""} ce mois-ci.`}</h3>
+          <h3 className="bm-phrase">{b.clients.length > 3 ? `Tes 3 meilleurs clients rapportent ${b.partTop3} % de ce que rapportent tous tes clients.` : `${b.clients.length} client${b.clients.length > 1 ? "s" : ""} ${enMois(periodKey(active))}.`}</h3>
           <ul className="bm-clients">
             {b.clients.map((c, i) => (
               <li key={c.nom} className={i < 3 ? "top" : undefined}>
@@ -165,7 +166,7 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
         <section className="bm-carte" aria-label="Les chevaux">
           <h3 className="bm-phrase">
             {enPension.length === 0
-              ? `${b.chevaux.length} cheva${b.chevaux.length > 1 ? "ux" : "l"} à ta charge ce mois-ci.`
+              ? `${b.chevaux.length} cheva${b.chevaux.length > 1 ? "ux" : "l"} à ta charge ${enMois(periodKey(active))}.`
               : `${rentables} cheva${rentables > 1 ? "ux" : "l"} en pension sur ${enPension.length} rapporte${rentables > 1 ? "nt" : ""} plus qu’${rentables > 1 ? "ils ne coûtent" : "il ne coûte"}${aCharge ? ` ; ${aCharge} ${aCharge > 1 ? "sont" : "est"} à ta charge` : ""}.`}
           </h3>
           <div className="bm-chevaux">

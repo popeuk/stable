@@ -4,12 +4,12 @@ import { useState } from "react";
 import { FeuilleBas } from "@/components/bs/feuille-bas";
 import { Ic, Seg, Stepper, eurc } from "@/components/carnet/ui";
 import { useDataStore } from "@/stores/data-store";
-import { ajouterTache, ajouterVente } from "@/lib/domain/objectifs";
+import { ajouterTache, ajouterVente, enMois } from "@/lib/domain/objectifs";
 
 /**
  * La feuille « Nouvel objectif » du Suivi (reprise de NewObjectif, app du
  * Clos, components/ObjectifsLayer.tsx) : des ventes d'une prestation active
- * qui n'a pas encore d'objectif ce mois-ci, ou une tâche importante du mois.
+ * qui n'a pas encore d'objectif ce mois-là, ou une tâche importante du mois.
  * Écrit dans la liste `objectifs` (lib/domain/objectifs.ts).
  */
 export function FeuilleObjectif({ mois, onClose }: { mois: string; onClose: () => void }) {
@@ -45,7 +45,7 @@ export function FeuilleObjectif({ mois, onClose }: { mois: string; onClose: () =
         />
         {kind === "vente" ? (
           libres.length === 0 ? (
-            <p className="cl-hint">Chaque prestation a déjà son objectif ce mois-ci.</p>
+            <p className="cl-hint">Chaque prestation a déjà son objectif {enMois(mois)}.</p>
           ) : (
             <>
               <label className="field">
