@@ -32,10 +32,12 @@ const seance = (p: Partial<Seance>): Seance => ({
 let racine: Root;
 let boite: HTMLDivElement;
 const monter = async (nom: string) => {
+  qui = nom;
   const pid = () => st().people?.find((p) => p.name === nom)?.id ?? st().ensurePerson(nom, "cavalier");
   await act(async () => racine.render(createElement(SesPrix, { nom, pid })));
 };
-const champ = (label: string) => boite.querySelector<HTMLInputElement>(`input[aria-label="Prix propre, ${label}"]`)!;
+let qui = "Claire";
+const champ = (label: string) => boite.querySelector<HTMLInputElement>(`input[aria-label="Prix propre de ${qui} pour ${label}"]`)!;
 const ligne = (label: string) => champ(label).closest<HTMLElement>(".sp-ln")!;
 const sous = (label: string) => ligne(label).querySelector("small")?.textContent?.replace(/[\u00a0\u202f]/g, " ");
 const taper = async (label: string, v: string, fin: "blur" | "enter" = "blur") => {
@@ -77,7 +79,7 @@ describe("Fiche client : ses prix (28 novembre 2026)", () => {
     expect([...boite.querySelectorAll(".sp-t b")].map((b) => b.textContent)).toEqual(["Cours", "Carrière"]);
     expect(sous("Cours")).toBe("prix habituel");
     expect(champ("Cours").placeholder).toBe("25");
-    expect(champ("Carrière").placeholder).toBe(":");
+    expect(champ("Carrière").placeholder).toBe("");
     expect(boite.querySelector(".cl-auto")?.textContent).toBe("Laisse vide pour le prix habituel. Un prix propre compte dans tous ses cours, même collectifs.");
   });
 
@@ -128,6 +130,22 @@ describe("Fiche client : ses prix (28 novembre 2026)", () => {
     expect(champ("Cours").value).toBe("20");
     expect(propre()).toBe(20);
     expect(useUiStore.getState().toast).toBeNull();
+  });
+
+  it("le signe moins est avalé à la frappe : « -5 » pose 5", async () => {
+    await monter("Claire");
+    await taper("Cours", "-5");
+    expect(propre()).toBe(5);
+  });
+
+  it("deux saisies de suite, Annuler rend la précédente", async () => {
+    await monter("Claire");
+    await taper("Cours", "20");
+    await taper("Cours", "18");
+    expect(propre()).toBe(18);
+    await act(async () => useUiStore.getState().toast!.undo!());
+    expect(propre()).toBe(20);
+    expect(champ("Cours").value).toBe("20");
   });
 
   it("une saisie inchangée n'écrit rien et n'affiche rien", async () => {
