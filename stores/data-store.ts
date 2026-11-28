@@ -1305,9 +1305,11 @@ export const useDataStore = create<DataState>()(
           if (listId === doneList && task.cost && task.cost > 0 && !costExpenseId) {
             const now = new Date();
             const period = { year: now.getFullYear(), month: now.getMonth() + 1 };
-            costExpenseId = id("shared");
+            // Un id tiré de la tâche, pas au hasard : si deux téléphones la passent en
+            // « Fait » avant la synchro, la fusion (par id) n'en garde qu'un frais.
+            costExpenseId = `shared-tache-${task.id}`;
             sharedExpenses = [
-              ...sharedExpenses,
+              ...sharedExpenses.filter((e) => e.id !== costExpenseId),
               {
                 id: costExpenseId,
                 stableId: STABLE_ID,
