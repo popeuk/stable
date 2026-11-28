@@ -58,10 +58,14 @@ type Vue = "chevaux" | "clients";
 
 function Vues() {
   const router = useRouter();
-  const brut = useSearchParams().get("vue");
-  const [vue, setVue] = useState<Vue>(brut === "chevaux" ? "chevaux" : "clients");
+  // L'adresse fait foi : la vue la suit, quel que soit le chemin (onglet, lien du menu, Retour).
+  const deLAdresse: Vue = useSearchParams().get("vue") === "chevaux" ? "chevaux" : "clients";
+  // Le temps que l'adresse change, on montre déjà la vue touchée ; remis à zéro dès qu'elle bouge.
+  const [demandee, setDemandee] = useState<Vue | null>(null);
+  useEffect(() => setDemandee(null), [deLAdresse]);
+  const vue = demandee ?? deLAdresse;
   const choisir = (v: Vue) => {
-    setVue(v);
+    setDemandee(v);
     router.replace(`/chevaux?vue=${v}`, { scroll: false });
   };
   const bascule = (
