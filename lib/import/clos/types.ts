@@ -79,6 +79,8 @@ export interface ChevalClos {
   sort?: NombreClos;
   formule?: TexteClos;
   pension_prix?: NombreClos;
+  /** La dernière modification : pour un cheval inactif, sa date d'archive. */
+  updated_at?: TexteClos;
 }
 
 /** clos_client_chevaux. */

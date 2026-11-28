@@ -6,6 +6,7 @@ import type {
   HorseLink,
   LienRole,
   Participant,
+  Payment,
   PensionContrat,
   Person,
   Prestation,
@@ -25,8 +26,11 @@ import { buildDemoData } from "@/lib/data/demo-data";
 import { revenuesForSeance } from "@/lib/domain/seances";
 import { distribute } from "@/lib/domain/distribution";
 import { cleSouple } from "@/lib/domain/proprio";
-import { montantDuMois, pensionCourt } from "@/lib/domain/pensions-contrats";
-import { moisEntre } from "@/lib/domain/autopilot";
+import { ensurePensionsContrats, montantDuMois, pensionCourt } from "@/lib/domain/pensions-contrats";
+import { ensurePensions, moisDit, moisEntre, premierMoisARattraper } from "@/lib/domain/autopilot";
+import { ensureForfaits } from "@/lib/domain/forfaits";
+import { cleClient, moisPlus, notesParMois } from "@/lib/domain/billing";
+import { dateDepartPresumee, migrerSejours } from "@/lib/domain/presence";
 import { r2 } from "@/lib/utils/arrondi";
 import { POSTES_VERSION } from "@/lib/domain/postes-communs";
 import { contenuSauvegarde } from "@/lib/sauvegarde";
@@ -352,16 +356,25 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     const lib = texte(k.prestation) ?? texte(k.title) ?? "Séance";
     const parLibelle = prestations.find((p) => cleNom(p.label) === cleNom(lib));
     if (parLibelle) return parLibelle;
-    const neuve: Prestation = { id: idLibre(ID.prestation(`libelle-${slug(lib)}`)), label: lib, price: 0, active: true };
+    // Un identifiant numéroté, jamais tiré du titre (il peut porter un nom de client).
+    const neuve: Prestation = { id: idLibre(ID.prestation(`titre-${(c.repris.prestationsDesSeances ?? 0) + 1}`)), label: lib, price: 0, active: true };
     prestations.push(neuve);
     c.compter("prestationsDesSeances");
-    c.remarques.push(`Une prestation sans fiche au Clos a été créée depuis ses séances (${neuve.id}), à 0 € : à compléter.`);
     return neuve;
   }
 
   /* ---- Les clients ---- */
   const people: Person[] = [];
+  // Deux index : le nom exact sans casse ni espaces en trop (la règle du Clos, sameName), puis la clé souple (cleNom).
+  const parExact = new Map<string, Person>();
   const parCle = new Map<string, Person>();
+  /** Les noms exacts de chaque clé souple : deux noms distincts sous une même clé sont à signaler. */
+  const exactsDeCle = new Map<string, Set<string>>();
+  const garder = (m: Map<string, Person>, k: string, p: Person) => {
+    // Deux clients sous la même clé : le premier actif l'emporte.
+    const deja = m.get(k);
+    if (!deja || (!deja.active && p.active)) m.set(k, p);
+  };
   const personneDe = new Map<string, Person>(); // id du Clos vers personne
   for (const k of clients) {
     const name = texte(k.name);
@@ -377,10 +390,19 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     people.push(p);
     pris.add(p.id);
     personneDe.set(k.id, p);
-    // Deux clients au même nom (aux accents près) : le premier actif reçoit les séances.
-    const deja = parCle.get(cleNom(name));
-    if (!deja || (!deja.active && p.active)) parCle.set(cleNom(name), p);
+    garder(parExact, cleClient(name), p);
+    garder(parCle, cleNom(name), p);
+    const exacts = exactsDeCle.get(cleNom(name)) ?? new Set<string>();
+    exacts.add(cleClient(name));
+    exactsDeCle.set(cleNom(name), exacts);
   }
+  const presquePareils = [...exactsDeCle.values()].filter((x) => x.size > 1).length;
+  if (presquePareils)
+    c.remarques.push(
+      `${presquePareils} groupe${presquePareils > 1 ? "s" : ""} de clients du Clos aux noms presque pareils (accents, ponctuation) : un nom de séance écrit exactement pareil va à son client, un nom écrit autrement au premier client actif. À vérifier dans les fiches.`,
+    );
+  /** Le client d'un nom : le nom exact d'abord (sans casse ni espaces en trop), sinon la clé souple. */
+  const personneConnue = (nom: string) => parExact.get(cleClient(nom)) ?? parCle.get(cleNom(nom));
   for (const f of fiches) {
     const p = personneDe.get(f.client_id);
     if (!p) {
@@ -397,12 +419,12 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   }
   /** La personne d'un nom de séance ; créée si aucun client ne porte ce nom (le Clos fait pareil, ensureClients). */
   function personneDuNom(nom: string): Person {
-    const k = cleNom(nom);
-    const connue = parCle.get(k);
+    const connue = personneConnue(nom);
     if (connue) return connue;
     const p: Person = { id: idLibre(ID.client(`nom-${slug(nom)}`)), name: nom.trim().replace(/\s+/g, " "), role: "cavalier", active: true };
     people.push(p);
-    parCle.set(k, p);
+    parExact.set(cleClient(nom), p);
+    parCle.set(cleNom(nom), p);
     c.compter("clientsDesSeances");
     return p;
   }
@@ -410,6 +432,8 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   /* ---- Les chevaux ---- */
   const horses: Horse[] = [];
   const chevalDe = new Map<string, Horse>();
+  /** Le jour (heure de Paris) où un cheval inactif a été modifié pour la dernière fois au Clos : sa date d'archive. */
+  const archiveDe = new Map<string, string>();
   // La plus ancienne date connue de chaque cheval : sa date d'arrivée (le Clos n'en a pas).
   const premiere = new Map<string, string>();
   const vu = (chevalId: unknown, d: string | undefined) => {
@@ -449,6 +473,8 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     if (notes) horse.notes = notes;
     horses.push(horse);
     chevalDe.set(h.id, horse);
+    const archive = instant(h.updated_at);
+    if (horse.isArchived && archive) archiveDe.set(horse.id, heureDeParis(archive).slice(0, 10));
   }
   c.compter("horses", horses.length);
 
@@ -520,30 +546,11 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     pensions.push(pc);
   }
   c.compter("pensions", pensions.length);
-  // Les mois de chaque pension, de son début au mois en cours (le Clos les compte jusqu'à aujourd'hui).
-  const moisDe = (p: Pick<PensionContrat, "startDate" | "endDate">) => (p.startDate.slice(0, 7) > moisCourant ? [] : moisEntre(p.startDate.slice(0, 7), moisCourant).filter((mk) => pensionCourt(p, mk)));
-  // Le Clos compte le mois entier dès qu'une pension en couvre un jour ; l'app, au prorata des jours (règle gardée).
-  let auProrata = 0;
-  let ecartProrata = 0;
-  for (const p of pensions) {
-    let e = 0;
-    for (const mk of moisDe(p)) e += p.amount - (montantDuMois(p, mk)?.amount ?? 0);
-    if (e > 0.004) {
-      auProrata++;
-      ecartProrata += e;
-    }
-  }
-  if (auProrata) c.remarques.push(`${auProrata} pension(s) commencée(s) ou finie(s) en cours de mois : l'app compte ces mois au prorata des jours, le Clos en entier. Le chiffre d'affaires de Be Stable sera plus bas de ${r2(ecartProrata)} € au total sur ces mois.`);
-  for (const p of pensionsPerdues) {
-    const mois = moisDe(p);
-    if (mois.length) c.remarques.push(`Une pension sans cheval laissée de côté : le chiffre d'affaires de Be Stable sera plus bas de ${r2(p.amount)} € chaque mois qu'elle couvre (${mois.length} mois de ${mois[0]} à ${mois[mois.length - 1]}, ${r2(p.amount * mois.length)} € en tout).`);
-  }
-
   /* ---- Le rôle des clients : propriétaire s'il a un cheval ou une pension ---- */
   for (const p of people) {
     const proprio =
       horseLinks.some((l) => l.personId === p.id && l.role === "proprietaire") ||
-      horses.some((h) => h.ownerName && cleNom(h.ownerName) === cleNom(p.name)) ||
+      horses.some((h) => h.ownerName && personneConnue(h.ownerName) === p) ||
       // Une pension, même laissée de côté faute de cheval, dit qu'il en a un.
       pensionsClos.some((x) => typeof x.client_id === "string" && personneDe.get(x.client_id) === p);
     if (proprio) p.role = "proprietaire";
@@ -630,6 +637,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   c.compter("people", people.length);
 
   /* ---- Les catégories (rapprochées par nom, « Autre » créée au besoin) ---- */
+  let categoriesInconnues = 0;
   const parNom = (liste: Category[], nom: string) => liste.find((x) => cleNom(x.name) === cleNom(nom));
   function categorie(sens: "frais" | "recette", cle: string | undefined, avecCheval: boolean): string {
     const liste = sens === "frais" ? expenseCategories : revenueCategories;
@@ -642,10 +650,11 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
       liste.push(neuve);
       return neuve.id;
     }
-    if (k && k !== "autre") c.remarques.push(`Catégorie « ${k} » du Clos inconnue : rangée en « Autre ».`);
+    // Le texte de la clé n'est pas cité dans le rapport (texte libre) : il est compté.
+    if (k && k !== "autre") categoriesInconnues++;
     const autre = parNom(liste, "Autre");
     if (autre) return autre.id;
-    const neuve: Category = { id: `clos-cat-${sens}-autre`, name: "Autre" };
+    const neuve: Category = sens === "frais" ? { id: `clos-cat-${sens}-autre`, name: "Autre", isDirect: avecCheval } : { id: `clos-cat-${sens}-autre`, name: "Autre" };
     liste.push(neuve);
     return neuve.id;
   }
@@ -731,12 +740,14 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     revenues.push({ id, stableId: STABLE_ID, horseId: h?.id ?? "", categoryId, amount: montant, date, note: label, source: "manual", ...avecTva });
     c.compter("recettes");
   }
+  if (categoriesInconnues) c.remarques.push(`${categoriesInconnues} ${categoriesInconnues > 1 ? "frais ou recettes d'une catégorie inconnue au Clos : rangés" : "frais ou recette d'une catégorie inconnue au Clos : rangé"} en « Autre ».`);
   if (sportAValider) c.remarques.push(`${sportAValider} recette(s) « travail » ou « concours » rangée(s) en « Sport » : à valider.`);
   if (pensionSautee.size) c.remarques.push(`Une recette de pension notée à la main existe un mois où le cheval a aussi sa pension saisie : l'app ne postera pas la pension ce mois-là (${pensionSautee.size} mois concerné(s)). Au Clos, les deux comptaient.`);
   if (pensionEnPlus) c.remarques.push(`${pensionEnPlus} recette(s) de pension notée(s) à la main un mois où le cheval a plusieurs pensions saisies : elles s'ajoutent aux pensions postées par l'app, comme au Clos ; doublon possible, à vérifier.`);
 
   /* ---- Le carnet de soins (un soin payé a sa dépense liée) ---- */
   const careEvents: CareEvent[] = [];
+  let soinsInconnus = 0;
   for (const s of soins) {
     const h = chevalDe.get(s.cheval_id);
     const date = jour(s.date);
@@ -750,7 +761,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     }
     const k = texte(s.kind) ?? "soin";
     const kind = (SOINS.has(k) ? k : "soin") as CareKind;
-    if (k !== "autre" && !SOINS.has(k)) c.remarques.push(`Soin de type « ${k} » inconnu : repris en « Soin ».`);
+    if (k !== "autre" && !SOINS.has(k)) soinsInconnus++;
     const e: CareEvent = { id: ID.soin(s.id), stableId: STABLE_ID, horseId: h.id, kind, date };
     const note = texte(s.note);
     if (note) e.note = note;
@@ -768,11 +779,60 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     careEvents.push(e);
   }
   c.compter("careEvents", careEvents.length);
+  if (soinsInconnus) c.remarques.push(`${soinsInconnus} ${soinsInconnus > 1 ? "soins d'un type inconnu au Clos : repris" : "soin d'un type inconnu au Clos : repris"} en « Soin ».`);
+  const titres = c.repris.prestationsDesSeances ?? 0;
+  if (titres) c.remarques.push(`${titres} ${titres > 1 ? "prestations créées" : "prestation créée"} depuis des titres de séance, à 0 € : à compléter.`);
+
+  /* ---- Une pension sans fin sur un cheval archivé : arrêtée à son départ ---- */
+  // Sinon l'app la posterait chaque mois jusqu'à aujourd'hui. Le départ : la date d'archive au Clos,
+  // sinon celui que pose la migration des séjours (dateDepartPresumee : sa dernière ligne d'argent, sinon son arrivée).
+  let pensionsArretees = 0;
+  const avantPensions = { ...base, horses, revenues, directExpenses, sharedExpenses } as StableData;
+  for (const h of horses) {
+    if (!h.isArchived) continue;
+    const sansFin = pensions.filter((p) => p.horseId === h.id && p.endDate == null);
+    if (!sansFin.length) continue;
+    const presumee = dateDepartPresumee(avantPensions, h.id);
+    const archive = archiveDe.get(h.id);
+    let depart = archive && archive > presumee ? archive : presumee;
+    if (depart > aujourdhui) depart = aujourdhui;
+    for (const p of sansFin) if (p.startDate > depart) depart = p.startDate;
+    h.exitDate = depart;
+    for (const p of sansFin) p.endDate = depart;
+    pensionsArretees += sansFin.length;
+  }
+  if (pensionsArretees)
+    c.remarques.push(
+      `${pensionsArretees} ${pensionsArretees > 1 ? "pensions sans fin sur un cheval archivé au Clos : arrêtées" : "pension sans fin sur un cheval archivé au Clos : arrêtée"} au départ du cheval (sa date d'archive, sinon sa dernière ligne d'argent), pour que l'app ne ${pensionsArretees > 1 ? "les" : "la"} compte pas jusqu'à aujourd'hui. À corriger dans la fiche du cheval si la date est fausse.`,
+    );
+
+  // Les mois de chaque pension, de son début au mois en cours (le Clos les compte jusqu'à aujourd'hui).
+  const moisDe = (p: Pick<PensionContrat, "startDate" | "endDate">) => (p.startDate.slice(0, 7) > moisCourant ? [] : moisEntre(p.startDate.slice(0, 7), moisCourant).filter((mk) => pensionCourt(p, mk)));
+  // Le Clos compte le mois entier dès qu'une pension en couvre un jour ; l'app, au prorata des jours (règle gardée).
+  let auProrata = 0;
+  let ecartProrata = 0;
+  for (const p of pensions) {
+    let e = 0;
+    for (const mk of moisDe(p)) e += p.amount - (montantDuMois(p, mk)?.amount ?? 0);
+    if (e > 0.004) {
+      auProrata++;
+      ecartProrata += e;
+    }
+  }
+  if (auProrata) c.remarques.push(`${auProrata} pension(s) commencée(s) ou finie(s) en cours de mois : l'app compte ces mois au prorata des jours, le Clos en entier. Le chiffre d'affaires de Be Stable sera plus bas de ${r2(ecartProrata)} € au total sur ces mois.`);
+  for (const p of pensionsPerdues) {
+    const mois = moisDe(p);
+    if (mois.length) c.remarques.push(`Une pension sans cheval laissée de côté : le chiffre d'affaires de Be Stable sera plus bas de ${r2(p.amount)} € chaque mois qu'elle couvre (${mois.length} mois de ${mois[0]} à ${mois[mois.length - 1]}, ${r2(p.amount * mois.length)} € en tout).`);
+  }
+
 
   /* ---- Le tableau d'équipe ---- */
   const colonnes = [...listes].sort((a, b) => (nombre(a.sort) ?? 0) - (nombre(b.sort) ?? 0));
-  const taskLists: TaskList[] = colonnes.length
-    ? colonnes.map((l) => ({ id: ID.liste(l.id), title: texte(l.title) ?? "Colonne", ...(l.is_done ? { isDone: true } : {}) }))
+  // Les colonnes « à faire » d'abord, la colonne faite en dernier, quel que soit son `sort` :
+  // l'app range un rendez-vous sans cheval dans la première (noter-sheet).
+  const rangees = [...colonnes.filter((l) => !l.is_done), ...colonnes.filter((l) => l.is_done)];
+  const taskLists: TaskList[] = rangees.length
+    ? rangees.map((l) => ({ id: ID.liste(l.id), title: texte(l.title) ?? "Colonne", ...(l.is_done ? { isDone: true } : {}) }))
     : (base.taskLists ?? []);
   c.compter("taskLists", colonnes.length);
   const ouverte = taskLists.find((l) => !l.isDone) ?? taskLists[0];
@@ -882,6 +942,38 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   if (objectifsSansPlace) c.sansPlace.push({ table: "clos_objectifs", nombre: objectifsSansPlace });
   const demandes = lignes("clos_demandes", src.demandes as { id: string }[], (r) => [r.id]);
   if (demandes.length) c.sansPlace.push({ table: "clos_demandes", nombre: demandes.length });
+
+  /* ---- Les mois clos, comptés payés ---- */
+  // Ce que l'app écrirait si la gérante marquait chaque mois payé (addPayment) : un paiement par
+  // payeur et par mois avant le mois de la conversion, du montant que l'app lui compte ce mois-là
+  // (séances faites, pensions et forfaits postés par l'autopilote à l'ouverture, recettes notées).
+  const sim = migrerSejours(data as StableData);
+  const depuis = premierMoisARattraper(sim, aujourdhui, data.pensionsAu as string | undefined);
+  const postees = [
+    ...ensurePensions(sim, aujourdhui, [], depuis),
+    ...ensurePensionsContrats(sim, aujourdhui, [], depuis),
+    ...ensureForfaits(sim, aujourdhui, STABLE_ID, [], depuis),
+  ];
+  const apres: StableData = { ...sim, revenues: [...sim.revenues, ...postees] };
+  const dernierClos = moisPlus(moisCourant, -1);
+  const premierMoisArgent = apres.revenues.map((r) => r.date.slice(0, 7)).sort()[0];
+  const payments: Payment[] = [];
+  const at = maintenant.toISOString();
+  if (premierMoisArgent && premierMoisArgent <= dernierClos) {
+    for (const [mk, bills] of notesParMois(apres, premierMoisArgent, dernierClos)) {
+      bills.forEach((b, i) => {
+        if (b.orphan || b.due <= 0) return;
+        const p = people.find((x) => cleClient(x.name) === cleClient(b.payer));
+        payments.push({ id: `clos-paiements-${mk}-${p ? p.id : `payeur-${i + 1}`}`, payer: b.payer, month: mk, amount: r2(b.due), at });
+      });
+    }
+  }
+  data.payments = payments;
+  if (payments.length) {
+    c.compter("payments", payments.length);
+    const [y, m] = dernierClos.split("-").map(Number);
+    c.remarques.push(`Les mois jusqu'à ${moisDit(y, m)} ${y} sont comptés payés (${payments.length} paiement${payments.length > 1 ? "s notés" : " noté"}, sans moyen de paiement) : corrige un impayé à la main dans la fiche du client.`);
+  }
 
   const sauvegarde = contenuSauvegarde({ data, settings, versionDonnees: VERSION_DONNEES_IMPORT, versionReglages: VERSION_REGLAGES_IMPORT, quand: maintenant });
   return { sauvegarde, rapport: c.rapport() };

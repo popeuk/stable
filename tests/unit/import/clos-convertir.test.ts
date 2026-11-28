@@ -3,7 +3,9 @@ import { convertirClos, ecurieNeuve, nombre, VERSION_DONNEES_IMPORT, VERSION_REG
 import { lireSauvegarde } from "@/lib/domain/valider";
 import type { StableData } from "@/lib/domain/types";
 import { ensurePensionsContrats } from "@/lib/domain/pensions-contrats";
-import { premierMoisARattraper } from "@/lib/domain/autopilot";
+import { ensurePensions, premierMoisARattraper } from "@/lib/domain/autopilot";
+import { ensureForfaits } from "@/lib/domain/forfaits";
+import { clientDues } from "@/lib/domain/clients-dus";
 import { monthBreakdown } from "@/lib/domain/ticket";
 import { IDS, JEU, NOW } from "./clos-jeu";
 
@@ -23,6 +25,15 @@ const reglages = (s: unknown) => (s as Sauvegarde)["be-stable-settings"].state;
 const estClient = (p: { name: string }) => typeof p.name === "string";
 const d = donnees(convertirClos(JEU, NOW).sauvegarde);
 const personne = (nom: string) => d.people!.find((p) => p.name === nom)!;
+/** La reprise dans l'app, puis l'autopilote comme à l'ouverture (runAutopilot) le jour `today`. */
+function reprendre(sauvegarde: unknown, today: string): StableData {
+  const lu = lireSauvegarde(JSON.stringify(sauvegarde), { donnees: VERSION_DONNEES, reglages: VERSION_REGLAGES });
+  if (!lu.ok) throw new Error(lu.raison);
+  const r = migrerDonnees(lu.data, lu.versionDonnees) as StableData & { pensionsAu?: string };
+  const depuis = premierMoisARattraper(r, today, r.pensionsAu);
+  const postees = [...ensurePensions(r, today, [], depuis), ...ensurePensionsContrats(r, today, [], depuis), ...ensureForfaits(r, today, "demo-stable", [], depuis)];
+  return { ...r, revenues: [...r.revenues, ...postees] };
+}
 
 describe("convertir le Clos en une sauvegarde Be Stable", () => {
   it("reprend chaque table au bon endroit", () => {
@@ -304,7 +315,7 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     // De même pour deux prestations sans fiche nommées pareil à la ponctuation près.
     const sansFiche = (id: string, lib: string) => ({ ...JEU.cours[0], id, prestation_id: null, prestation: lib, title: lib, clients: [] });
     const y = donnees(convertirClos({ ...JEU, cours: [...JEU.cours, sansFiche("p-a", "Poney-club"), sansFiche("p-b", "Poney club")] }, NOW).sauvegarde);
-    expect(y.prestations!.filter((p) => p.label.startsWith("Poney")).map((p) => p.id)).toEqual(["clos-prestations-libelle-poney-club", "clos-prestations-libelle-poney-club-2"]);
+    expect(y.prestations!.filter((p) => p.label.startsWith("Poney")).map((p) => p.id)).toEqual(["clos-prestations-titre-1", "clos-prestations-titre-2"]);
   });
 
   it("compte la pension dont le payeur est inconnu", () => {
@@ -331,5 +342,100 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     expect(monthBreakdown(apres, { year: 2026, month: 11 }).revenue).toBeCloseTo(815, 2);
     // Septembre : Tempête seule, 420 €, postée par le rattrapage depuis pensionsAu.
     expect(monthBreakdown(apres, { year: 2026, month: 9 }).revenue).toBeCloseTo(420, 2);
+  });
+
+  it("après la reprise, les mois clos sont payés et le mois en cours reste dû", () => {
+    const { sauvegarde, rapport } = convertirClos(JEU, NOW);
+    const apres = reprendre(sauvegarde, "2026-11-28");
+    const dus = clientDues(apres, { year: 2026, month: 11 });
+    // Aucun impayé d'un mois d'avant novembre.
+    expect(dus.filter((x) => x.anciens.length)).toEqual([]);
+    // Novembre reste à payer : Anaïs, sa pension de Tempête (420) et son cours du 18 (35).
+    expect(dus.find((x) => x.name === "Anaïs Perrin")).toMatchObject({ dueMois: 455, due: 455 });
+    // Les paiements : ce que l'app écrit quand la gérante marque le mois payé (addPayment), sans moyen dit.
+    const anais = personne("Anaïs Perrin");
+    expect(donnees(sauvegarde).payments).toEqual([
+      { id: `clos-paiements-2026-09-${anais.id}`, payer: "Anaïs Perrin", month: "2026-09", amount: 420, at: NOW.toISOString() },
+      { id: `clos-paiements-2026-10-${anais.id}`, payer: "Anaïs Perrin", month: "2026-10", amount: 420, at: NOW.toISOString() },
+    ]);
+    expect(rapport.repris.payments).toBe(2);
+    expect(rapport.remarques).toContain("Les mois jusqu'à octobre 2026 sont comptés payés (2 paiements notés, sans moyen de paiement) : corrige un impayé à la main dans la fiche du client.");
+  });
+
+  it("rapproche d'abord le nom exact : « Léa M » et « Lea M. » gardent chacun leurs séances", () => {
+    const LEA1 = "a1111111-0000-4000-8000-000000000011";
+    const LEA2 = "a1111111-0000-4000-8000-000000000012";
+    const jeu = {
+      ...JEU,
+      clients: [...JEU.clients, { id: LEA1, name: "Léa M", active: true }, { id: LEA2, name: "Lea M.", active: true }],
+      cours: [
+        ...JEU.cours,
+        { ...JEU.cours[0], id: "e5555555-0000-4000-8000-000000000081", clients: ["Lea M."], status: "done" },
+        { ...JEU.cours[0], id: "e5555555-0000-4000-8000-000000000082", clients: ["léa m"], status: "done" },
+      ],
+    };
+    const { sauvegarde, rapport } = convertirClos(jeu, NOW);
+    const x = donnees(sauvegarde);
+    const de = (id: string) => x.seances!.find((s) => s.id === `clos-cours-${id}`)!.participants.map((p) => p.personId);
+    expect(de("e5555555-0000-4000-8000-000000000081")).toEqual([`clos-clients-${LEA2}`]);
+    expect(de("e5555555-0000-4000-8000-000000000082")).toEqual([`clos-clients-${LEA1}`]);
+    expect(rapport.remarques).toContain("1 groupe de clients du Clos aux noms presque pareils (accents, ponctuation) : un nom de séance écrit exactement pareil va à son client, un nom écrit autrement au premier client actif. À vérifier dans les fiches.");
+    expect(rapport.remarques.join(" ")).not.toMatch(/L[ée]a/);
+  });
+
+  it("arrête une pension sans fin à la date d'archive du cheval inactif", () => {
+    const chevaux = JEU.chevaux.map((h) => (h.id === IDS.PIROUETTE ? { ...h, active: false, updated_at: "2026-10-20T08:00:00Z" } : h));
+    const { sauvegarde, rapport } = convertirClos({ ...JEU, chevaux }, NOW);
+    const x = donnees(sauvegarde);
+    const pirouette = x.horses.find((h) => h.id === `clos-chevaux-${IDS.PIROUETTE}`)!;
+    expect(pirouette).toMatchObject({ isArchived: true, exitDate: "2026-10-20" });
+    expect(x.pensions!.find((p) => p.horseId === pirouette.id)!.endDate).toBe("2026-10-20");
+    // Après la reprise, l'app ne la poste plus en novembre.
+    const apres = reprendre(sauvegarde, "2026-11-28");
+    expect(apres.revenues.filter((r) => r.horseId === pirouette.id && r.pensionId).map((r) => r.date.slice(0, 7))).toEqual(["2026-10"]);
+    expect(rapport.remarques).toContain("1 pension sans fin sur un cheval archivé au Clos : arrêtée au départ du cheval (sa date d'archive, sinon sa dernière ligne d'argent), pour que l'app ne la compte pas jusqu'à aujourd'hui. À corriger dans la fiche du cheval si la date est fausse.");
+  });
+
+  it("sans date d'archive, arrête la pension au départ que pose la migration des séjours", () => {
+    const chevaux = JEU.chevaux.map((h) => (h.id === IDS.TEMPETE ? { ...h, active: false } : h));
+    const x = donnees(convertirClos({ ...JEU, chevaux }, NOW).sauvegarde);
+    const tempete = `clos-chevaux-${IDS.TEMPETE}`;
+    // Sa dernière ligne d'argent : la ferrure du 10 novembre (dateDepartPresumee).
+    expect(x.pensions!.find((p) => p.horseId === tempete)!.endDate).toBe("2026-11-10");
+    expect(x.horses.find((h) => h.id === tempete)!.exitDate).toBe("2026-11-10");
+  });
+
+  it("le rapport ne cite ni titre de séance, ni catégorie ni soin inconnus : des comptes", () => {
+    const jeu = {
+      ...JEU,
+      cours: [...JEU.cours, { ...JEU.cours[0], id: "p-hugo", prestation_id: null, prestation: null, title: "Leçon de Hugo", clients: [] }],
+      mouvements: [...JEU.mouvements, { id: "m-inconnu", date: "2026-11-03", sens: "frais", categorie: "cadeau-romain", label: null, montant: 10, cheval_id: null, mensuel: false, fin: null, tva: null }],
+      soins: [...JEU.soins, { id: "s-inconnu", cheval_id: IDS.TEMPETE, kind: "massage-anais", date: "2026-11-11", note: null, montant: null }],
+    };
+    const { sauvegarde, rapport } = convertirClos(jeu, NOW);
+    expect(donnees(sauvegarde).prestations!.find((p) => p.label === "Leçon de Hugo")!.id).toBe("clos-prestations-titre-1");
+    const texte = rapport.remarques.join(" ");
+    expect(texte).not.toMatch(/hugo|romain|anais/i);
+    expect(rapport.remarques).toContain("1 prestation créée depuis des titres de séance, à 0 € : à compléter.");
+    expect(rapport.remarques).toContain("1 frais ou recette d'une catégorie inconnue au Clos : rangé en « Autre ».");
+    expect(rapport.remarques).toContain("1 soin d'un type inconnu au Clos : repris en « Soin ».");
+  });
+
+  it("la catégorie « Autre » des frais dit si elle va sur un cheval", () => {
+    const frais = (cheval_id: string | null) => ({ ...JEU, mouvements: [{ id: "m-autre", date: "2026-11-03", sens: "frais", categorie: "autre", label: "Divers", montant: 10, cheval_id, mensuel: false, fin: null, tva: null }] });
+    const autre = (jeu: typeof JEU) => donnees(convertirClos(jeu, NOW).sauvegarde).expenseCategories.find((c) => c.name === "Autre")!;
+    expect(autre(frais(IDS.TEMPETE))).toMatchObject({ isDirect: true });
+    expect(autre(frais(null))).toMatchObject({ isDirect: false });
+  });
+
+  it("garde les colonnes « à faire » d'abord, la colonne faite en dernier", () => {
+    const listes = [
+      { id: "l-fait", title: "Fait", sort: 0, is_done: true },
+      { id: "l-afaire", title: "À faire", sort: 1, is_done: false },
+      { id: "l-encours", title: "En cours", sort: 2, is_done: false },
+    ];
+    const x = donnees(convertirClos({ ...JEU, listes }, NOW).sauvegarde);
+    // Un rendez-vous sans cheval va dans la première colonne (noter-sheet) : jamais dans « Fait ».
+    expect(x.taskLists!.map((l) => l.title)).toEqual(["À faire", "En cours", "Fait"]);
   });
 });
