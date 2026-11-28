@@ -67,7 +67,8 @@ export function payeurDe(p: PensionContrat, data: Pick<StableData, "horses" | "p
 }
 
 /**
- * Les recettes de pension manquantes, de `depuis` (AAAA-MM) au mois en cours.
+ * Les recettes de pension manquantes, de `depuis` (AAAA-MM), ou du début
+ * d'une pension s'il est plus ancien, au mois en cours.
  * Une pension déjà postée pour un mois ne l'est pas deux fois ; une ligne
  * supprimée par le gérant (dismissed) ne revient pas. Le mois de la
  * bascule, si le cheval a déjà une recette de pension sans contrat ce mois-là
@@ -80,7 +81,8 @@ export function ensurePensionsContrats(
   dismissed: string[] = [],
   depuis?: string,
 ): Revenue[] {
-  const contrats = (data.pensions ?? []).filter((p) => p.amount > 0);
+  // Une pension dont le cheval n'existe plus ne poste rien.
+  const contrats = (data.pensions ?? []).filter((p) => p.amount > 0 && data.horses.some((h) => h.id === p.horseId));
   if (!contrats.length) return [];
   const cat = data.revenueCategories.find((c) => c.name.toLowerCase() === "pension");
   if (!cat) return [];
@@ -91,9 +93,12 @@ export function ensurePensionsContrats(
   for (const p of contrats) parCheval.set(p.horseId, (parCheval.get(p.horseId) ?? 0) + 1);
 
   const out: Revenue[] = [];
-  for (const mk of moisEntre(depuis, today.slice(0, 7))) {
+  // Une pension commencée avant `depuis` rattrape ses mois depuis son début (24 au plus).
+  const cur = today.slice(0, 7);
+  const debut = contrats.reduce((m, p) => (p.startDate.slice(0, 7) < m ? p.startDate.slice(0, 7) : m), depuis ?? cur);
+  for (const mk of moisEntre(debut, cur)) {
     for (const p of contrats) {
-      if (!pensionCourt(p, mk) || (mk === today.slice(0, 7) && p.startDate > today)) continue;
+      if (!pensionCourt(p, mk) || (mk === cur && p.startDate > today)) continue;
       if (postees.has(`${p.id}|${mk}`)) continue;
       if (parCheval.get(p.horseId) === 1 && anciennes.has(`${p.horseId}|${mk}`)) continue;
       const rid = pensionContratRevenueId(p.id, mk);

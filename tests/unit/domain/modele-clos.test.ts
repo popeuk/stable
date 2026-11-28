@@ -86,7 +86,8 @@ describe("pensions saisies", () => {
       ["2026-11-01", 160, "Margot", 20],
     ]);
     expect(ensurePensionsContrats({ ...d, revenues: r }, "2026-11-20", [], "2026-09")).toEqual([]);
-    expect(ensurePensionsContrats(d, "2026-11-20", [pensionContratRevenueId("pe1", "2026-10")], "2026-10").map((x) => x.date)).toEqual(["2026-11-01"]);
+    // La ligne d'octobre supprimée ne revient pas ; septembre se rattrape depuis le début de la pension (28 nov.).
+    expect(ensurePensionsContrats(d, "2026-11-20", [pensionContratRevenueId("pe1", "2026-10")], "2026-10").map((x) => x.date)).toEqual(["2026-09-15", "2026-11-01"]);
   });
   it("sans payeur, c'est le propriétaire du cheval qui paie", () => {
     const r = ensurePensionsContrats(base({ pensions: [{ ...p, personId: undefined, startDate: "2026-11-01" }] }), "2026-11-20");

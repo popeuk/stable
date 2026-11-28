@@ -46,6 +46,7 @@ import { addDays as addDaysIso, diffDays } from "@/lib/domain/care";
 import { localToday } from "@/lib/utils/local-date";
 import { prosDeLEquipe } from "@/lib/domain/pros";
 import { avecProprio, changerProprio, nomConnu, renommerClient, retirerClient } from "@/lib/domain/proprio";
+import { cleClient } from "@/lib/domain/billing";
 import { arreterRecurrentes, migrerSejours, presentDans } from "@/lib/domain/presence";
 import { corrigerRecurrente } from "@/lib/domain/corriger";
 import { avecSejours, changerArrivee, changerInfosSejour, compteDepuis, debutCompte, partirLe, revenirLe, sejours, type InfosEntree, type InfosSortie } from "@/lib/domain/sejours";
@@ -217,13 +218,15 @@ interface DataState extends StableData {
   updatePrestation: (id: string, patch: Partial<Omit<Prestation, "id">>) => void;
   /** Lien d'une personne à un cheval : propriétaire, demi-pension, cavalier ; nul pour le retirer (lib/domain/liens). */
   setLien: (personId: string, horseId: string, role: LienRole | null) => void;
+  /** Relie un client à un cheval comme setLien ; « proprietaire » passe par setOwner (la fiche cheval dit pareil), le quitter retire ownerName. */
+  relierCheval: (personId: string, horseId: string, role: LienRole | null) => void;
   /** Le prix propre d'un client pour une prestation ; nul pour revenir au prix de la prestation. */
   setPrixClient: (personId: string, prestationId: string, price: number | null) => void;
   /** Une pension saisie (lib/domain/pensions-contrats). Rend son id. */
   addPensionContrat: (p: Omit<PensionContrat, "id">, today: string) => string;
   updatePensionContrat: (id: string, patch: Partial<Omit<PensionContrat, "id">>, today: string) => void;
-  /** Arrête une pension le jour `fin` (elle reste dans l'historique). */
-  arreterPensionContrat: (id: string, fin: string) => void;
+  /** Arrête une pension le jour `fin` (elle reste dans l'historique) ; le facturé ne bouge pas, le dernier mois se compte au prorata. */
+  arreterPensionContrat: (id: string, fin: string, today: string) => void;
   /** Supprime une pension et ses recettes à venir (les mois passés restent). */
   retirerPensionContrat: (id: string, today: string) => void;
   /** Retire une prestation jamais utilisée ; sinon la met en pause (l'historique reste). */
@@ -444,7 +447,7 @@ export const useDataStore = create<DataState>()(
         }
       },
 
-      archiveHorse: (horseId, date, infos) =>
+      archiveHorse: (horseId, date, infos) => {
         set((s) => {
           const horse = s.horses.find((h) => h.id === horseId);
           if (!horse) return s;
@@ -458,7 +461,12 @@ export const useDataStore = create<DataState>()(
             horses: s.horses.map((h) => (h.id === horseId ? next : h)),
             ...(retirer ? { revenues: s.revenues.filter((r) => r.id !== rid) } : {}),
           };
-        }),
+        });
+        // Ses pensions saisies en cours s'arrêtent à sa sortie.
+        const s = get();
+        const fin = s.horses.find((h) => h.id === horseId)?.exitDate ?? date ?? localToday();
+        for (const p of s.pensions ?? []) if (p.horseId === horseId && (p.endDate == null || p.endDate > fin)) get().arreterPensionContrat(p.id, fin, localToday());
+      },
 
       restoreHorse: (horseId, date, infos) => {
         const today = localToday();
@@ -476,6 +484,8 @@ export const useDataStore = create<DataState>()(
         set((s) => ({
           horses: s.horses.filter((h) => h.id !== horseId),
           revenues: s.revenues.filter((r) => r.horseId !== horseId),
+          pensions: (s.pensions ?? []).filter((p) => p.horseId !== horseId),
+          horseLinks: (s.horseLinks ?? []).filter((l) => l.horseId !== horseId),
           directExpenses: s.directExpenses.filter((e) => e.horseId !== horseId),
           sharedExpenses: s.sharedExpenses.map((se) => ({
             ...se,
@@ -488,7 +498,7 @@ export const useDataStore = create<DataState>()(
         set((s) => ({
           revenues: s.revenues.filter((r) => r.id !== rid),
           // Une pension auto-postée supprimée ne revient jamais.
-          autopilotDismissed: rid.startsWith("rev-pension-") || rid.startsWith("rev-forfait-")
+          autopilotDismissed: /^rev-(pension|forfait|pc)-/.test(rid)
             ? [...(s.autopilotDismissed ?? []), rid]
             : s.autopilotDismissed,
         }));
@@ -946,10 +956,13 @@ export const useDataStore = create<DataState>()(
       },
 
       deletePerson: (pid) =>
-        set((s) => {
-          const r = retirerClient(s, pid, localToday(), () => id("pers"));
-          return r;
-        }),
+        set((s) => ({
+          ...retirerClient(s, pid, localToday(), () => id("pers")),
+          // Ses liens et prix s'en vont ; ses pensions restent sur le cheval, sans payeur (le propriétaire paie).
+          horseLinks: (s.horseLinks ?? []).filter((l) => l.personId !== pid),
+          prixClients: (s.prixClients ?? []).filter((p) => p.personId !== pid),
+          pensions: (s.pensions ?? []).map((p) => (p.personId === pid ? (({ personId: _, ...r }) => r)(p) : p)),
+        })),
 
       addPrestation: (p) => {
         const pid = id("prest");
@@ -959,6 +972,17 @@ export const useDataStore = create<DataState>()(
       updatePrestation: (pid, patch) => set((s) => ({ prestations: (s.prestations ?? []).map((p) => (p.id === pid ? { ...p, ...patch } : p)) })),
 
       setLien: (personId, horseId, role) => set((s) => ({ horseLinks: avecLien(s.horseLinks, personId, horseId, role) })),
+
+      relierCheval: (personId, horseId, role) => {
+        const s = get();
+        const nom = (s.people ?? []).find((p) => p.id === personId)?.name;
+        const h = s.horses.find((x) => x.id === horseId);
+        if (!nom || !h) return;
+        const proprio = role === "proprietaire";
+        if (proprio !== (cleClient(h.ownerName ?? "") === cleClient(nom))) get().setOwner(horseId, proprio ? nom : null);
+        // Le propriétaire se lit dans ownerName : aucun lien « proprietaire » noté ne le contredit.
+        set((st) => ({ horseLinks: avecLien((st.horseLinks ?? []).filter((l) => !(proprio && l.horseId === horseId && l.role === "proprietaire")), personId, horseId, proprio ? null : role) }));
+      },
 
       setPrixClient: (personId, prestationId, price) =>
         set((s) => {
@@ -997,12 +1021,17 @@ export const useDataStore = create<DataState>()(
         get().runAutopilot(today);
       },
 
-      arreterPensionContrat: (pid, fin) =>
-        set((s) => ({
-          pensions: (s.pensions ?? []).map((p) => (p.id === pid ? { ...p, endDate: fin } : p)),
-          // Une recette postée au-delà de la fin disparaît (le mois de la fin se refera au prorata).
-          revenues: s.revenues.filter((r) => !(r.pensionId === pid && r.date.slice(0, 7) >= fin.slice(0, 7))),
-        })),
+      arreterPensionContrat: (pid, fin, today) => {
+        set((s) => {
+          const pris = recettesFacturees(s.invoices);
+          return {
+            pensions: (s.pensions ?? []).map((p) => (p.id === pid ? { ...p, endDate: fin } : p)),
+            // Une recette non facturée du mois de la fin ou après disparaît ; le mois de la fin se refait au prorata.
+            revenues: s.revenues.filter((r) => !(r.pensionId === pid && r.date.slice(0, 7) >= fin.slice(0, 7) && !pris.has(r.id))),
+          };
+        });
+        get().runAutopilot(today);
+      },
 
       retirerPensionContrat: (pid, today) =>
         set((s) => ({
