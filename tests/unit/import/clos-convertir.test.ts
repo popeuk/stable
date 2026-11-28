@@ -278,7 +278,7 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     const lu = lireSauvegarde(JSON.stringify(sauvegarde), { donnees: VERSION_DONNEES, reglages: VERSION_REGLAGES });
     expect(lu.ok).toBe(true);
     if (!lu.ok) return;
-    expect(lu.versionDonnees).toBe(6);
+    expect(lu.versionDonnees).toBe(7);
     expect(lu.versionReglages).toBe(8);
     expect(lu.settings).toEqual({ capacity: 14 });
     const repris = migrerDonnees(lu.data, lu.versionDonnees) as StableData & { pensionsAu?: string };

@@ -17,7 +17,7 @@ import type { StableData } from "@/lib/domain/types";
 /** Les listes sans lesquelles aucun écran ne s'affiche. */
 const LISTES_ESSENTIELLES = ["horses", "revenues", "directExpenses", "sharedExpenses", "revenueCategories", "expenseCategories"] as const;
 /** Les autres listes, facultatives. */
-const LISTES = ["recurringExpenses", "recurringRevenues", "careEvents", "rhythms", "services", "team", "pros", "people", "prestations", "seances", "taskLists", "tasks", "actions", "payments", "invoices", "horseLinks", "pensions", "prixClients"] as const;
+const LISTES = ["recurringExpenses", "recurringRevenues", "careEvents", "rhythms", "services", "team", "pros", "people", "prestations", "seances", "taskLists", "tasks", "actions", "payments", "invoices", "horseLinks", "pensions", "prixClients", "objectifs"] as const;
 /** Les fiches (objets simples), facultatives. */
 const FICHES = ["tariffs", "billing", "holding", "invoiceSeq"] as const;
 
@@ -50,6 +50,7 @@ const NOMS: Record<string, string> = {
   horseLinks: "les liens entre clients et chevaux",
   pensions: "les pensions",
   prixClients: "les prix des clients",
+  objectifs: "les objectifs du mois",
 };
 
 /** Les listes dont les lignes n'ont pas d'identifiant propre. */
@@ -96,6 +97,8 @@ function ligneLisible(liste: string, x: unknown): boolean {
       return typeof x.horseId === "string" && estNombre(x.amount) && estJour(x.startDate);
     case "prixClients":
       return typeof x.personId === "string" && typeof x.prestationId === "string" && estNombre(x.price);
+    case "objectifs":
+      return typeof x.mois === "string" && /^\d{4}-\d{2}$/.test(x.mois) && ["ca", "vente", "tache"].includes(x.kind as string);
     case "invoices":
       return typeof x.number === "string" && Array.isArray(x.lines) && Array.isArray(x.revenueIds ?? []);
     default:

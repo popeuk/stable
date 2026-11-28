@@ -317,7 +317,7 @@ const stockageSur: PersistStorage<unknown> = {
 };
 
 /** La version des données de l'app (persist, et le fichier de sauvegarde). */
-export const VERSION_DONNEES = 6;
+export const VERSION_DONNEES = 7;
 
 /**
  * Les données d'une version d'avant, mises à la version d'aujourd'hui. Sert
@@ -333,6 +333,7 @@ export function migrerDonnees(old: unknown, v: number): StableData {
   // propres et taux de TVA. Tout est facultatif : rien à convertir, les
   // listes manquantes valent vides. La version monte pour qu'un appareil resté
   // sur l'ancienne app n'écrive pas par-dessus (il les perdrait).
+  // Version 7 (28 novembre 2026) : les objectifs du mois ; absents = liste vide, rien à convertir.
   // Les pros extérieurs de l'équipe passent dans Les pros (décision 16), sans rien perdre.
   return avecCategoriesSysteme(prosDeLEquipe(d));
 }
@@ -1457,6 +1458,7 @@ export const useDataStore = create<DataState>()(
           tasks: [],
           actions: [],
           payments: [],
+          objectifs: [],
           autopilotDismissed: [],
           postesCommuns: POSTES_VERSION,
           pensionsAu: undefined,

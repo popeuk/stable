@@ -50,6 +50,25 @@ describe("la version des données dans la sauvegarde", () => {
     if (ancien.ok) expect(migrerDonnees(ancien.data, ancien.versionDonnees).horses[0].stays?.length).toBe(1);
   });
 
+  it("les données sont en version 7 (les objectifs du mois) ; une sauvegarde en version 6 se lit et migre sans rien perdre", () => {
+    expect(VERSION_DONNEES).toBe(7);
+    const out = contenuSauvegarde({ data: etat, settings: {}, versionDonnees: VERSION_DONNEES, versionReglages: VERSION_REGLAGES });
+    expect(out["be-stable-data"]).toMatchObject({ version: 7 });
+    const prixClients = [{ id: "px1", personId: "p1", prestationId: "cours", price: 20 }];
+    const six = lireSauvegarde(JSON.stringify(contenuSauvegarde({ data: { ...etat, prixClients }, settings: {}, versionDonnees: 6, versionReglages: VERSION_REGLAGES })), max);
+    expect(six.ok && six.versionDonnees).toBe(6);
+    if (!six.ok) return;
+    const repris = migrerDonnees(six.data, six.versionDonnees);
+    expect(repris.horses.map((h) => h.name)).toEqual(["Sirius"]);
+    expect(repris.prixClients).toEqual(prixClients);
+    // Pas d'objectifs dans une donnée version 6 : les écrans lisent une liste vide (lib/domain/objectifs).
+    expect(repris.objectifs ?? []).toEqual([]);
+    // Une sauvegarde version 7 garde ses objectifs.
+    const objectifs = [{ id: "o1", mois: "2026-11", kind: "tache", title: "Foin", sort: 1 }];
+    const sept = lireSauvegarde(JSON.stringify(contenuSauvegarde({ data: { ...etat, objectifs }, settings: {}, versionDonnees: 7, versionReglages: VERSION_REGLAGES })), max);
+    expect(sept.ok && migrerDonnees(sept.data, sept.versionDonnees).objectifs).toEqual(objectifs);
+  });
+
   it("un fichier fait par une version plus récente de l'app est refusé, rien ne change", () => {
     const futur = lireSauvegarde(JSON.stringify(contenuSauvegarde({ data: etat, settings: {}, versionDonnees: VERSION_DONNEES + 1, versionReglages: VERSION_REGLAGES })), max);
     expect(futur.ok).toBe(false);

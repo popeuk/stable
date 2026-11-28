@@ -67,7 +67,7 @@ export type { RapportImport, SourceClos } from "@/lib/import/clos/types";
  */
 
 /** Les versions que la sauvegarde annonce : celles de l'app (VERSION_DONNEES, VERSION_REGLAGES des magasins ; l'essai le vérifie). */
-export const VERSION_DONNEES_IMPORT = 6;
+export const VERSION_DONNEES_IMPORT = 7;
 export const VERSION_REGLAGES_IMPORT = 8;
 /** Le `stableId` que l'app écrit partout (STABLE_ID de stores/data-store). */
 const STABLE_ID = "demo-stable";

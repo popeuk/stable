@@ -687,6 +687,29 @@ export interface Invoice {
 }
 
 /** The full bundle of data the domain functions operate on. */
+/**
+ * Un objectif du mois (repris des objectifs du Clos, lib/domain/objectifs) :
+ * le chiffre d'affaires visé (`ca`, au plus un par mois), des ventes par
+ * prestation (`vente`) ou une tâche importante à cocher (`tache`).
+ */
+export type ObjectifKind = "ca" | "vente" | "tache";
+export interface Objectif {
+  id: string;
+  /** Le mois, AAAA-MM en heure locale. */
+  mois: string;
+  kind: ObjectifKind;
+  /** Vente : la prestation visée. */
+  prestationId?: string;
+  /** Euros pour `ca`, nombre entier (au moins 1) pour `vente`. */
+  cible?: number;
+  /** Tâche : ce qu'il y a à faire. */
+  title?: string;
+  /** Tâche : cochée à cet instant (ISO), absente tant qu'elle ne l'est pas. */
+  doneAt?: string;
+  sort: number;
+  createdBy?: string;
+}
+
 export interface StableData {
   horses: Horse[];
   revenues: Revenue[];
@@ -733,6 +756,8 @@ export interface StableData {
   pensions?: PensionContrat[];
   /** Les prix propres à un client (lib/domain/prix-client). */
   prixClients?: PrixClient[];
+  /** Les objectifs du mois : chiffre d'affaires visé, ventes par prestation, tâches importantes (lib/domain/objectifs). */
+  objectifs?: Objectif[];
   /** Les réponses du gérant aux questions de l'audit qu'on ne voit pas de l'extérieur (lib/audit/grille.ts). */
   reponsesAudit?: Record<string, string>;
 }

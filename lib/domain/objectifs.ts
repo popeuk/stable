@@ -1,0 +1,149 @@
+import { isEmptySeance } from "@/lib/domain/seances";
+import type { Objectif, StableData } from "@/lib/domain/types";
+
+/**
+ * Les objectifs du mois (repris des objectifs du Clos, lib/clos.ts) : un
+ * chiffre d'affaires visé par mois (`ca`), des ventes par prestation
+ * (`vente`) et des tâches importantes à cocher (`tache`). Le mois est un
+ * texte AAAA-MM en heure locale (currentPeriod, periodKey).
+ *
+ * Domaine pur, testé. Les réducteurs rendent une nouvelle liste ; les
+ * écrans les appellent avec `useDataStore.setState`. Rien de ce qui est
+ * chargé par l'Accueil (le magasin, lib/domain/seances, la coque) n'importe
+ * ce module : il ne pèse pas sur l'Accueil.
+ */
+
+let compteur = 0;
+/** obj-<horodatage>-<n> ; les essais passent leur propre générateur. */
+const idParDefaut = () => `obj-${Date.now()}-${++compteur}`;
+
+const parOrdre = (a: Objectif, b: Objectif) => (a.sort ?? 0) - (b.sort ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/**
+ * Les ventes d'une prestation sur le mois. Réalisé : les séances faites,
+ * un par cavalier présent (un cavalier au forfait compte : la séance est
+ * donnée). Prévu : les séances pas encore faites, un par inscrit. Une
+ * séance sans cavalier compte un par cheval ; un créneau vide, rien ; une
+ * séance annulée, rien.
+ */
+export function ventesDuMois(data: Pick<StableData, "seances">, mois: string, prestationId: string): { done: number; planned: number } {
+  let done = 0;
+  let planned = 0;
+  for (const s of data.seances ?? []) {
+    if (s.prestationId !== prestationId || s.date.slice(0, 7) !== mois || s.status === "cancelled" || isEmptySeance(s)) continue;
+    if (s.status === "done") done += s.participants.length === 0 ? s.horseIds.length : s.participants.filter((p) => p.present !== false).length;
+    else planned += s.participants.length === 0 ? s.horseIds.length : s.participants.length;
+  }
+  return { done, planned };
+}
+
+/** La ligne du chiffre d'affaires du mois (la première s'il y en a deux). */
+const ligneCa = (list: Objectif[], mois: string) => list.filter((o) => o.mois === mois && o.kind === "ca").sort(parOrdre)[0];
+
+/** Le chiffre d'affaires visé ce mois-là : la ligne du mois, sinon `depart` (le réglage). 0 = pas d'objectif. */
+export function caViseDuMois(data: Pick<StableData, "objectifs">, mois: string, depart: number): number {
+  return ligneCa(data.objectifs ?? [], mois)?.cible ?? depart;
+}
+
+/**
+ * Les ventes et les tâches du mois, sans le chiffre d'affaires, triées.
+ * Deux ventes de la même prestation (deux appareils qui l'ajoutent en même
+ * temps) : seule la première est gardée.
+ */
+export function objectifsDuMois(data: Pick<StableData, "objectifs">, mois: string): Objectif[] {
+  const vues = new Set<string>();
+  const out: Objectif[] = [];
+  for (const o of (data.objectifs ?? []).filter((x) => x.mois === mois && x.kind !== "ca").sort(parOrdre)) {
+    if (o.kind === "vente") {
+      const cle = o.prestationId ?? "";
+      if (vues.has(cle)) continue;
+      vues.add(cle);
+    }
+    out.push(o);
+  }
+  return out;
+}
+
+/** Tenu : une vente dont le réalisé atteint la cible, une tâche cochée. */
+export function objectifFait(o: Objectif, data: Pick<StableData, "seances">): boolean {
+  if (o.kind === "vente") return !!o.prestationId && typeof o.cible === "number" && ventesDuMois(data, o.mois, o.prestationId).done >= o.cible;
+  if (o.kind === "tache") return !!o.doneAt;
+  return false;
+}
+
+/** « {tenus} sur {total} objectifs tenus » (sans le chiffre d'affaires). */
+export function tenus(data: Pick<StableData, "objectifs" | "seances">, mois: string): { tenus: number; total: number } {
+  const liste = objectifsDuMois(data, mois);
+  return { tenus: liste.filter((o) => objectifFait(o, data)).length, total: liste.length };
+}
+
+/* ------------------------------------------------------------------ */
+/* Les réducteurs                                                       */
+/* ------------------------------------------------------------------ */
+
+/** Le rang suivant dans le mois (le chiffre d'affaires garde 0). */
+const rangSuivant = (list: Objectif[], mois: string) => list.reduce((m, o) => (o.mois === mois && (o.sort ?? 0) > m ? o.sort : m), 0) + 1;
+
+/** Pose le chiffre visé du mois ; vide ou 0 retire la ligne (le réglage de départ revient). N'écrit que ce mois. */
+export function poserCa(list: Objectif[], mois: string, cible: number | null, nouvelId: () => string = idParDefaut): Objectif[] {
+  const l = ligneCa(list, mois);
+  if (cible === null || !Number.isFinite(cible) || cible <= 0) return list.filter((o) => !(o.mois === mois && o.kind === "ca"));
+  if (l) return list.map((o) => (o.id === l.id ? { ...o, cible } : o));
+  return [...list, { id: nouvelId(), mois, kind: "ca", cible, sort: 0 }];
+}
+
+/** Une vente visée ; si la prestation en a déjà une ce mois, sa cible change. Moins de 1 : refusé (même liste). */
+export function ajouterVente(list: Objectif[], mois: string, prestationId: string, cible: number, nouvelId: () => string = idParDefaut): Objectif[] {
+  if (!Number.isFinite(cible) || cible < 1) return list;
+  const deja = list.filter((o) => o.mois === mois && o.kind === "vente" && o.prestationId === prestationId).sort(parOrdre)[0];
+  if (deja) return changerCible(list, deja.id, cible);
+  return [...list, { id: nouvelId(), mois, kind: "vente", prestationId, cible: Math.round(cible), sort: rangSuivant(list, mois) }];
+}
+
+/** Une tâche importante du mois ; un texte vide est refusé (même liste). */
+export function ajouterTache(list: Objectif[], mois: string, title: string, nouvelId: () => string = idParDefaut): Objectif[] {
+  const t = title.trim();
+  if (!t) return list;
+  return [...list, { id: nouvelId(), mois, kind: "tache", title: t, sort: rangSuivant(list, mois) }];
+}
+
+/** La nouvelle cible (valeur absolue) ; moins de 1 est refusé (même liste). */
+export function changerCible(list: Objectif[], id: string, cible: number): Objectif[] {
+  if (!Number.isFinite(cible) || cible < 1) return list;
+  return list.map((o) => (o.id === id ? { ...o, cible: o.kind === "vente" ? Math.round(cible) : cible } : o));
+}
+
+/** Coche une tâche (à l'instant `maintenant`), ou la décoche. */
+export function cocher(list: Objectif[], id: string, maintenant: string): Objectif[] {
+  return list.map((o) => {
+    if (o.id !== id || o.kind !== "tache") return o;
+    if (!o.doneAt) return { ...o, doneAt: maintenant };
+    const reste = { ...o };
+    delete reste.doneAt;
+    return reste;
+  });
+}
+
+export function retirer(list: Objectif[], id: string): Objectif[] {
+  return list.filter((o) => o.id !== id);
+}
+
+/**
+ * Reprend dans `vers` le chiffre visé et les ventes de `de`, jamais les
+ * tâches. Ce qui existe déjà dans `vers` (le chiffre, une vente de la même
+ * prestation) est sauté. Garde la cible et le rang. Rend le nombre créé.
+ */
+export function recopier(list: Objectif[], de: string, vers: string, nouvelId: () => string = idParDefaut): { list: Objectif[]; n: number } {
+  const cle = (o: Objectif) => (o.kind === "ca" ? "ca" : `vente:${o.prestationId ?? ""}`);
+  const pris = new Set(list.filter((o) => o.mois === vers && o.kind !== "tache").map(cle));
+  const neufs: Objectif[] = [];
+  for (const o of list.filter((x) => x.mois === de && x.kind !== "tache").sort(parOrdre)) {
+    if (pris.has(cle(o))) continue;
+    pris.add(cle(o));
+    const copie: Objectif = { id: nouvelId(), mois: vers, kind: o.kind, sort: o.sort };
+    if (o.prestationId !== undefined) copie.prestationId = o.prestationId;
+    if (o.cible !== undefined) copie.cible = o.cible;
+    neufs.push(copie);
+  }
+  return { list: neufs.length ? [...list, ...neufs] : list, n: neufs.length };
+}
