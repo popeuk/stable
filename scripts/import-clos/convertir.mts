@@ -46,7 +46,7 @@ function reel(p: string): string {
 
 export function dansLeDepot(p: string, racine: string = RACINE): boolean {
   const rel = path.relative(fs.realpathSync(racine), reel(p));
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return rel !== ".." && !rel.startsWith("../");
 }
 
 /** Déballe `[{"coalesce": [...]}]` ou `[{"json_agg": [...]}]` (ce que rend parfois l'outil SQL). */
@@ -157,7 +157,7 @@ export function importer(entree: string, sortie: string, maintenant: Date = new 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [entree, sortie] = process.argv.slice(2);
   if (!entree || !sortie) {
-    console.error("Usage : npx jiti scripts/import-clos/convertir.mts <dossier des tables> <dossier de sortie>");
+    console.error("Usage : node scripts/import-clos/lancer.mjs <dossier des tables> <dossier de sortie>");
     process.exit(2);
   }
   try {

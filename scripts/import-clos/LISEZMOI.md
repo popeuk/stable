@@ -4,9 +4,9 @@ Trois étapes. Tout se passe sur le Mac, dans des dossiers situés hors du dép�
 
 ## 1. Lire les tables du Clos (lecture seule)
 
-Ouvrir `lire.sql` dans l'éditeur SQL de la base du Clos. Il ne contient que des `select` : ne rien écrire. Pour chaque requête, enregistrer le résultat (un tableau JSON) dans un fichier du même nom que la table, dans un dossier à part, par exemple `~/clos-tables/` :
+Ouvrir `lire.sql` et lancer les requêtes **une à une** dans l'éditeur SQL de Supabase (il n'affiche que le résultat de la dernière requête lancée). Pour chacune, enregistrer le résultat (un tableau JSON) dans le fichier au nom de la table, dans un dossier à part, par exemple `~/clos-tables/`. Vérifier que la cellule n'est pas tronquée sur une grosse table ; sinon utiliser « Download » ou « Export » en JSON ou CSV. Ne rien écrire dans la base.
 
-`clos_cours.json`, `clos_clients.json`, `clos_client_fiches.json`, `clos_prestations.json`, `clos_chevaux.json`, `clos_client_chevaux.json`, `clos_client_prix.json`, `clos_pensions.json`, `clos_mouvements.json`, `clos_soins.json`, `clos_task_lists.json`, `clos_tasks.json`, `clos_ecurie.json`, `clos_objectifs.json`, `clos_demandes.json`.
+Les 15 fichiers : `clos_cours.json`, `clos_clients.json`, `clos_client_fiches.json`, `clos_prestations.json`, `clos_chevaux.json`, `clos_client_chevaux.json`, `clos_client_prix.json`, `clos_pensions.json`, `clos_mouvements.json`, `clos_soins.json`, `clos_task_lists.json`, `clos_tasks.json`, `clos_ecurie.json`, `clos_objectifs.json`, `clos_demandes.json`.
 
 L'outil accepte aussi la forme `[{"coalesce": [...]}]` ou `[{"json_agg": [...]}]` que rend parfois l'éditeur SQL. Une table absente vaut une liste vide et est signalée dans le rapport.
 
