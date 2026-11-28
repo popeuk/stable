@@ -68,7 +68,7 @@ describe("Fiche client : ses chevaux (28 novembre 2026)", () => {
     await monter("Claire");
     await clic(bouton(boite.querySelector('[aria-label="Lien avec Sirius"]')!, /Cavali/));
     expect(lignes()).toEqual([["Sirius", "Cavalière"]]);
-    expect(useUiStore.getState().toast?.html).toContain("Sirius");
+    expect(useUiStore.getState().toast?.html).toBe("Claire monte <strong>Sirius</strong>.");
     await act(async () => useUiStore.getState().toast!.undo!());
     expect(lignes()).toEqual([["Sirius", "Demi-pension"]]);
   });
@@ -78,6 +78,7 @@ describe("Fiche client : ses chevaux (28 novembre 2026)", () => {
     await clic(bouton(boite.querySelector('[aria-label="Lien avec Sirius"]')!, /Propriétaire/));
     expect(owner("h2")).toBe("Claire");
     expect(lignes()).toEqual([["Sirius", "Propriétaire"]]);
+    expect(useUiStore.getState().toast?.html).toMatch(/^<strong>Sirius<\/strong>\s:\sClaire en est propriétaire\.$/);
   });
 
   it("la croix délie, avec Annuler", async () => {
@@ -85,6 +86,7 @@ describe("Fiche client : ses chevaux (28 novembre 2026)", () => {
     await clic(bouton(boite, /Délier Tornade/));
     expect(lignes()).toEqual([]);
     expect(owner("h1")).toBeUndefined();
+    expect(useUiStore.getState().toast?.html).toBe("Le lien entre <strong>Tornade</strong> et Margot est retiré.");
     await act(async () => useUiStore.getState().toast!.undo!());
     expect(owner("h1")).toBe("Margot");
     expect(lignes()).toEqual([["Tornade", "Propriétaire"]]);
@@ -114,7 +116,7 @@ describe("Fiche client : ses chevaux (28 novembre 2026)", () => {
     await clic(bouton(f.querySelector('[aria-label="Lien"]')!, /Propriétaire/));
     await clic(bouton(f, /^Relier$/));
     expect(owner("h1")).toBe("Margot");
-    expect(f.querySelector(".pp-conf")?.textContent).toContain("Margot est sa propriétaire aujourd’hui. Elle ne le sera plus.");
+    expect(f.querySelector(".pp-conf")?.textContent).toContain("Margot en est propriétaire aujourd’hui ; ce ne sera plus le cas.");
     await clic(bouton(f, /Oui, à Claire/));
     expect(owner("h1")).toBe("Claire");
     expect(feuille()).toBeNull();

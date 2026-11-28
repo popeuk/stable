@@ -46,11 +46,9 @@ export function SesChevaux({ nom, pid }: { nom: string; /** L'id du client, cré
     ["demi-pension", "Demi-pension"],
     ["cavalier", accord(nom, "Cavalier", "Cavalière")],
   ];
-  const dit: Record<LienRole, string> = {
-    proprietaire: `est ${accord(nom, "son propriétaire", "sa propriétaire")}`,
-    "demi-pension": "l’a en demi-pension",
-    cavalier: `est ${accord(nom, "son cavalier", "sa cavalière")}`,
-  };
+  // Des phrases sans accord : ni le genre du cheval ni celui du client ne se devinent.
+  const dit = (h: string, role: LienRole) =>
+    role === "cavalier" ? `${esc(qui)} monte <strong>${h}</strong>.` : `<strong>${h}</strong> : ${esc(qui)} ${role === "proprietaire" ? "en est propriétaire" : "l’a en demi-pension"}.`;
 
   /** Le propriétaire d'aujourd'hui, si c'est quelqu'un d'autre. */
   const autreProprio = (h: Horse) => {
@@ -62,7 +60,7 @@ export function SesChevaux({ nom, pid }: { nom: string; /** L'id du client, cré
   const relier = (h: Horse, role: LienRole | null) => {
     const undo = useDataStore.getState().relierCheval(pid(), h.id, role);
     setConf(null);
-    say(role ? `<strong>${esc(h.name)}</strong> : ${esc(qui)} ${dit[role]}.` : `<strong>${esc(h.name)}</strong> n’est plus relié à ${esc(qui)}.`, undo);
+    say(role ? dit(esc(h.name), role) : `Le lien entre <strong>${esc(h.name)}</strong> et ${esc(qui)} est retiré.`, undo);
   };
   /** Changer de lien ; prendre la place d'un autre propriétaire se confirme d'abord. */
   const vouloir = (h: Horse, role: LienRole, apres?: () => void) => {
@@ -76,7 +74,7 @@ export function SesChevaux({ nom, pid }: { nom: string; /** L'id du client, cré
     conf?.h.id === h.id ? (
       <div className="pp-conf" role="alert">
         <p>
-          {conf.ancien} est {accord(conf.ancien, "son propriétaire", "sa propriétaire")} aujourd’hui. {accord(conf.ancien, "Il", "Elle")} ne le sera plus.
+          {conf.ancien} en est propriétaire aujourd’hui ; ce ne sera plus le cas.
         </p>
         <div className="pp-cacts">
           <button

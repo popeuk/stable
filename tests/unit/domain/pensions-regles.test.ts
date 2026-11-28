@@ -45,6 +45,12 @@ describe("les règles des pensions saisies", () => {
     expect(ensurePensionsContrats(d, "2026-12-02").map((r) => [r.id, r.amount])).toEqual([["rev-pc-pe-claire-2026-12", 200], ["rev-pc-pe-margot-2026-12", 190]]);
   });
 
+  it("une pension automatique de l'exemple, quel que soit son identifiant, n'est pas doublée", () => {
+    const demo = { id: "rev-h1-2026-10-01", stableId: "s", horseId: "h1", categoryId: "cat-pension", amount: 590, date: "2026-10-01", source: "recurring" as const };
+    const d = base({ revenues: [demo], pensions: [{ ...pe, startDate: "2026-10-01" }] });
+    expect(ensurePensionsContrats(d, "2026-11-28").map((r) => r.id)).toEqual(["rev-pc-pe1-2026-11"]);
+  });
+
   it("une recette de pension notée à la main s'ajoute à la pension saisie", () => {
     const main = { id: "r-main", stableId: "s", horseId: "h1", categoryId: "cat-pension", amount: 40, date: "2026-12-03", note: "Complément", source: "manual" as const };
     const d = base({ revenues: [main], pensions: [{ ...pe, startDate: "2026-12-01" }] });

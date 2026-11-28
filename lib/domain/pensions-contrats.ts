@@ -72,7 +72,8 @@ export function payeurDe(p: PensionContrat, data: Pick<StableData, "horses" | "p
  * d'une pension s'il est plus ancien, au mois en cours.
  * Une pension déjà postée pour un mois ne l'est pas deux fois ; une ligne
  * supprimée par le gérant (dismissed) ne revient pas. Un mois où l'ancien
- * prix de pension du cheval est déjà posté (rev-pension-), aucune pension
+ * prix de pension du cheval est déjà posté tout seul (source « recurring »,
+ * sans pensionId), aucune pension
  * saisie n'est postée, quel que soit leur nombre : on ne double pas. Une
  * recette notée à la main s'ajoute.
  */
@@ -89,7 +90,8 @@ export function ensurePensionsContrats(
   if (!cat) return [];
   const skip = new Set(dismissed);
   const postees = new Set(data.revenues.filter((r) => r.pensionId).map((r) => `${r.pensionId}|${r.date.slice(0, 7)}`));
-  const anciennes = new Set(data.revenues.filter((r) => r.id.startsWith("rev-pension-")).map((r) => `${r.horseId}|${r.date.slice(0, 7)}`));
+  // L'ancien prix de la fiche du cheval, posté tout seul (rev-pension-, ou rev-<cheval>-<date> de l'exemple et des anciennes écuries).
+  const anciennes = new Set(data.revenues.filter((r) => r.categoryId === cat.id && !r.pensionId && r.source === "recurring").map((r) => `${r.horseId}|${r.date.slice(0, 7)}`));
 
   const out: Revenue[] = [];
   // Une pension commencée avant `depuis` rattrape ses mois depuis son début (24 au plus).
@@ -102,7 +104,7 @@ export function ensurePensionsContrats(
       const p = h.exitDate && !(c.endDate && c.endDate <= h.exitDate) ? { ...c, endDate: h.exitDate } : c;
       if (!pensionCourt(p, mk) || (mk === cur && p.startDate > today)) continue;
       if (postees.has(`${p.id}|${mk}`)) continue;
-      // L'ancien prix de pension du cheval déjà posté ce mois-là : aucune pension saisie ne s'y ajoute (une recette notée à la main, si).
+      // L'ancien prix de pension du cheval déjà posté tout seul ce mois-là : aucune pension saisie ne s'y ajoute (une recette notée à la main, si).
       if (anciennes.has(`${p.horseId}|${mk}`)) continue;
       const rid = pensionContratRevenueId(p.id, mk);
       if (skip.has(rid)) continue;
