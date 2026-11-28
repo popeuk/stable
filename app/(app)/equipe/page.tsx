@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ClientGate } from "@/components/ui/client-gate";
 import { Screen, esc, eur } from "@/components/bs/ui";
@@ -321,6 +321,15 @@ function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const [item, setItem] = useState("");
   const [comment, setComment] = useState("");
   const [autreJour, setAutreJour] = useState(false);
+  const champJour = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!autreJour) return;
+    try {
+      champJour.current?.showPicker?.();
+    } catch {
+      /* le navigateur refuse : le champ reste là, on peut le toucher */
+    }
+  }, [autreJour]);
   const ref = useFeuille(onClose, { verrou: true });
   if (!t) return null;
   const st = useDataStore.getState;
@@ -336,8 +345,10 @@ function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const ech = lireEcheance(t);
   const poser = (e: Echeance) => {
     const undo = snap();
-    upd(poserEcheance(t, e));
-    say(e.date ? `Échéance : ${esc(jourLabel(e.date, today))}${e.start ? `, à ${esc(heure(e.start))}` : ""}` : "Plus de date pour cette tâche.", undo);
+    const p = poserEcheance(t, e);
+    upd(p);
+    const finRetiree = !!e.end && !!p.due && p.kind !== "tache" && p.end === undefined;
+    say(e.date ? `Échéance : ${esc(jourLabel(e.date, today))}${e.start ? `, à ${esc(heure(e.start))}` : ""}${finRetiree ? ", fin retirée" : ""}` : "Plus de date pour cette tâche.", undo);
   };
   const demain = addDays(today, 1);
   const surMesure = !!ech.date && ech.date !== today && ech.date !== demain;
@@ -398,12 +409,16 @@ function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
               <button type="button" className={`chip${ech.date === demain ? " on" : ""}`} aria-pressed={ech.date === demain} onClick={() => { setAutreJour(false); poser({ ...ech, date: demain }); }}>
                 Demain
               </button>
-              <button type="button" className={`chip${surMesure || autreJour ? " on" : ""}`} aria-pressed={surMesure || autreJour} onClick={() => setAutreJour(true)}>
+              <button type="button" className={`chip${surMesure ? " on" : ""}`} aria-pressed={surMesure} onClick={() => setAutreJour(true)}>
                 Autre jour
               </button>
             </div>
             {(surMesure || autreJour) && (
-              <input type="date" className="input" aria-label="Autre jour" value={ech.date ?? today} onChange={(e) => e.target.value && poser({ ...ech, date: e.target.value })} style={{ marginTop: 8 }} />
+              <input ref={champJour} type="date" className="input" aria-label="Autre jour" value={ech.date ?? ""} onChange={(e) => {
+                  if (!e.target.value) return;
+                  setAutreJour(true);
+                  poser({ ...ech, date: e.target.value });
+                }} style={{ marginTop: 8 }} />
             )}
             {ech.date && (
               <>

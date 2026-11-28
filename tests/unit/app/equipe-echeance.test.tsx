@@ -103,4 +103,63 @@ describe("Équipe : changer l'échéance dans la fiche (I-046)", () => {
     expect(taches()[0]).toMatchObject({ due: "2026-12-24", kind: "tache" });
     expect(taches()[0].end).toBeUndefined();
   });
+
+  const allumees = () => [...document.querySelectorAll<HTMLButtonElement>(".sheet button.chip[aria-pressed='true']")].map((b) => net(b.textContent)).filter((n) => ["Sans date", "Aujourd’hui", "Demain", "Autre jour"].includes(n));
+
+  it("une seule puce de jour est allumée à la fois", async () => {
+    await ouvrir(tache());
+    expect(allumees()).toEqual(["Sans date"]);
+    await act(async () => puce("Aujourd’hui").click());
+    expect(allumees()).toEqual(["Aujourd’hui"]);
+    await act(async () => puce("Demain").click());
+    expect(allumees()).toEqual(["Demain"]);
+  });
+
+  it("taper la date de demain dans le champ allume Demain, une autre date allume Autre jour", async () => {
+    await ouvrir(tache({ due: "2026-12-24" }));
+    expect(allumees()).toEqual(["Autre jour"]);
+    await saisir(champ("Autre jour"), addDays(localToday(), 1));
+    expect(allumees()).toEqual(["Demain"]);
+    await saisir(champ("Autre jour"), "2026-12-30");
+    expect(allumees()).toEqual(["Autre jour"]);
+  });
+
+  it("Autre jour sur une tâche sans date : champ vide, Sans date reste allumée, puis le jour choisi est posé", async () => {
+    await ouvrir(tache());
+    await act(async () => puce("Autre jour").click());
+    expect(champ("Autre jour").value).toBe("");
+    expect(taches()[0].due).toBeUndefined();
+    expect(allumees()).toEqual(["Sans date"]);
+    await saisir(champ("Autre jour"), "2026-12-10");
+    expect(taches()[0].due).toBe("2026-12-10");
+    expect(allumees()).toEqual(["Autre jour"]);
+  });
+
+  it("décaler le début d'un rendez-vous après sa fin retire la fin, et le dit", async () => {
+    await ouvrir(tache({ kind: "rdv", due: "2026-12-24T10:00", end: "11:00" }));
+    await saisir(champ("Heure"), "12:00");
+    expect(taches()[0].end).toBeUndefined();
+    expect(net(useUiStore.getState().toast?.html)).toContain(", fin retirée");
+  });
+
+  it("Demain le 31 décembre donne le 1er janvier", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 31, 10, 0, 0));
+    try {
+      await ouvrir(tache());
+      await act(async () => puce("Demain").click());
+      expect(taches()[0].due).toBe("2027-01-01");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("une tâche datée sans heure apparaît au planning de ce jour", async () => {
+    await ouvrir(tache());
+    await act(async () => puce("Aujourd’hui").click());
+    const items = dayItems(useDataStore.getState(), localToday(), localToday(), "08:00");
+    const it = items.find((i) => i.key === "t1");
+    expect(it).toBeTruthy();
+    expect(it?.start).toBeUndefined();
+  });
 });
