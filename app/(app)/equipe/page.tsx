@@ -11,7 +11,8 @@ import { useGlisserDoigt } from "@/components/bs/use-glisser-doigt";
 import { Check, Empty, Ic, Seg, ini, sg } from "@/components/carnet/ui";
 import { useDataStore } from "@/stores/data-store";
 import { usePrenom } from "@/lib/account/prenom";
-import { pourPar } from "@/lib/utils/signature";
+import { nomsPourQui, pourPar } from "@/lib/utils/signature";
+import { useSettingsStore } from "@/stores/settings-store";
 import { useUiStore } from "@/stores/ui-store";
 import { localToday } from "@/lib/utils/local-date";
 import type { TeamTask } from "@/lib/domain/types";
@@ -355,6 +356,7 @@ function Equipe() {
 function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const data = useDataStore();
   const prenom = usePrenom();
+  const gerant = useSettingsStore((s) => s.gerant);
   const say = useUiStore((s) => s.say);
   const t = (data.tasks ?? []).find((x) => x.id === id);
   const [item, setItem] = useState("");
@@ -373,7 +375,7 @@ function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
   if (!t) return null;
   const st = useDataStore.getState;
   const lists = data.taskLists ?? [];
-  const members = [...new Set([prenom, ...(data.team ?? []).filter((m) => m.role === "employe").map((m) => m.name)].filter(Boolean))];
+  const members = nomsPourQui(prenom, gerant, (data.team ?? []).filter((m) => m.role === "employe").map((m) => m.name), t.forWho);
   const upd = (p: Partial<TeamTask>) => st().updateTask(t.id, p);
   const snap = () => {
     const s = st();

@@ -124,4 +124,14 @@ describe("Équipe : chaque appareil signe de son prénom (I-007)", () => {
     expect(document.querySelectorAll(".sheet .li b").length).toBeGreaterThan(0);
     expect([...document.querySelectorAll(".sheet .li b")].every((b) => net(b.textContent) === "Équipe")).toBe(true);
   });
+  it("« Pour qui ? » dans la fiche : le membre, la gérante et les noms déjà posés, qu'on peut retirer", async () => {
+    preparer("Samuel", [tache({ id: "a", title: "Ferrer", forWho: ["Samuel", "Lucie"] })]);
+    useDataStore.setState({ team: [{ id: "m1", name: "Paul", role: "employe" } as never] });
+    await monter();
+    await act(async () => cartes()[0].click());
+    const puces = () => [...document.querySelectorAll<HTMLButtonElement>(".sheet button.chip")].map((b) => net(b.textContent));
+    for (const n of ["Vérane", "Samuel", "Paul", "Lucie"]) expect(puces()).toContain(n);
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>(".sheet button.chip")].find((b) => net(b.textContent) === "Samuel")!.click());
+    expect(taches()[0].forWho).toEqual(["Lucie"]);
+  });
 });

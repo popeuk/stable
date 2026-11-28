@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pourPar, signature } from "@/lib/utils/signature";
+import { nomsPourQui, pourPar, signature } from "@/lib/utils/signature";
 
 describe("signature d'une séance", () => {
   it("dit qui l'a créée et qui l'a changée", () => {
@@ -20,5 +20,15 @@ describe("pour et par sous le titre d'une carte", () => {
     expect(pourPar({ forWho: ["Samuel"], createdBy: "Vérane" })).toBe("pour Samuel · par Vérane");
     expect(pourPar({ forWho: ["Samuel", "Claire"] })).toBe("pour Samuel, Claire");
     expect(pourPar({ forWho: [] })).toBe("");
+  });
+});
+
+describe("nomsPourQui", () => {
+  it("la personne, la gérante, l'équipe puis les noms posés, sans doublon ni vide", () => {
+    expect(nomsPourQui("Vérane", "Samuel", ["Paul", "Vérane", ""], ["Samuel", " Lucie ", ""])).toEqual(["Vérane", "Samuel", "Paul", "Lucie"]);
+  });
+  it("dans un formulaire de création, rien de posé", () => {
+    expect(nomsPourQui("Samuel", "Samuel", [])).toEqual(["Samuel"]);
+    expect(nomsPourQui("", "", [])).toEqual([]);
   });
 });
