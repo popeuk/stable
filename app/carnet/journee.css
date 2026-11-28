@@ -92,6 +92,7 @@
 
 /* ---------- Feuilles ---------- */
 .carnet .jr-over { font-size: 12.5px; font-weight: 600; color: var(--ink3); padding-right: 10px; }
+.carnet .jr-over .jr-sign { display: block; margin-top: 2px; font-weight: 500; }
 .carnet .jr-sh { margin: 0; font-size: 22px; font-weight: 740; letter-spacing: -.02em; line-height: 1.12; text-wrap: balance; }
 .carnet input.jr-sh { width: 100%; border: 0; background: none; padding: 0; color: var(--ink); outline: none; }
 .carnet input.jr-sh:focus { box-shadow: none; }

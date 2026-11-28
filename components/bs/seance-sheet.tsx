@@ -266,7 +266,6 @@ function Inner({ seance }: { seance: Seance }) {
           ))}
         {seance.status !== "cancelled" && <Inscrire seance={seance} passee={passee} />}
         {seance.notes && <p className="note">{seance.notes}</p>}
-        {signature(seance) && <p className="note" style={{ fontSize: 12 }}>{signature(seance)}</p>}
         <div className="card jr-tot">
           <span className="k">{appel && aChange ? "Comptera" : passee ? (vide ? "Pour l’instant" : "Rapporté") : "Rapportera"}</span>
           <b className="mid">
@@ -383,7 +382,10 @@ function Inner({ seance }: { seance: Seance }) {
       <div className="sheet" role="dialog" aria-modal="true" aria-label={seance.title} ref={ref} tabIndex={-1}>
         <div className="grab" />
         <div className="shd">
-          <span className="jr-over">{over}</span>
+          <span className="jr-over">
+            {over}
+            {signature(seance) && <span className="jr-sign">{signature(seance)}</span>}
+          </span>
           <button type="button" className="x" onClick={close} aria-label="Fermer">
             <Ic n="x" className="" />
           </button>

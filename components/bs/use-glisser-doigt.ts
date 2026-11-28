@@ -13,8 +13,29 @@ export type VueGlisser = { id: string; left: number; top: number; width: number;
 /** Pas du défilement automatique du tableau, par image. */
 const PAS_DEFILE_PX = 12;
 
-const colSous = (x: number, y: number): string | null =>
-  (typeof document.elementFromPoint === "function" ? document.elementFromPoint(x, y) : null)?.closest?.("[data-col]")?.getAttribute("data-col") ?? null;
+/**
+ * La colonne sous le doigt. Dans le tableau mais hors de toute colonne (entre
+ * deux colonnes, ou à droite de la dernière), la plus proche en horizontal ;
+ * hors du tableau, aucune.
+ */
+function colSous(x: number, y: number, plateau: HTMLElement | null): string | null {
+  const sous = (typeof document.elementFromPoint === "function" ? document.elementFromPoint(x, y) : null)?.closest?.("[data-col]");
+  if (sous) return sous.getAttribute("data-col");
+  if (!plateau) return null;
+  const r = plateau.getBoundingClientRect();
+  if (r.width <= 0 || x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+  let meilleure: string | null = null;
+  let ecart = Infinity;
+  for (const c of plateau.querySelectorAll<HTMLElement>("[data-col]")) {
+    const b = c.getBoundingClientRect();
+    const d = x < b.left ? b.left - x : x > b.right ? x - b.right : 0;
+    if (d < ecart) {
+      ecart = d;
+      meilleure = c.getAttribute("data-col");
+    }
+  }
+  return meilleure;
+}
 
 /**
  * Glisser une carte au doigt (téléphone) : appui long, déplacement, lâcher.
@@ -71,7 +92,7 @@ export function useGlisserDoigt({
       const apres = Math.min(origine.current.max, Math.max(0, avant + sens * PAS_DEFILE_PX));
       if (apres === avant) return;
       b.scrollLeft = apres;
-      envoi.current({ k: "bouge", x: e.x, y: e.y, t: Date.now(), col: colSous(e.x, e.y) });
+      envoi.current({ k: "bouge", x: e.x, y: e.y, t: Date.now(), col: colSous(e.x, e.y, plateau.current) });
       // Ce « bouge » a pu déjà relancer la boucle : une seule image à la fois.
       if (image.current == null) image.current = requestAnimationFrame(tic);
     };
@@ -121,7 +142,7 @@ export function useGlisserDoigt({
     const sien = (e: PointerEvent) => e.pointerType === "touch" && e.pointerId === origine.current.pointeur;
     const move = (e: PointerEvent) => {
       if (etat.current.phase === "repos" || !sien(e)) return;
-      envoi.current({ k: "bouge", x: e.clientX, y: e.clientY, t: Date.now(), col: colSous(e.clientX, e.clientY) });
+      envoi.current({ k: "bouge", x: e.clientX, y: e.clientY, t: Date.now(), col: colSous(e.clientX, e.clientY, plateau.current) });
     };
     const up = (e: PointerEvent) => {
       if (etat.current.phase === "repos" || !sien(e)) return;
@@ -145,7 +166,7 @@ export function useGlisserDoigt({
       document.removeEventListener("visibilitychange", cache);
       envoi.current({ k: "annule" });
     };
-  }, [actif]);
+  }, [actif, plateau]);
 
   // Bloquer le défilement natif, seulement pendant le glisser.
   useEffect(() => {

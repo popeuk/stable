@@ -1,0 +1,45 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia;
+
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => "/planning",
+}));
+
+import { SeanceSheet } from "@/components/bs/seance-sheet";
+import { useDataStore } from "@/stores/data-store";
+import { useUiStore } from "@/stores/ui-store";
+import type { Seance } from "@/lib/domain/types";
+
+const net = (s: string | null | undefined) => (s ?? "").replace(/[  ]/g, " ").replace(/\s+/g, " ").trim();
+
+let racine: Root;
+let boite: HTMLDivElement;
+
+describe("Feuille d'une séance : qui l'a créée, en tête", () => {
+  beforeEach(() => {
+    boite = document.createElement("div");
+    document.body.appendChild(boite);
+    racine = createRoot(boite);
+  });
+  afterEach(() => {
+    act(() => racine.unmount());
+    boite.remove();
+  });
+
+  it("la signature est dans l'en-tête de la feuille, plus en bas", async () => {
+    const s: Seance = { id: "s1", prestationId: "p1", title: "Cours collectif", participants: [], horseIds: [], date: "2026-12-03", start: "10:00", end: "11:00", status: "planned", unitPrice: 30, createdBy: "Vérane", updatedBy: "Samuel", rev: 1 } as Seance;
+    useDataStore.setState({ seances: [s], horses: [], owners: [] } as never);
+    useUiStore.setState({ seanceId: "s1" } as never);
+    await act(async () => racine.render(createElement(SeanceSheet)));
+    const tete = document.querySelector(".sheet .shd")!;
+    expect(net(tete.textContent)).toContain("Créée par Vérane · modifiée par Samuel");
+    expect(net(document.querySelector(".sheet .pad")!.textContent)).not.toContain("Créée par");
+  });
+});

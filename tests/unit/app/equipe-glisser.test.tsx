@@ -187,6 +187,25 @@ describe("Équipe : glisser une tâche au doigt (I-043)", () => {
     expect(taches()[0].listId).toBe("l-fait");
   });
 
+  it("doigt tout au bord droit, à droite de la dernière colonne : la colonne la plus proche, « Fait », est prise", async () => {
+    const rect = (left: number, right: number, top = 0, bottom = 500) => () => ({ left, right, top, bottom, width: right - left, height: bottom - top, x: left, y: top, toJSON() {} }) as DOMRect;
+    boite.querySelector<HTMLElement>(".jr-board")!.getBoundingClientRect = rect(0, 375);
+    colonne("l-afaire").getBoundingClientRect = rect(-500, -250);
+    colonne("l-encours").getBoundingClientRect = rect(-240, 100);
+    colonne("l-fait").getBoundingClientRect = rect(110, 360);
+    await bas(50, 50);
+    await attendre(350);
+    sousLeDoigt = boite.querySelector(".jr-board");
+    await bouge(370, 60);
+    expect(colonne("l-fait").classList.contains("over")).toBe(true);
+    // Hors du tableau (en dessous), aucune colonne.
+    await bouge(370, 700);
+    expect(boite.querySelector(".jr-col.over")).toBeNull();
+    await bouge(370, 60);
+    await haut(370, 60);
+    expect(taches()[0].listId).toBe("l-fait");
+  });
+
   it("la carte suivie est une copie hors du tableau, l'originale reste à sa place en fantôme", async () => {
     await bas();
     await attendre(350);
