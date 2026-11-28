@@ -180,7 +180,8 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     expect(d.seances!.find((s) => s.title === "Stage à la journée")!.participants).toEqual([]);
     expect(rapport.laisses.find((l) => l.table === "clos_cours" && l.raison.includes("Sans nom"))?.nombre).toBe(2);
     // Le prix absent est signalé.
-    expect(rapport.remarques.some((r) => r.includes("stage-x9"))).toBe(true);
+    expect(rapport.remarques).toContain("1 prestation n'a pas de prix au Clos : reprise à 0 €, ses séances faites ne font pas de recette.");
+    expect(rapport.remarques.join(" ")).not.toContain("stage-x9");
   });
 
   it("lit « 45,5 » comme 45,5 et garde le signe d'un négatif", () => {
@@ -355,11 +356,12 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     // Les paiements : ce que l'app écrit quand la gérante marque le mois payé (addPayment), sans moyen dit.
     const anais = personne("Anaïs Perrin");
     expect(donnees(sauvegarde).payments).toEqual([
-      { id: `clos-paiements-2026-09-${anais.id}`, payer: "Anaïs Perrin", month: "2026-09", amount: 420, at: NOW.toISOString() },
-      { id: `clos-paiements-2026-10-${anais.id}`, payer: "Anaïs Perrin", month: "2026-10", amount: 420, at: NOW.toISOString() },
+      // Encaissés à midi, heure de Paris, le dernier jour du mois payé (30 septembre : UTC+2 ; 31 octobre : UTC+1).
+      { id: `clos-paiements-2026-09-${anais.id}`, payer: "Anaïs Perrin", month: "2026-09", amount: 420, at: "2026-09-30T10:00:00.000Z" },
+      { id: `clos-paiements-2026-10-${anais.id}`, payer: "Anaïs Perrin", month: "2026-10", amount: 420, at: "2026-10-31T11:00:00.000Z" },
     ]);
     expect(rapport.repris.payments).toBe(2);
-    expect(rapport.remarques).toContain("Les mois jusqu'à octobre 2026 sont comptés payés (2 paiements notés, sans moyen de paiement) : corrige un impayé à la main dans la fiche du client.");
+    expect(rapport.remarques).toContain("Les mois jusqu'à octobre 2026 sont comptés payés (2 paiements notés, sans moyen de paiement) : corrige un impayé à la main dans la fiche du client. Ces paiements figurent dans le fichier du comptable, encaissés au dernier jour de chaque mois.");
   });
 
   it("rapproche d'abord le nom exact : « Léa M » et « Lea M. » gardent chacun leurs séances", () => {

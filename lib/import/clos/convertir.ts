@@ -150,6 +150,17 @@ export function heureDeParis(d: Date): string {
   const p = Object.fromEntries(PARIS.formatToParts(d).map((x) => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
+/** Midi heure de Paris d'un jour (AAAA-MM-JJ), en instant ISO, quel que soit le fuseau de la machine (comme `horodatage` pour un jour passé). */
+export function midiDeParis(jourIso: string): string {
+  const [y, m, j] = jourIso.split("-").map(Number);
+  for (const decalage of [1, 2]) {
+    const d = new Date(Date.UTC(y, m - 1, j, 12 - decalage));
+    if (heureDeParis(d) === `${jourIso}T12:00`) return d.toISOString();
+  }
+  return new Date(Date.UTC(y, m - 1, j, 11)).toISOString();
+}
+/** Le dernier jour (AAAA-MM-JJ) d'un mois AAAA-MM. */
+const dernierJour = (mk: string) => `${mk}-${String(new Date(Date.UTC(Number(mk.slice(0, 4)), Number(mk.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0")}`;
 /** Un instant Supabase (« 2026-11-20T08:00:00Z », « 2026-11-20 08:00:00+00 ») en Date, ou rien. */
 function instant(x: unknown): Date | undefined {
   if (typeof x !== "string" || !x.trim()) return undefined;
@@ -323,6 +334,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   const prestations: Prestation[] = [];
   const prestaDe = new Map<string, string>(); // id du Clos vers id de Be Stable
   const exemples = base.prestations ?? [];
+  let sansPrix = 0;
   for (const p of ordre) {
     const label = texte(p.label);
     if (!label) {
@@ -341,11 +353,12 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     if (p.id === EQUITATION) prest.hasFormat = true;
     if (tva !== null) prest.vatRate = tva;
     else delete prest.vatRate;
-    if (nombre(p.prix) === null) c.remarques.push(`La prestation ${p.id} n'a pas de prix au Clos : reprise à 0 €, ses séances faites ne font pas de recette.`);
+    if (nombre(p.prix) === null) sansPrix++;
     prestations.push(prest);
     pris.add(prest.id);
     prestaDe.set(p.id, prest.id);
   }
+  if (sansPrix) c.remarques.push(`${sansPrix} ${sansPrix > 1 ? "prestations n'ont" : "prestation n'a"} pas de prix au Clos : reprise${sansPrix > 1 ? "s" : ""} à 0 €, ${sansPrix > 1 ? "leurs" : "ses"} séances faites ne font pas de recette.`);
   // Un Clos sans aucune prestation garde les cours d'exemple de l'écurie neuve.
   if (!prestations.length) prestations.push(...exemples);
   c.compter("prestations", prestationsClos.length ? prestations.length : 0);
@@ -958,13 +971,12 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   const dernierClos = moisPlus(moisCourant, -1);
   const premierMoisArgent = apres.revenues.map((r) => r.date.slice(0, 7)).sort()[0];
   const payments: Payment[] = [];
-  const at = maintenant.toISOString();
   if (premierMoisArgent && premierMoisArgent <= dernierClos) {
     for (const [mk, bills] of notesParMois(apres, premierMoisArgent, dernierClos)) {
       bills.forEach((b, i) => {
         if (b.orphan || b.due <= 0) return;
         const p = people.find((x) => cleClient(x.name) === cleClient(b.payer));
-        payments.push({ id: `clos-paiements-${mk}-${p ? p.id : `payeur-${i + 1}`}`, payer: b.payer, month: mk, amount: r2(b.due), at });
+        payments.push({ id: `clos-paiements-${mk}-${p ? p.id : `payeur-${i + 1}`}`, payer: b.payer, month: mk, amount: r2(b.due), at: midiDeParis(dernierJour(mk)) });
       });
     }
   }
@@ -972,7 +984,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   if (payments.length) {
     c.compter("payments", payments.length);
     const [y, m] = dernierClos.split("-").map(Number);
-    c.remarques.push(`Les mois jusqu'à ${moisDit(y, m)} ${y} sont comptés payés (${payments.length} paiement${payments.length > 1 ? "s notés" : " noté"}, sans moyen de paiement) : corrige un impayé à la main dans la fiche du client.`);
+    c.remarques.push(`Les mois jusqu'à ${moisDit(y, m)} ${y} sont comptés payés (${payments.length} paiement${payments.length > 1 ? "s notés" : " noté"}, sans moyen de paiement) : corrige un impayé à la main dans la fiche du client. Ces paiements figurent dans le fichier du comptable, encaissés au dernier jour de chaque mois.`);
   }
 
   const sauvegarde = contenuSauvegarde({ data, settings, versionDonnees: VERSION_DONNEES_IMPORT, versionReglages: VERSION_REGLAGES_IMPORT, quand: maintenant });
