@@ -67,9 +67,9 @@ it("la vue suit l'adresse, même changée par un lien ou Retour", () => {
 });
 ```
 
-- [ ] **Step 2: Run** `npx vitest run tests/unit/app/chevaux-vue.test.tsx` — Expected: le second essai FAIL.
+- [ ] **Step 2: Run** `npx vitest run tests/unit/app/chevaux-vue.test.tsx` : Expected: le second essai FAIL.
 - [ ] **Step 3: Implement** : `vue` dérivée de `useSearchParams().get("vue")` (plus de `useState`), `choisir` réduit à `router.replace(...)`. Si l'écran clignote au toucher (l'adresse met un instant à changer), garder un état « demandé » remis à zéro dès que l'adresse correspond.
-- [ ] **Step 4: Run** `npx vitest run tests/unit/app` — Expected: PASS.
+- [ ] **Step 4: Run** `npx vitest run tests/unit/app` : Expected: PASS.
 - [ ] **Step 5: Essai à l'écran** (préversion locale `da-quatre-demo`, port 3221, téléphone 375 x 812) : Mon écurie, toucher Chevaux puis Clients puis Chevaux ; la liste change à chaque fois ; Retour du navigateur revient à la vue d'avant.
 - [ ] **Step 6: Commit** `git commit -m "Mon écurie : l'onglet Chevaux suit l'adresse"`
 
@@ -120,9 +120,9 @@ it("convertir deux fois donne la même sauvegarde", () => {
 it("la sauvegarde se lit par le lecteur de « Reprendre une sauvegarde »", () => { /* même fonction de lecture que l'écran ; l'extraire et l'exporter si elle est enfouie dans le composant */ });
 ```
 
-- [ ] **Step 2: Run** `npx vitest run tests/unit/import` — Expected: FAIL (module absent).
+- [ ] **Step 2: Run** `npx vitest run tests/unit/import` : Expected: FAIL (module absent).
 - [ ] **Step 3: Implement** `convertirClos` en suivant la correspondance (sections 2 et 4) : identifiants déterministes (`clos-<table>-<id du Clos>`), noms rapprochés sans casse ni espaces ni ponctuation finale, « Sans nom » laissé de côté, objectif de chiffre d'affaires du mois en cours dans `objectiveCa`, `reponses` dans `reponsesAudit`. Ce que la correspondance marque « pas de place » va dans `rapport.sansPlace`, sans rien inventer dans `StableData`.
-- [ ] **Step 4: Run** `npx vitest run tests/unit/import` puis `npx vitest run` — Expected: PASS.
+- [ ] **Step 4: Run** `npx vitest run tests/unit/import` puis `npx vitest run` : Expected: PASS.
 - [ ] **Step 5: Commit** `git commit -m "Import du Clos : le convertisseur vers une sauvegarde Be Stable"`
 
 ### Task 3: L'outil d'import en ligne de commande
@@ -138,9 +138,9 @@ it("la sauvegarde se lit par le lecteur de « Reprendre une sauvegarde »", () =
 - Produces: `node --experimental-strip-types scripts/import-clos/convertir.mts <dossier des tables> <dossier de sortie>` (ou l'équivalent qui marche avec la version de Node et la config du projet), qui lit un fichier JSON par table (`clos_cours.json`, …) et écrit `sauvegarde-clos-AAAA-MM-JJ.json` et `rapport-import.md` ; une table absente vaut `[]` et est signalée dans le rapport.
 
 - [ ] **Step 1: Write the failing test** : l'outil lancé sur le jeu de la tâche 2 écrit dans un dossier temporaire les deux fichiers ; la sauvegarde se relit par le lecteur de la tâche 2 ; le rapport contient les comptes repris et la liste « laissé de côté ».
-- [ ] **Step 2: Run** `npx vitest run tests/unit/import/clos-outil.test.ts` — Expected: FAIL.
+- [ ] **Step 2: Run** `npx vitest run tests/unit/import/clos-outil.test.ts` : Expected: FAIL.
 - [ ] **Step 3: Implement** l'outil et `LISEZMOI.md` (trois étapes : lire les tables en lecture seule avec `lire.sql`, convertir, reprendre la sauvegarde dans Réglages, Avancé, sur une écurie vide ; l'avertissement que la reprise remplace tout).
-- [ ] **Step 4: Run** `npx vitest run tests/unit/import` — Expected: PASS ; vérifier aussi que rien de `lib/import/` n'est importé par l'app (`grep -r "lib/import" app components lib --include=*.ts* | grep -v lib/import/` vide).
+- [ ] **Step 4: Run** `npx vitest run tests/unit/import` : Expected: PASS ; vérifier aussi que rien de `lib/import/` n'est importé par l'app (`grep -r "lib/import" app components lib --include=*.ts* | grep -v lib/import/` vide).
 - [ ] **Step 5: Commit** `git commit -m "Import du Clos : l'outil, la lecture en lecture seule et le mode d'emploi"`
 
 ### Task 4: L'essai avec les vraies données du Clos (contrôleur, pas de code)
