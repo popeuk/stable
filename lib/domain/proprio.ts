@@ -175,7 +175,8 @@ export function changerProprio(
     const part = before && !r.payer && !facturees.has(r.id) ? partPension(r, horseId, today) : null;
     if (part) {
       touched.push({ id: r.id, before: undefined, after: before, amountBefore: r.amount, noteBefore: r.note });
-      added.push({ ...r, id: `${r.id}-suite`, amount: part.nouveau, date: today, note: part.noteNouveau });
+      // La part suivante porte son payeur dès sa création : facturée, elle reste au nouveau quoi qu'il arrive.
+      added.push({ ...r, id: `${r.id}-suite`, amount: part.nouveau, date: today, note: part.noteNouveau, ...(owner ? { payer: owner } : {}) });
       return { ...r, payer: before, amount: part.ancien, note: part.noteAncien };
     }
     if (!r.payer && before && r.date < today) {
@@ -204,8 +205,9 @@ export function changerProprio(
  * plus tard dans la journée : `ownerName` rendu à l'ancien nom, la part
  * `-suite` non facturée retirée, payeur et montant des recettes non
  * facturées remis comme avant. Aucune personne n'est créée, retirée,
- * activée ou désactivée ; une recette facturée reste telle quelle (et une
- * pension dont la part `-suite` est facturée garde son partage).
+ * activée ou désactivée ; une recette facturée reste telle quelle. Une
+ * pension partagée dont une part est facturée garde son partage : la part
+ * `-suite` non facturée passe à l'ancien propriétaire, rien ne se perd.
  */
 export function defaireProprio(
   data: Pick<StableData, "horses" | "revenues"> & Partial<Pick<StableData, "invoices">>,
@@ -213,14 +215,24 @@ export function defaireProprio(
   c: Pick<ChangementProprio, "touched" | "added" | "before">,
 ): Pick<StableData, "horses" | "revenues"> {
   const pris = recettesFacturees(data.invoices);
-  const partie = new Set(c.added.map((r) => r.id).filter((id) => !pris.has(id)));
+  const origine = (id: string) => id.slice(0, -"-suite".length);
+  const ajoutees = new Set(c.added.map((r) => r.id));
+  // Retirée seulement si la recette d'origine reprend son montant entier (aucune des deux parts facturée).
+  const partie = new Set([...ajoutees].filter((id) => !pris.has(id) && !pris.has(origine(id))));
   const back = new Map(c.touched.map((t) => [t.id, t]));
   const revenues = data.revenues
     .filter((r) => !partie.has(r.id))
     .map((r) => {
+      if (ajoutees.has(r.id) && !pris.has(r.id)) {
+        // L'origine est facturée : la part suivante, non facturée, revient à l'ancien propriétaire.
+        const next: Revenue = { ...r, payer: c.before };
+        if (!next.payer) delete next.payer;
+        return next;
+      }
       const t = back.get(r.id);
-      if (!t || pris.has(r.id)) return r;
-      const montant = t.amountBefore !== undefined && !pris.has(`${r.id}-suite`);
+      // Facturée, ou partagée avec une part suivante facturée : elle garde son partage et son payeur.
+      if (!t || pris.has(r.id) || (t.amountBefore !== undefined && pris.has(`${r.id}-suite`))) return r;
+      const montant = t.amountBefore !== undefined;
       const next: Revenue = { ...r, payer: t.before, ...(montant ? { amount: t.amountBefore!, note: t.noteBefore } : {}) };
       if (!next.payer) delete next.payer;
       if (next.note === undefined) delete next.note;

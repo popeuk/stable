@@ -329,4 +329,26 @@ describe("pensions, liens et prix dans le carnet (28 novembre 2026)", () => {
     expect(st().horses.find((h) => h.id === "h2")?.ownerName).toBe("Claire");
     expect(etat("h2")).toEqual(coupe);
   });
+  it("propriétaire du jour : novembre facturé à l'ancien, la part suivante non facturée lui revient, rien ne se perd", () => {
+    useDataStore.setState({ horses: [horse({ ownerName: "Claire" }), horse({ id: "h2", name: "Sirius", ownerName: "Claire" })], revenues: [recP("h2", "2026-11")] });
+    st().relierCheval("p-margot", "h2", "proprietaire");
+    useDataStore.setState({ invoices: [facture(["rev-pension-h2-2026-11"])] });
+    st().relierCheval("p-margot", "h2", "cavalier");
+    expect(etat("h2").map((r) => [r[0], r[1], r[2]])).toEqual([
+      ["rev-pension-h2-2026-11", 270, "Claire"],
+      ["rev-pension-h2-2026-11-suite", 30, "Claire"],
+    ]);
+  });
+
+  it("la part suivante porte le nouveau propriétaire dès sa création ; facturée, elle lui reste quand l'essai est défait", () => {
+    useDataStore.setState({ horses: [horse({ ownerName: "Claire" }), horse({ id: "h2", name: "Sirius", ownerName: "Claire" })], revenues: [recP("h2", "2026-11")] });
+    st().relierCheval("p-margot", "h2", "proprietaire");
+    expect(st().revenues.find((r) => r.id === "rev-pension-h2-2026-11-suite")?.payer).toBe("Margot");
+    useDataStore.setState({ invoices: [facture(["rev-pension-h2-2026-11-suite"])] });
+    st().relierCheval("p-margot", "h2", "cavalier");
+    expect(etat("h2").map((r) => [r[0], r[1], r[2]])).toEqual([
+      ["rev-pension-h2-2026-11", 270, "Claire"],
+      ["rev-pension-h2-2026-11-suite", 30, "Margot"],
+    ]);
+  });
 });
