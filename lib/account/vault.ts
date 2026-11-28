@@ -2,7 +2,7 @@
 
 import type { StateStorage } from "zustand/middleware";
 import { getSession, LOCALE_SCOPE, scopedKey } from "@/lib/account/session";
-import { brancherCoffre, compressionPermise, ecritureBloquee, noterEcriture, relu } from "@/lib/account/nuage";
+import { brancherCoffre, compressionPermise, mettreDeCote, noterEcriture, relu } from "@/lib/account/nuage";
 import { estPlacePleine, noterPlacePleine, noterRangement, ranger } from "@/lib/account/place";
 import { ongletEnPause } from "@/lib/onglet";
 
@@ -135,17 +135,15 @@ async function lire(name: string): Promise<string | null> {
 
 export const vault: StateStorage = {
   async getItem(name) {
-    const v = await lire(name);
-    // L'écran relit ce tiroir : ses prochaines écritures partent des bonnes données.
-    relu(name);
-    return v;
+    // L'écran relit ce tiroir : une écriture mise de côté y est refusionnée, et les suivantes partent des bonnes données.
+    return relu(name, await lire(name));
   },
   setItem(name, value) {
     // Un autre onglet a pris la main (lib/onglet) : celui-ci n'écrit plus, il écraserait ce qui y est noté.
     if (ongletEnPause()) return;
-    // La copie en ligne vient de remplacer ce tiroir et l'écran ne l'a pas encore relu :
-    // cette écriture vient d'anciennes données, elle effacerait ce qui est arrivé.
-    if (ecritureBloquee(name)) return;
+    // La copie en ligne remplace ce tiroir et l'écran ne l'a pas encore relu : cette écriture vient
+    // d'anciennes données, elle effacerait ce qui arrive. Elle est mise de côté, puis refusionnée.
+    if (mettreDeCote(name, value)) return;
     return ecrire(name, value);
   },
   removeItem(name) {
@@ -184,7 +182,8 @@ async function ouvrirScelle(raw: string): Promise<string | null> {
 }
 
 brancherCoffre({
-  lire: relireTiroir,
+  // Après les écritures en cours de ce tiroir : la copie en ligne décide sur ce qui est vraiment rangé.
+  lire: async (name) => (await ecrituresFaites(name).catch(() => {}), relireTiroir(name)),
   ouvrir: ouvrirScelle,
   ecrire: async (name, clair) => {
     await ecrire(name, clair);

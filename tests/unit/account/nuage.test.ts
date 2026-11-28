@@ -33,13 +33,31 @@ interface Ligne {
   contenu: string;
   modifie: string;
 }
-const serveur = { tiroirs: new Map<string, Ligne>(), versions: [] as { nom: string; contenu: string; raison: string }[], appels: 0 };
+const serveur = {
+  tiroirs: new Map<string, Ligne>(),
+  versions: [] as { nom: string; contenu: string; raison: string }[],
+  appels: 0,
+  /** Les formats annoncés par le GET (sans « bs-enc2: » : le coffre de l'appareil n'en change pas). */
+  formats: ["bs-enc1:", "bs-clair2:"],
+  /** Un statut rendu aux copies gardées (POST), 0 : acceptées. */
+  refusGarder: 0,
+  /** Chaque appel reçu (méthode, et « sans en-tête » sans X-BS-Format). */
+  methodes: [] as string[],
+  /** Tout appel reçoit 426 (le serveur n'a pas vu l'en-tête). */
+  force426: false,
+};
 g.fetch = (async (_url: string, init: RequestInit) => {
   serveur.appels++;
   const rep = (status: number, body: unknown) => ({ status, json: async () => body }) as Response;
-  if (init.method === "GET") return rep(200, { tiroirs: [...serveur.tiroirs].map(([nom, l]) => ({ nom, ...l })) });
+  // Comme la fonction : sans l'en-tête X-BS-Format, 426 dès que la copie est en clair.
+  const aJour = (init.headers as Record<string, string>)["X-BS-Format"] === "bs-clair2";
+  serveur.methodes.push(`${init.method}${aJour ? "" : " sans en-tête"}`);
+  if (serveur.force426) return rep(426, { code: "app_a_mettre_a_jour" });
+  if (!aJour && [...serveur.tiroirs.values()].some((l) => l.contenu.startsWith("bs-clair2:"))) return rep(426, { code: "app_a_mettre_a_jour" });
+  if (init.method === "GET") return rep(200, { tiroirs: [...serveur.tiroirs].map(([nom, l]) => ({ nom, ...l })), formats: serveur.formats });
   const b = JSON.parse(String(init.body)) as { nom: string; contenu: string; rev: number; modifie: string; garder?: boolean };
   if (init.method === "POST") {
+    if (serveur.refusGarder) return rep(serveur.refusGarder, { code: "trop_d_envois" });
     serveur.versions.push({ nom: b.nom, contenu: b.contenu, raison: "conflit" });
     return rep(200, { ok: true });
   }
@@ -587,5 +605,209 @@ describe("rien de noté ne se perd, pas de réessai en boucle (relecture, tour 1
       tel.m.setItem = ranger;
       nuage._reinitialiser();
     }
+  });
+});
+
+describe("revue finale : rien ne se perd, l'ancienne app à l'écart", () => {
+  beforeEach(() => {
+    serveur.tiroirs.clear();
+    serveur.versions = [];
+    serveur.appels = 0;
+    serveur.methodes = [];
+    serveur.formats = ["bs-enc1:", "bs-clair2:"];
+    serveur.refusGarder = 0;
+    serveur.force426 = false;
+    erreurs.length = 0;
+  });
+  const ecurie = (horses: string[], clients: string[] = []) =>
+    JSON.stringify({ state: { horses: horses.map((n) => ({ id: n, name: n })), clients: clients.map((n) => ({ id: n, name: n })), invoices: [], invoiceSeq: {} }, version: 5 });
+  const noms = (xs: { name: string }[] | undefined) => (xs ?? []).map((x) => x.name);
+  const enLigne = async () => JSON.parse((await depuisDistant(serveur.tiroirs.get("be-stable-data")!.contenu, async () => null))!).state;
+  /** Un ordinateur qui envoie Sirius, et un téléphone aligné dessus. */
+  async function deuxAppareils() {
+    const pc = appareil();
+    pc.entrer();
+    await sync();
+    await vault.setItem("be-stable-data", ecurie(["Sirius"]));
+    await attendre();
+    await nuage.envoyer();
+    const tel = appareil();
+    tel.entrer();
+    await sync();
+    return { pc, tel };
+  }
+  /** L'ordinateur ajoute Opale et l'envoie. */
+  async function opale(pc: ReturnType<typeof appareil>) {
+    pc.entrer();
+    await sync();
+    await vault.setItem("be-stable-data", ecurie(["Sirius", "Opale"]));
+    await attendre();
+    await nuage.envoyer();
+  }
+
+  it("C1 : chaque appel (GET, PUT, POST) dit au serveur que l'app lit le clair", async () => {
+    const pc = appareil();
+    pc.entrer();
+    await sync();
+    await vault.setItem("be-stable-data", ecurie(["Sirius"]));
+    await attendre();
+    await nuage.envoyer();
+    // Un téléphone neuf qui a écrit avant de lire : sa copie est gardée (POST) avant d'être remplacée.
+    const tel = appareil();
+    tel.entrer();
+    await vault.setItem("be-stable-data", ecurie(["Tango"]));
+    await attendre();
+    await sync();
+    expect(serveur.methodes).toEqual(expect.arrayContaining(["GET", "PUT", "POST"]));
+    expect(serveur.methodes.filter((m) => m.includes("sans en-tête"))).toEqual([]);
+  });
+
+  it("C1 : un 426 est une erreur claire, rien n'est touché sur l'appareil ni en ligne", async () => {
+    const { pc, tel } = await deuxAppareils();
+    await opale(pc);
+    tel.entrer();
+    await sync();
+    await vault.setItem("be-stable-data", ecurie(["Sirius", "Opale"], ["Hugo"]));
+    await attendre();
+    const avant = serveur.tiroirs.get("be-stable-data")!.rev;
+    serveur.force426 = true;
+    await sync();
+    await nuage.envoyer();
+    expect(serveur.tiroirs.get("be-stable-data")!.rev).toBe(avant);
+    expect(noms((await lire()).clients)).toEqual(["Hugo"]);
+    expect(etatNuage().attente).toBe(true);
+    expect(nuage.etatBrut().derniere?.ok).toBe(false);
+    expect(erreurs).toContainEqual(["copie", "copie en ligne : 426"]);
+  });
+
+  it("I1 : la copie de l'appareil qui ne peut pas être gardée (429) n'est pas remplacée, elle repart ensuite", async () => {
+    const pc = appareil();
+    pc.entrer();
+    await sync();
+    await vault.setItem("be-stable-data", ecurie(["Sirius", "Opale"]));
+    await attendre();
+    await nuage.envoyer();
+    // Un téléphone neuf écrit avant d'avoir lu : la copie en ligne gagnera, la sienne doit d'abord être gardée.
+    const tel = appareil();
+    tel.entrer();
+    await vault.setItem("be-stable-data", ecurie(["Tango"]));
+    await attendre();
+    serveur.refusGarder = 429;
+    try {
+      await sync();
+      expect(noms((await lire()).horses)).toEqual(["Tango"]);
+      expect(serveur.versions.filter((v) => v.raison === "conflit")).toHaveLength(0);
+      expect(serveur.tiroirs.get("be-stable-data")!.rev).toBe(1);
+      expect(etatNuage().attente).toBe(true);
+      // Avant de numéroter, on ne dit pas « à jour » : la copie en ligne n'est pas prise ici.
+      expect((await nuage.relireAvantNumero()).etat).toBe("hors-ligne");
+    } finally {
+      serveur.refusGarder = 0;
+    }
+    // Le réessai : gardée, puis remplacée.
+    await nuage.envoyer();
+    await lire();
+    expect(serveur.versions.filter((v) => v.raison === "conflit")).toHaveLength(1);
+    expect(noms((await lire()).horses)).toEqual(["Sirius", "Opale"]);
+    nuage._reinitialiser();
+  });
+
+  it("I5 : rien ne part en clair tant que le dernier GET ne l'annonce pas, sans blocage d'une journée", async () => {
+    const pc = appareil();
+    pc.entrer();
+    serveur.formats = ["bs-enc1:"];
+    await sync();
+    await vault.setItem("be-stable-data", ecurie(["Sirius"]));
+    await attendre();
+    await nuage.envoyer();
+    expect(serveur.tiroirs.size).toBe(0);
+    expect(serveur.methodes.filter((m) => m.startsWith("PUT"))).toEqual([]);
+    expect(etatNuage().attente).toBe(true);
+    expect(nuage.refusCopie()).toBeNull();
+    // Annoncé au GET suivant : le changement part aussitôt.
+    serveur.formats = ["bs-enc1:", "bs-clair2:"];
+    await sync();
+    expect(noms((await enLigne()).horses)).toEqual(["Sirius"]);
+  });
+
+  it("I2 : une écriture faite pendant que l'écran relit la copie arrivée n'est pas perdue", async () => {
+    const { pc, tel } = await deuxAppareils();
+    await opale(pc);
+    tel.entrer();
+    await nuage.synchroniser();
+    // L'écran a encore Sirius seul en mémoire : la gérante ajoute Hugo avant la relecture.
+    await vault.setItem("be-stable-data", ecurie(["Sirius"], ["Hugo"]));
+    const st = await lire();
+    expect(noms(st.horses)).toEqual(["Sirius", "Opale"]);
+    expect(noms(st.clients)).toEqual(["Hugo"]);
+    await attendre();
+    await nuage.envoyer();
+    expect(noms((await enLigne()).horses)).toEqual(["Sirius", "Opale"]);
+    expect(noms((await enLigne()).clients)).toEqual(["Hugo"]);
+  });
+
+  it("I2 : une écriture glissée entre le GET et le remplacement (chemin simple) n'est pas perdue", async () => {
+    const { pc, tel } = await deuxAppareils();
+    await opale(pc);
+    tel.entrer();
+    // Le geste arrive pendant que l'app trie la copie reçue (premier calcul d'empreinte de la synchro).
+    const vrai = crypto.subtle.digest.bind(crypto.subtle);
+    let geste = true;
+    const espion = vi.spyOn(crypto.subtle, "digest").mockImplementation(((algo: AlgorithmIdentifier, d: BufferSource) => {
+      if (geste) {
+        geste = false;
+        void vault.setItem("be-stable-data", ecurie(["Sirius"], ["Hugo"]));
+      }
+      return vrai(algo, d);
+    }) as typeof crypto.subtle.digest);
+    try {
+      await nuage.synchroniser();
+    } finally {
+      espion.mockRestore();
+    }
+    expect(geste).toBe(false);
+    const st = await lire();
+    expect(noms(st.horses)).toEqual(["Sirius", "Opale"]);
+    expect(noms(st.clients)).toEqual(["Hugo"]);
+  });
+
+  it("I2 : l'écran est prévenu tiroir par tiroir, juste après le remplacement", async () => {
+    const { pc, tel } = await deuxAppareils();
+    await opale(pc);
+    tel.entrer();
+    const prevenus: string[] = [];
+    const off = nuage.ecouterChangements((n) => prevenus.push(...n));
+    // Le moment où la synchro passe au tiroir des réglages.
+    let auxReglages: string[] | null = null;
+    const lireVrai = tel.m.getItem.bind(tel.m);
+    tel.m.getItem = (k: string) => {
+      if (k.startsWith("be-stable-settings@") && !auxReglages) auxReglages = [...prevenus];
+      return lireVrai(k);
+    };
+    try {
+      await nuage.synchroniser();
+    } finally {
+      tel.m.getItem = lireVrai;
+      off();
+    }
+    expect(auxReglages).toEqual(["be-stable-data"]);
+    expect(prevenus).toEqual(["be-stable-data"]);
+  });
+
+  it("M6 : une écriture du coffre qui lève ne laisse pas le tiroir bloqué", async () => {
+    const { pc, tel } = await deuxAppareils();
+    await opale(pc);
+    tel.entrer();
+    const espion = vi.spyOn(crypto.subtle, "encrypt").mockRejectedValueOnce(new Error("chiffrement impossible"));
+    try {
+      await expect(nuage.synchroniser()).rejects.toThrow("chiffrement impossible");
+    } finally {
+      espion.mockRestore();
+    }
+    expect(nuage.ecritureBloquee("be-stable-data")).toBe(false);
+    // L'écran écrit de nouveau normalement.
+    await vault.setItem("be-stable-data", ecurie(["Sirius"], ["Hugo"]));
+    await attendre();
+    expect(noms((await lire()).clients)).toEqual(["Hugo"]);
   });
 });

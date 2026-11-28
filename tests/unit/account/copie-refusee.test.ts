@@ -30,12 +30,12 @@ const serveur = {
   max: 2_000_000,
   /** Les formats chiffrés que le serveur annonce et accepte. */
   formats: ["bs-enc1:"] as string[],
-  /** Le format en clair, accepté depuis le 28 novembre 2026 (pas annoncé : il ne règle pas le coffre). */
+  /** Le format en clair, accepté et annoncé depuis le 28 novembre 2026 (il ne règle pas le coffre). */
   clair: ["bs-clair2:"] as string[],
 };
 g.fetch = (async (_url: string, init: RequestInit) => {
   const rep = (status: number, body: unknown) => ({ status, json: async () => body }) as Response;
-  if (init.method === "GET") return rep(200, { tiroirs: [...serveur.tiroirs].map(([nom, l]) => ({ nom, ...l })), formats: serveur.formats });
+  if (init.method === "GET") return rep(200, { tiroirs: [...serveur.tiroirs].map(([nom, l]) => ({ nom, ...l })), formats: [...serveur.formats, ...serveur.clair] });
   const b = JSON.parse(String(init.body)) as { nom: string; contenu: string; rev: number; modifie: string };
   if (init.method === "PUT") serveur.puts.push(b.contenu);
   if (b.contenu.length > serveur.max) return rep(413, { code: "trop_gros" });

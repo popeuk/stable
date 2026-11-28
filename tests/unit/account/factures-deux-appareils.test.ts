@@ -33,7 +33,7 @@ const serveur = { tiroirs: new Map<string, { rev: number; contenu: string; modif
 g.fetch = (async (_url: string, init: RequestInit) => {
   if (serveur.coupe) throw new TypeError("Failed to fetch");
   const rep = (status: number, body: unknown) => ({ status, json: async () => body }) as Response;
-  if (init.method === "GET") return rep(200, { tiroirs: [...serveur.tiroirs].map(([nom, l]) => ({ nom, ...l })) });
+  if (init.method === "GET") return rep(200, { tiroirs: [...serveur.tiroirs].map(([nom, l]) => ({ nom, ...l })), formats: ["bs-enc1:", "bs-clair2:"] });
   const b = JSON.parse(String(init.body)) as { nom: string; contenu: string; rev: number; modifie: string };
   if (init.method === "POST") return rep(200, { ok: true });
   const cur = serveur.tiroirs.get(b.nom);

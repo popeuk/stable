@@ -158,8 +158,13 @@ function signalerTropAncien() {
   void signalerErreur("copie", TEXTE_TROP_ANCIEN);
 }
 
-/** Ce qui part au serveur pour un contenu en clair : « bs-clair2: » (null si la compression échoue). */
+/**
+ * Ce qui part au serveur pour un contenu en clair : « bs-clair2: » (null si la
+ * compression échoue, ou si le dernier GET ne l'a pas annoncé : une fonction
+ * pas encore à jour le refuserait, rien ne part et le changement attend).
+ */
 async function pourServeur(clair: string): Promise<string | null> {
+  if (!clairAnnonce) return null;
   try {
     return await (await formatClair()).versClair(clair);
   } catch {
@@ -197,9 +202,12 @@ export function compressionPermise(): boolean {
     return false;
   }
 }
+let clairAnnonce = false;
 function noterFormats(formats: unknown) {
+  const f = Array.isArray(formats) ? formats : [];
+  clairAnnonce = f.includes("bs-clair2:");
   try {
-    if (Array.isArray(formats) && formats.includes("bs-enc2:")) localStorage.setItem(GZIP, "1");
+    if (f.includes("bs-enc2:")) localStorage.setItem(GZIP, "1");
     else localStorage.removeItem(GZIP);
   } catch {}
 }
@@ -315,11 +323,14 @@ async function appel(method: "GET" | "PUT" | "POST", body?: unknown): Promise<{ 
   try {
     const res = await fetch(NUAGE_URL, {
       method,
-      headers: { "X-BS-Token": s.token, ...(s.espace ? { "X-BS-Espace": String(s.espace.id) } : {}), ...(body ? { "Content-Type": "application/json" } : {}) },
+      // X-BS-Format : cette app sait lire la copie en clair (sans lui, le serveur répond 426, voir regles.ts).
+      headers: { "X-BS-Token": s.token, "X-BS-Format": "bs-clair2", ...(s.espace ? { "X-BS-Espace": String(s.espace.id) } : {}), ...(body ? { "Content-Type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
       credentials: "omit",
       signal: stop.signal,
     });
+    // 426 : le serveur n'a pas vu l'en-tête X-BS-Format (ne devrait jamais arriver). Comme une panne, et Samuel le sait.
+    if (res.status === 426) void signalerErreur("copie", "copie en ligne : 426");
     return { status: res.status, json: ((await res.json().catch(() => ({}))) ?? {}) as Record<string, unknown> };
   } catch {
     return { status: 0, json: {} };
@@ -329,21 +340,46 @@ async function appel(method: "GET" | "PUT" | "POST", body?: unknown): Promise<{ 
 }
 
 /**
- * Les tiroirs remplacés par la copie en ligne que l'écran n'a pas encore
- * relus. Tant qu'ils ne sont pas relus, l'app a encore les anciennes données
- * en mémoire : une écriture faite d'ici là (l'autopilote au retour sur
- * l'app) effacerait ce qui vient d'arriver. Le coffre l'ignore donc
- * (`ecritureBloquee`), jusqu'à la relecture (`relu`).
+ * Les tiroirs que la copie en ligne est en train de remplacer, ou a remplacés
+ * sans que l'écran les ait relus. D'ici là, l'app a encore les anciennes
+ * données en mémoire : une écriture faite entre-temps (un geste, l'autopilote
+ * au retour sur l'app) effacerait ce qui arrive. Le coffre la met donc de côté
+ * (`mettreDeCote`, la dernière seulement : elle contient les précédentes), et
+ * à la relecture (`relu`) elle est refusionnée sur ce qui est arrivé, à partir
+ * de la version de l'appareil d'avant (`base`) : ce qu'elle a changé reste.
+ * Si rien n'est remplacé, elle s'écrit telle quelle (fin de `resoudre`).
  */
-const aRelire = new Set<string>();
-function marquerARelire(nom: Nom) {
-  aRelire.add(scopedKey(nom));
+interface Relecture {
+  base?: string | null;
+  bloquee?: string;
 }
+const aRelire = new Map<string, Relecture>();
 export function ecritureBloquee(nom: string): boolean {
   return aRelire.has(scopedKey(nom));
 }
-export function relu(nom: string) {
-  aRelire.delete(scopedKey(nom));
+/** Rend true si l'écriture est mise de côté (le coffre ne l'écrit pas). */
+export function mettreDeCote(nom: string, valeur: string): boolean {
+  const a = aRelire.get(scopedKey(nom));
+  if (a) a.bloquee = valeur;
+  return !!a;
+}
+/** L'écran relit ce tiroir (`v`, ce qui est rangé) : rend ce qu'il doit charger, l'écriture mise de côté refusionnée. */
+export async function relu(nom: string, v: string | null): Promise<string | null> {
+  const k = scopedKey(nom);
+  const a = aRelire.get(k);
+  try {
+    for (let b; a?.base && v !== null && (b = a.bloquee) !== undefined; ) {
+      a.bloquee = undefined;
+      const f = (await charger(() => import("@/lib/account/fusion"))).fusionner3(a.base, b, v, true);
+      if (f === null) break;
+      await coffre?.ecrire(nom, (v = f));
+    }
+  } catch {
+    // La fusion n'a pas pu se charger (déjà signalé) : l'écran relit ce qui est arrivé.
+  } finally {
+    if (aRelire.get(k) === a) aRelire.delete(k);
+  }
+  return v;
 }
 
 /** Les écritures en train d'être notées (pour attendre qu'elles le soient). */
@@ -386,17 +422,13 @@ const ecritureRatee = new Set<Nom>();
 /** Les copies de l'appareil déjà gardées sur le serveur (version distante et empreinte) : pas deux fois la même. */
 const dejaGardees = new Set<string>();
 
-/** Écrit un contenu dans le tiroir par le coffre, et vérifie qu'il y est bien. */
+/** Écrit un contenu dans le tiroir par le coffre, et vérifie qu'il y est bien (sinon, `resoudre` libère le tiroir). */
 async function ecrireVerifie(nom: Nom, clair: string): Promise<boolean> {
-  marquerARelire(nom);
   await coffre!.ecrire(nom, clair);
   await notesFaites();
-  if ((await coffre!.lire(nom)) !== clair) {
-    relu(nom);
-    ecritureRatee.add(nom);
-    return false;
-  }
-  return true;
+  if ((await coffre!.lire(nom)) === clair) return true;
+  ecritureRatee.add(nom);
+  return false;
 }
 
 /**
@@ -421,6 +453,25 @@ async function resoudre(nom: Nom, d: Distant | null, simple = false): Promise<bo
     majTiroir(nom, { rev: 0, sale: true });
     return false;
   }
+  // Dès maintenant, une écriture de l'écran est mise de côté (voir aRelire), même avant la lecture de l'appareil.
+  const k = scopedKey(nom);
+  const neuf = !aRelire.has(k);
+  const a: Relecture = aRelire.get(k) ?? {};
+  aRelire.set(k, a);
+  let change = false;
+  try {
+    return (change = await trancher(nom, d, simple, a));
+  } finally {
+    // Rien de remplacé (ou une erreur) : l'écran n'a rien à relire, ce qui a été mis de côté s'écrit tel quel.
+    if (!change && neuf && aRelire.get(k) === a) {
+      aRelire.delete(k);
+      if (a.bloquee !== undefined) await coffre!.ecrire(nom, a.bloquee);
+    }
+  }
+}
+
+async function trancher(nom: Nom, d: Distant, simple: boolean, a: Relecture): Promise<boolean> {
+  if (!coffre) return false;
   const e = lireEtat()[nom] ?? { rev: 0 };
   const clairD = await depuisDistant(d.contenu, (s) => coffre!.ouvrir(s));
   if (clairD === null) {
@@ -432,6 +483,7 @@ async function resoudre(nom: Nom, d: Distant | null, simple = false): Promise<bo
   // « simple » (rien d'attendu) seulement si l'appareil a bien ce qui était aligné : une écriture
   // qui aurait échappé au suivi passe alors par le choix ci-dessous au lieu d'être remplacée.
   let clairL = await coffre.lire(nom);
+  if (a.base === undefined) a.base = clairL;
   if (simple && clairL !== null && (await empreinte(clairL)) === e.empreinte) clairL = null;
   if (clairL === null) return adopterDistant(nom, d, clairD);
   const baseRaw = localStorage.getItem(cleBase(nom));
@@ -443,8 +495,16 @@ async function resoudre(nom: Nom, d: Distant | null, simple = false): Promise<bo
     // Sans fusion, la copie de l'appareil est gardée sur le serveur avant d'être remplacée.
     if (!choix.fusion && clairL !== clairD) {
       const deja = `${nom}:${d.rev}:${await empreinte(clairL)}`;
-      const contenu = dejaGardees.has(deja) ? null : await pourServeur(clairL);
-      if (contenu && (await appel("POST", { nom, contenu, rev: e.rev, modifie: e.modifie, appareil: appareil(), garder: true })).status === 200) dejaGardees.add(deja);
+      if (!dejaGardees.has(deja)) {
+        const contenu = await pourServeur(clairL);
+        // Pas gardée (429, réseau…) : elle n'est pas remplacée, elle attend et repart dans une minute (après le 409).
+        if (!contenu || (await appel("POST", { nom, contenu, rev: e.rev, modifie: e.modifie, appareil: appareil(), garder: true })).status !== 200) {
+          ecritureRatee.add(nom);
+          majTiroir(nom, { sale: true });
+          return false;
+        }
+        dejaGardees.add(deja);
+      }
     }
     if (choix.clair === clairD) return adopterDistant(nom, d, clairD);
   }
@@ -479,7 +539,11 @@ export async function envoyer(): Promise<void> {
     const clair = await coffre.lire(nom);
     if (clair === null) continue;
     const contenu = await pourServeur(clair);
-    if (!contenu) continue;
+    // Pas parti (format pas annoncé, compression ratée) : il attend, sans « à jour ».
+    if (!contenu) {
+      refuse = true;
+      continue;
+    }
     // Refusé tel quel juste avant : renvoyer la même chose ne servirait à rien. La taille est celle de ce qui part.
     if (refusTient(e.refus, contenu)) {
       refuse = true;
@@ -578,7 +642,11 @@ export async function synchroniser(encore = false): Promise<Set<string>> {
         if (!estClair(d.contenu) && !e.sale && raw) majTiroir(nom, { sale: true, n: 1 });
         continue;
       }
-      if (await aligner(nom, d)) changes.add(nom);
+      if (await aligner(nom, d)) {
+        changes.add(nom);
+        // L'écran relit ce tiroir tout de suite, même si la suite s'interrompt : ses écritures ne restent pas de côté.
+        notifier(new Set([nom]));
+      }
     }
     tire = true;
     derniere = { quand: new Date().toISOString(), ok: true };
@@ -590,9 +658,6 @@ export async function synchroniser(encore = false): Promise<Set<string>> {
   } finally {
     enCours = null;
     fin();
-    // Quelle que soit la fin (même une erreur, relancée ensuite), les tiroirs déjà remplacés
-    // doivent être relus par l'écran : sinon le coffre ignorerait leurs écritures.
-    if (changes.size) notifier(changes);
   }
   if (!interrompue) await envoyer();
   return changes;
@@ -618,12 +683,14 @@ export async function relireAvantNumero(): Promise<{ etat: "seul" | "a-jour" | "
     derniere = { quand: new Date().toISOString(), ok: false };
     return { etat: "hors-ligne", change: false };
   }
+  noterFormats(r.json.formats);
   const nom: Nom = "be-stable-data";
   const d = ((r.json.tiroirs ?? []) as Distant[]).find((x) => x.nom === nom);
   const e = lireEtat()[nom];
   const etat = refusCopie() ? "refusee" : "a-jour";
   if (!d || (e?.vu && d.rev === e.rev)) return { etat, change: false };
   let change: boolean;
+  ecritureRatee.delete(nom);
   try {
     change = await aligner(nom, d);
   } catch (err) {
@@ -632,7 +699,8 @@ export async function relireAvantNumero(): Promise<{ etat: "seul" | "a-jour" | "
     return { etat: "hors-ligne", change: false };
   }
   if (change) notifier(new Set([nom]));
-  return { etat, change };
+  // La copie en ligne n'a pas pu être prise ici (plus de place, copie de l'appareil pas gardée) : on ne sait pas.
+  return { etat: ecritureRatee.has(nom) ? "hors-ligne" : etat, change };
 }
 
 /** Envoie tout de suite ce qui attend (une facture vient d'être numérotée : l'autre appareil doit la voir vite). */
@@ -671,6 +739,7 @@ export function _reinitialiser() {
   dejaGardees.clear();
   canalRecu = null;
   manque = false;
+  clairAnnonce = false;
   if (minuteur) clearTimeout(minuteur);
   minuteur = null;
 }
