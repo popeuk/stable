@@ -144,7 +144,7 @@ describe("Fiche client : ses pensions (28 novembre 2026)", () => {
     expect((champ(f, "Cheval") as HTMLSelectElement).value).toBe("h2");
     expect(f.querySelector(".spn-ancien")).toBeNull();
     await taper(champ(f, "Cheval"), "h1");
-    expect(f.querySelector(".spn-ancien")?.textContent).toBe(`Sa fiche indique déjà 420${NB}€ de pension : les mois déjà notés gardent ce prix, celle-ci compte à partir du mois prochain.`);
+    expect(f.querySelector(".spn-ancien")?.textContent).toBe(`Sa fiche indique déjà 420${NB}€ de pension : les mois où ce prix est déjà noté le gardent, celle-ci compte pour les autres.`);
     // Un début passé : la phrase de rattrapage n'est pas dite, ces mois gardent l'ancien prix.
     await taper(champ(f, "Depuis le"), "2026-09-10");
     expect(f.textContent).not.toContain("Les mois passés");
@@ -296,5 +296,18 @@ describe("Fiche client : ses pensions (28 novembre 2026)", () => {
     expect(du()).toEqual([["2026-10", 590, "fiche"], ["2026-11", 590, "fiche"]]);
     st().runAutopilot("2026-12-02");
     expect(du()).toEqual([["2026-10", 590, "fiche"], ["2026-11", 590, "fiche"], ["2026-12", 320, "saisie"]]);
+  });
+
+  it("de bout en bout : app ouverte en novembre seulement, les mois sans l'ancien prix prennent la pension saisie", async () => {
+    useDataStore.setState({ horses: [horse({ pension: 590, ownerName: "Claire" })], horseLinks: [] });
+    st().runAutopilot("2026-11-05");
+    await monter();
+    await clic(bouton(boite, /Ajouter une pension/));
+    const f = feuille()!;
+    await taper(champ(f, "Prix par mois (TTC)"), "320");
+    await taper(champ(f, "Depuis le"), "2026-09-01");
+    await clic(bouton(f, /Ajouter la pension/));
+    const du = () => st().revenues.filter((r) => r.horseId === "h1").map((r) => [r.date.slice(0, 7), r.amount, r.pensionId ? "saisie" : "fiche"]).sort();
+    expect(du()).toEqual([["2026-09", 320, "saisie"], ["2026-10", 320, "saisie"], ["2026-11", 590, "fiche"]]);
   });
 });

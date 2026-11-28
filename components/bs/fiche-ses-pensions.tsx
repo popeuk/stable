@@ -203,7 +203,7 @@ function Ajouter({
         </label>
         {ancien > 0 && (
           <p className="cl-hint spn-ancien">
-            Sa fiche indique déjà {eurc(ancien)} de pension : les mois déjà notés gardent ce prix, celle-ci compte à partir du mois prochain.
+            Sa fiche indique déjà {eurc(ancien)} de pension : les mois où ce prix est déjà noté le gardent, celle-ci compte pour les autres.
           </p>
         )}
         <label className="field">
