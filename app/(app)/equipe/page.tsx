@@ -7,6 +7,7 @@ import { Screen, esc, eur } from "@/components/bs/ui";
 import { LABELS } from "@/components/bs/task-form";
 import { PlanningTete } from "@/components/bs/planning-tete";
 import { useDesk } from "@/components/bs/desk-hook";
+import { useGlisserDoigt } from "@/components/bs/use-glisser-doigt";
 import { Check, Empty, Ic, Seg, ini, sg } from "@/components/carnet/ui";
 import { useDataStore } from "@/stores/data-store";
 import { usePrenom } from "@/lib/account/prenom";
@@ -78,6 +79,10 @@ function Equipe() {
     const id = drag;
     setDrag(null);
     setOver(null);
+    if (id) deplacer(id, listId);
+  }
+  // Souris et doigt : passer une tâche dans une autre colonne, avec « Annuler ».
+  function deplacer(id: string, listId: string) {
     const t = (useDataStore.getState().tasks ?? []).find((x) => x.id === id);
     if (!t || t.listId === listId) return;
     const st = useDataStore.getState();
@@ -89,6 +94,9 @@ function Equipe() {
       () => useDataStore.setState(snap),
     );
   }
+  // Téléphone : appui long sur une carte, puis la glisser au doigt.
+  const plateau = useRef<HTMLDivElement>(null);
+  const doigt = useGlisserDoigt({ actif: !desk && vue === "tableau", plateau, onLacher: deplacer });
   const today = localToday();
   const lists = data.taskLists ?? [];
   const tasks = useMemo(
@@ -123,8 +131,13 @@ function Equipe() {
       <button
         key={t.id}
         type="button"
-        className={`jr-t${isDone(t) ? " jr-done" : ""}${drag === t.id ? " drag" : ""}`}
-        onClick={() => setOpen(t.id)}
+        className={`jr-t${isDone(t) ? " jr-done" : ""}${drag === t.id ? " drag" : ""}${doigt.vue?.id === t.id ? " doigt" : ""}`}
+        style={doigt.vue?.id === t.id ? { transform: `translate(${doigt.vue.dx}px, ${doigt.vue.dy}px)` } : undefined}
+        onClick={() => {
+          if (doigt.clicAvale()) return;
+          setOpen(t.id);
+        }}
+        {...doigt.surCarte(t.id)}
         draggable={desk && vue === "tableau"}
         onDragStart={(e) => {
           e.dataTransfer.effectAllowed = "move";
@@ -237,14 +250,15 @@ function Equipe() {
 
         <div className="rise" style={{ animationDelay: ".14s" }}>
           {vue === "tableau" ? (
-            <div className="jr-board">
+            <div className={`jr-board${doigt.vue ? " glisse" : ""}`} ref={plateau}>
               {lists.map((l) => {
                 const ts = tasks.filter((t) => t.listId === l.id);
                 return (
                   <section
                     key={l.id}
-                    className={`jr-col${over === l.id ? " over" : ""}`}
+                    className={`jr-col${over === l.id || doigt.vue?.col === l.id ? " over" : ""}`}
                     aria-label={l.title}
+                    data-col={l.id}
                     onDragOver={(e) => {
                       if (!drag) return;
                       e.preventDefault();
@@ -303,7 +317,7 @@ function Equipe() {
         )}
         <div className="pad rise" style={{ animationDelay: ".22s" }}>
           <p className="note jr-small">
-            {desk ? "Glisse une tâche d’une colonne à l’autre. " : ""}Quand une tâche qui a un coût passe en « {lists.find((l) => l.isDone)?.title ?? "Fait"} », le montant va dans les frais de l’écurie, partagé entre les chevaux. Les tâches avec une date apparaissent aussi dans le planning.
+            {desk ? "Glisse une tâche d’une colonne à l’autre. " : vue === "tableau" ? "Appuie longuement sur une tâche pour la glisser d’une colonne à l’autre. " : ""}Quand une tâche qui a un coût passe en « {lists.find((l) => l.isDone)?.title ?? "Fait"} », le montant va dans les frais de l’écurie, partagé entre les chevaux. Les tâches avec une date apparaissent aussi dans le planning.
           </p>
         </div>
         <div className="end" />
