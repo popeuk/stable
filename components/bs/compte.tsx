@@ -2,20 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { useShallow } from "zustand/react/shallow";
 import { useDataStore } from "@/stores/data-store";
 import { useUiStore } from "@/stores/ui-store";
 import { DayBlock, moneyCls } from "@/components/bs/day-block";
 import { ligneDe, retirer } from "@/components/bs/retirer";
 import { Ic, Ill, eurc, sg } from "@/components/carnet/ui";
-import { aCompteLe, clientsAFairePayer, demandePresence, estCollectif } from "@/lib/domain/compte-auto";
+import { aCompteLe, demandePresence, estCollectif } from "@/lib/domain/compte-auto";
 import { addDays } from "@/lib/domain/care";
 import { scopedKey } from "@/lib/account/session";
 import type { DayItem } from "@/lib/domain/seances";
-import type { StableData } from "@/lib/domain/types";
 import { localToday } from "@/lib/utils/local-date";
 import { heure } from "@/lib/utils/heure";
-import { FACTURATION } from "@/lib/fonctions";
+import { useFinDuMois, useMaintenant } from "@/components/bs/fin-du-mois";
 
 /**
  * Tout compte, tu retires : les morceaux d'écran partagés par l'accueil, la
@@ -24,20 +22,11 @@ import { FACTURATION } from "@/lib/fonctions";
  * là ? » pour un cours à plusieurs). Styles : app/carnet/accueil2.css (cp-).
  */
 
-const hhmm = (d = new Date()) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 const pl = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
-const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Le jour et l'heure, remis à jour chaque minute. */
-export function useMaintenant() {
-  const [now, setNow] = useState(() => ({ today: localToday(), time: hhmm() }));
-  useEffect(() => {
-    const t = setInterval(() => setNow({ today: localToday(), time: hhmm() }), 60_000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
-}
+// La barre d'onglets n'a besoin que de la fin du mois : elle vit à part (fin-du-mois.ts) pour que l'Accueil ne charge pas tout ce fichier.
+export { useFinDuMois, useMaintenant };
 
 /**
  * Les premiers jours d'usage (trois jours depuis la première ouverture sur
@@ -89,25 +78,6 @@ export function LigneHier() {
       </span>
     </button>
   );
-}
-
-/**
- * La fin du mois (les 3 derniers jours et les 5 premiers du mois suivant) :
- * les clients qui doivent encore pour le mois qui se termine. Hors de cette
- * période, ou facturation masquée (lib/fonctions) : null.
- */
-export function useFinDuMois() {
-  const hydrated = useDataStore((s) => s.hydrated);
-  const data = useDataStore(useShallow((s) => ({ horses: s.horses, revenues: s.revenues, revenueCategories: s.revenueCategories, people: s.people, payments: s.payments, invoices: s.invoices })));
-  const { today } = useMaintenant();
-  return useMemo(() => {
-    // Facturation masquée : plus de « te doivent » en fin de mois, ni de pastille sur Clients.
-    if (!hydrated || !FACTURATION) return null;
-    const r = clientsAFairePayer(data as unknown as StableData, today);
-    if (!r) return null;
-    const enCours = today.slice(0, 7) === `${r.period.year}-${String(r.period.month).padStart(2, "0")}`;
-    return { ...r, count: r.clients.length, mois: MOIS[r.period.month - 1], enCours, today };
-  }, [hydrated, data, today]);
 }
 
 /** « Fin du mois : 4 clients à faire payer », vers la liste des clients. */

@@ -10,15 +10,11 @@ import "@/app/carnet/quatre.css";
 import { nonVues, useDemandes } from "@/lib/account/demandes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CountUp, Ic, eur } from "@/components/carnet/ui";
-import { resteOuManque } from "@/lib/domain/lecture";
+import { useEffect, useRef, useState, type ReactElement } from "react";
+import { Ic } from "@/components/carnet/ui";
 import { useUiStore } from "@/stores/ui-store";
 import { useDataStore } from "@/stores/data-store";
-import { estEstimation } from "@/lib/domain/estimation";
-import { monthBreakdown } from "@/lib/domain/ticket";
-import { currentPeriod } from "@/lib/utils/period";
-import { useFinDuMois } from "@/components/bs/compte";
+import { useFinDuMois } from "@/components/bs/fin-du-mois";
 import { BILAN, CLIENTS_CHEVAUX, under } from "@/components/bs/nav";
 import { TAB_ANALYSE, TAB_ECURIE, TAB_PLANNING, TAB_SUIVI, TAB_VITRINE } from "@/components/bs/navigation";
 
@@ -63,11 +59,6 @@ function useSerre() {
 export function Header() {
   const path = usePathname() ?? "";
   const retour = useRetour2();
-  const net = useNet();
-  const estime = useEstime();
-  const ready = useDataStore((s) => s.hydrated);
-  const tone = estime ? "" : Math.round(net) > 0 ? "in" : Math.round(net) < 0 ? "out" : "";
-  const gain = useGain(net, ready);
   const hdRef = useSerre();
   // Rien de payant ne s'affiche en haut pour un compte gratuit : Mon bilan vient avec Mon argent (lib/briques.ts).
   const briques = useBriques();
@@ -105,17 +96,7 @@ export function Header() {
           </Link>
         </>
       )}
-      {argent && !QUATRE_PARTIES && (
-      <Link href="/argent" className="hd2-bilan" aria-current={under(path, BILAN) ? "page" : undefined} aria-label={`Mon bilan : ${resteOuManque(net)} ${eur(Math.abs(net))}`}>
-        <span>Mon bilan</span>
-        <b className={`num ${tone}`}>{ready ? <CountUp value={Math.round(net)} ms={700} /> : "…"}</b>
-        {gain > 0 && (
-          <span className="chip-fly hd2-fly" aria-hidden="true">
-            {`+${gain}\u00a0€`}
-          </span>
-        )}
-      </Link>
-      )}
+      {argent && !QUATRE_PARTIES && <BilanDiffere path={path} />}
       <Link href="/reglages" className="hd2-gear" aria-current={path.startsWith("/reglages") ? "page" : undefined} aria-label="Réglages">
         <Ic n="gear" />
       </Link>
@@ -123,33 +104,30 @@ export function Header() {
   );
 }
 
-/** Ce qui vient de rentrer, pour le « +X € » qui s'envole ; le chargement des données n'est pas un gain. */
-function useGain(net: number, ready: boolean) {
-  const avant = useRef(net);
-  const pret = useRef(ready);
-  const [gain, setGain] = useState(0);
+/**
+ * « Mon bilan » se charge à part (hd-bilan.tsx) : seul Mon argent ouvert le
+ * montre, l'Accueil gratuit ne télécharge pas le calcul du mois. En attendant
+ * (ou sans réseau), le même bouton qu'avant le chargement des données : « … »,
+ * et toucher mène quand même à Mon bilan.
+ */
+function BilanDiffere({ path }: { path: string }) {
+  const [Bilan, setBilan] = useState<((p: { path: string }) => ReactElement) | null>(null);
   useEffect(() => {
-    const d = Math.round(net - avant.current);
-    avant.current = net;
-    const etaitPret = pret.current;
-    pret.current = ready;
-    if (!ready || !etaitPret || d <= 0) return;
-    setGain(d);
-    const t = setTimeout(() => setGain(0), 1400);
-    return () => clearTimeout(t);
-  }, [net, ready]);
-  return gain;
-}
-
-/** Le chiffre net du mois, pour « Voir mon bilan ». */
-function useNet() {
-  const data = useDataStore();
-  return useMemo(() => monthBreakdown(data, currentPeriod()).net, [data]);
-}
-/** Le chiffre du mois n'est qu'une estimation (écurie neuve) : à l'encre. */
-function useEstime() {
-  const data = useDataStore();
-  return useMemo(() => estEstimation(data, currentPeriod()), [data]);
+    let vivant = true;
+    import("@/components/bs/hd-bilan")
+      .then((m) => vivant && setBilan(() => m.HdBilan))
+      .catch(() => {});
+    return () => {
+      vivant = false;
+    };
+  }, []);
+  if (Bilan) return <Bilan path={path} />;
+  return (
+    <Link href="/argent" className="hd2-bilan" aria-current={under(path, BILAN) ? "page" : undefined} aria-label="Mon bilan">
+      <span>Mon bilan</span>
+      <b className="num">…</b>
+    </Link>
+  );
 }
 
 /**
