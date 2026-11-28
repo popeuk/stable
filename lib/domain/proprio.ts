@@ -199,6 +199,42 @@ export function changerProprio(
   return { horses, revenues: [...revenues, ...added], people: nextPeople, touched, added, owner, before };
 }
 
+/**
+ * Défaire la seule partie propriétaire d'un changement (`changerProprio`),
+ * plus tard dans la journée : `ownerName` rendu à l'ancien nom, la part
+ * `-suite` non facturée retirée, payeur et montant des recettes non
+ * facturées remis comme avant. Aucune personne n'est créée, retirée,
+ * activée ou désactivée ; une recette facturée reste telle quelle (et une
+ * pension dont la part `-suite` est facturée garde son partage).
+ */
+export function defaireProprio(
+  data: Pick<StableData, "horses" | "revenues"> & Partial<Pick<StableData, "invoices">>,
+  horseId: string,
+  c: Pick<ChangementProprio, "touched" | "added" | "before">,
+): Pick<StableData, "horses" | "revenues"> {
+  const pris = recettesFacturees(data.invoices);
+  const partie = new Set(c.added.map((r) => r.id).filter((id) => !pris.has(id)));
+  const back = new Map(c.touched.map((t) => [t.id, t]));
+  const revenues = data.revenues
+    .filter((r) => !partie.has(r.id))
+    .map((r) => {
+      const t = back.get(r.id);
+      if (!t || pris.has(r.id)) return r;
+      const montant = t.amountBefore !== undefined && !pris.has(`${r.id}-suite`);
+      const next: Revenue = { ...r, payer: t.before, ...(montant ? { amount: t.amountBefore!, note: t.noteBefore } : {}) };
+      if (!next.payer) delete next.payer;
+      if (next.note === undefined) delete next.note;
+      return next;
+    });
+  const horses = data.horses.map((h) => {
+    if (h.id !== horseId) return h;
+    const next: Horse = { ...h, ownerName: c.before };
+    if (!c.before) delete next.ownerName;
+    return next;
+  });
+  return { horses, revenues };
+}
+
 const jourNum = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86400000;
 
 /**

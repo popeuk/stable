@@ -45,7 +45,7 @@ import { aCompter } from "@/lib/domain/compte-auto";
 import { addDays as addDaysIso, diffDays } from "@/lib/domain/care";
 import { localToday } from "@/lib/utils/local-date";
 import { prosDeLEquipe } from "@/lib/domain/pros";
-import { avecProprio, changerProprio, nomConnu, renommerClient, retirerClient } from "@/lib/domain/proprio";
+import { avecProprio, changerProprio, defaireProprio, nomConnu, renommerClient, retirerClient, type ChangementProprio } from "@/lib/domain/proprio";
 import { cleClient } from "@/lib/domain/billing";
 import { arreterRecurrentes, migrerSejours, presentDans } from "@/lib/domain/presence";
 import { corrigerRecurrente } from "@/lib/domain/corriger";
@@ -351,8 +351,15 @@ function id(prefix: string): string {
 }
 
 /** La copie en ligne a changé les données avant un numéro : l'écran les relit (et ses écritures repartent des bonnes). */
-/** Qui a reçu aujourd'hui le rôle de propriétaire d'un cheval par relierCheval, et comment le défaire (par cheval). */
-const proprioDuJour = new Map<string, { cle: string; jour: string; undo: () => void }>();
+/** Qui a reçu aujourd'hui le rôle de propriétaire d'un cheval par relierCheval, et ce changement (par cheval). */
+const proprioDuJour = new Map<string, { cle: string; jour: string; c: ChangementProprio; role?: PersonRole }>();
+/** Le dernier changement fait par setOwner (relierCheval le garde dans proprioDuJour). */
+let dernierChangement: ChangementProprio | undefined;
+/** Ce client a-t-il reçu aujourd'hui le rôle de propriétaire de ce cheval (le quitter défait ce changement) ? */
+export const proprioRecuAujourdhui = (horseId: string, nom: string) => {
+  const r = proprioDuJour.get(horseId);
+  return !!r && r.cle === cleClient(nom) && r.jour === localToday();
+};
 
 const RELIRE: OptionsNumero = { relire: async () => void (await useDataStore.persist.rehydrate()) };
 
@@ -954,6 +961,7 @@ export const useDataStore = create<DataState>()(
         proprioDuJour.delete(horseId);
         const s = get();
         const c = changerProprio(s, horseId, name, localToday(), () => id("pers"));
+        dernierChangement = c;
         const hadPerson = new Set((s.people ?? []).map((p) => p.id));
         const prevPeople = s.people ?? [];
         set({ horses: c.horses, revenues: c.revenues, people: c.people });
@@ -1019,15 +1027,27 @@ export const useDataStore = create<DataState>()(
         const jour = localToday();
         const recu = proprioDuJour.get(horseId);
         let undo: (() => void) | undefined;
+        /** Devenir propriétaire, gardé comme changement du jour. */
+        const prendre = () => {
+          const role = (get().people ?? []).find((p) => p.id === personId)?.role;
+          const u = get().setOwner(horseId, nom);
+          if (dernierChangement) proprioDuJour.set(horseId, { cle, jour, c: dernierChangement, role });
+          return u;
+        };
         if (proprio !== (cleClient(h.ownerName ?? "") === cle)) {
-          if (!proprio && recu?.cle === cle && recu.jour === jour) {
-            // Le rôle reçu aujourd'hui : on défait ce changement, le passé ne bouge pas.
-            recu.undo();
+          if (!proprio && recu && proprioRecuAujourdhui(horseId, nom)) {
+            // Le rôle reçu aujourd'hui : on défait sa seule partie propriétaire ; ni clients ni factures ne bougent.
+            set((st) => {
+              const d = defaireProprio(st, horseId, recu.c);
+              // Son rôle d'avant, s'il n'est propriétaire d'aucun autre cheval (la personne elle-même reste).
+              const autre = d.horses.some((x) => cleClient(x.ownerName ?? "") === cle);
+              const people = recu.role && !autre ? (st.people ?? []).map((p) => (p.id === personId ? { ...p, role: recu.role! } : p)) : st.people;
+              return { ...d, people };
+            });
             proprioDuJour.delete(horseId);
-            undo = () => proprioDuJour.set(horseId, { cle, jour, undo: get().setOwner(horseId, nom) });
+            undo = () => void prendre();
           } else {
-            const u = get().setOwner(horseId, proprio ? nom : null);
-            if (proprio) proprioDuJour.set(horseId, { cle, jour, undo: u });
+            const u = proprio ? prendre() : get().setOwner(horseId, null);
             undo = () => (proprioDuJour.delete(horseId), u());
           }
         }

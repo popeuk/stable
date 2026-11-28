@@ -291,4 +291,42 @@ describe("pensions, liens et prix dans le carnet (28 novembre 2026)", () => {
     st().runAutopilot(TODAY);
     expect(st().revenues.map((r) => r.id).sort()).toEqual(["rev-pc-disparue-2026-10", "rev-pc-pc1-2026-09", "rev-pc-pc1-2026-10"]);
   });
+  /* ---- Propriétaire du jour : défaire sans toucher aux clients ni aux factures ---- */
+
+  const recP = (h: string, mois: string) => ({ id: `rev-pension-${h}-${mois}`, stableId: "s", horseId: h, categoryId: "cat-pension", amount: 300, date: `${mois}-01`, source: "recurring" as const });
+  const etat = (h: string) => st().revenues.filter((r) => r.horseId === h).map((r) => [r.id, r.amount, r.payer ?? null, r.note ?? null]);
+
+  it("propriétaire du jour, cas simple : l'essai du matin défait, tout revient comme avant", () => {
+    useDataStore.setState({ revenues: [recP("h2", "2026-10"), recP("h2", "2026-11")] });
+    const avant = { revenues: etat("h2"), people: st().people, links: st().horseLinks };
+    st().relierCheval("p-margot", "h2", "proprietaire");
+    st().relierCheval("p-margot", "h2", null);
+    expect(st().horses.find((h) => h.id === "h2")?.ownerName).toBeUndefined();
+    expect(etat("h2")).toEqual(avant.revenues);
+    expect(st().people).toEqual(avant.people);
+    expect(st().horseLinks).toEqual(avant.links);
+  });
+
+  it("propriétaire du jour : les clients créés ou désactivés depuis le matin restent tels quels", () => {
+    useDataStore.setState({ revenues: [recP("h2", "2026-10")] });
+    st().relierCheval("p-margot", "h2", "proprietaire");
+    const paul = st().ensurePerson("Paul Nouveau", "cavalier");
+    st().updatePerson("p-claire", { active: false });
+    st().relierCheval("p-margot", "h2", "cavalier");
+    expect(st().horses.find((h) => h.id === "h2")?.ownerName).toBeUndefined();
+    expect(st().people?.find((p) => p.id === paul)).toBeDefined();
+    expect(st().people?.find((p) => p.id === "p-claire")?.active).toBe(false);
+  });
+
+  it("propriétaire du jour : une recette facturée depuis reste telle quelle", () => {
+    useDataStore.setState({ horses: [horse({ ownerName: "Claire" }), horse({ id: "h2", name: "Sirius", ownerName: "Claire" })], revenues: [recP("h2", "2026-10"), recP("h2", "2026-11")] });
+    st().relierCheval("p-margot", "h2", "proprietaire");
+    const coupe = etat("h2");
+    expect(coupe.map((r) => r[0])).toEqual(["rev-pension-h2-2026-10", "rev-pension-h2-2026-11", "rev-pension-h2-2026-11-suite"]);
+    expect(coupe[1][1]).toBe(270);
+    useDataStore.setState({ invoices: [facture(["rev-pension-h2-2026-10", "rev-pension-h2-2026-11", "rev-pension-h2-2026-11-suite"])] });
+    st().relierCheval("p-margot", "h2", "cavalier");
+    expect(st().horses.find((h) => h.id === "h2")?.ownerName).toBe("Claire");
+    expect(etat("h2")).toEqual(coupe);
+  });
 });

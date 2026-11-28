@@ -88,7 +88,7 @@ describe("Fiche client : ses chevaux (28 novembre 2026)", () => {
     await monter("Margot");
     await clic(bouton(boite, /Délier Tornade/));
     expect(owner("h1")).toBe("Margot");
-    expect(boite.querySelector(".pp-conf")?.textContent).toContain("Margot n’en sera plus propriétaire à partir d’aujourd’hui.");
+    expect(boite.querySelector(".pp-conf")?.textContent).toContain("Margot n’en sera plus propriétaire à partir d’aujourd’hui. Les mois déjà comptés restent à son nom.");
     await clic(bouton(boite.querySelector(".pp-conf")!, /^Oui$/));
     expect(lignes()).toEqual([]);
     expect(owner("h1")).toBeUndefined();
@@ -171,6 +171,7 @@ describe("Fiche client : ses chevaux (28 novembre 2026)", () => {
     expect(owner("h3")).toBe("Margot");
     await clic(bouton(boite.querySelector('[aria-label="Lien avec Bijou"]')!, /Demi-pension/));
     expect(owner("h3")).toBe("Margot");
+    expect(boite.querySelector(".pp-conf")?.textContent).toContain("Margot n’en sera plus propriétaire : le changement d’aujourd’hui est défait, les mois passés ne bougent pas.");
     await clic(bouton(boite.querySelector(".pp-conf")!, /^Oui$/));
     expect(owner("h3")).toBeUndefined();
     expect(st().revenues.map((r) => [r.id, r.amount, r.payer])).toEqual([["rev-pension-h3-2026-10", 300, undefined]]);

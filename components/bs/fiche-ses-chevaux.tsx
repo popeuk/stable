@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { FeuilleBas } from "@/components/bs/feuille-bas";
 import { esc } from "@/components/bs/ui";
 import { Face, Ic, Seg } from "@/components/carnet/ui";
-import { useDataStore } from "@/stores/data-store";
+import { proprioRecuAujourdhui, useDataStore } from "@/stores/data-store";
 import { useUiStore } from "@/stores/ui-store";
 import { chevauxDe, liensDuCheval } from "@/lib/domain/liens";
 import { prenomDe } from "@/lib/domain/clients";
@@ -79,7 +79,9 @@ export function SesChevaux({ nom, pid }: { nom: string; /** L'id du client, cré
     const cur = liens.get(h.id);
     if (role === cur) return setConf(null);
     if (role !== "proprietaire" && cur !== "proprietaire") return relier(h, role);
-    setConf(role === "proprietaire" ? prendre(h) : { h, role, oui: "Oui", texte: `${qui} n’en sera plus propriétaire à partir d’aujourd’hui.` });
+    // Quitter : reçu aujourd'hui, le changement est défait (relierCheval) ; sinon changerProprio laisse le passé à son nom.
+    const texte = proprioRecuAujourdhui(h.id, nom) ? `${qui} n’en sera plus propriétaire : le changement d’aujourd’hui est défait, les mois passés ne bougent pas.` : `${qui} n’en sera plus propriétaire à partir d’aujourd’hui. Les mois déjà comptés restent à son nom.`;
+    setConf(role === "proprietaire" ? prendre(h) : { h, role, oui: "Oui", texte });
   };
 
   const confirme = (h: Horse, apres?: () => void) =>
