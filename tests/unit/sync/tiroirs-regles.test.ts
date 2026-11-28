@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Fenetre, MAX, Memoire, canal, contenuAccepte, jetonBienForme, versionsEnTrop } from "@/supabase/functions/tiroirs/regles";
+import { ENVOIS_PAR_MINUTE, Fenetre, GARDES_PAR_MINUTE, MAX, Memoire, appAJour, canal, contenuAccepte, jetonBienForme, refus426, versionsEnTrop } from "@/supabase/functions/tiroirs/regles";
 
 const hex = "a".repeat(64);
 
@@ -54,5 +54,35 @@ describe("la fonction tiroirs : ses garde-fous", () => {
     const ids = Array.from({ length: 33 }, (_, i) => ({ id: 100 - i }));
     expect(versionsEnTrop(ids)).toEqual([70, 69, 68]);
     expect(versionsEnTrop(ids.slice(0, 30))).toEqual([]);
+  });
+
+  it("une app sans l'en-tête X-BS-Format reçoit 426 dès qu'un tiroir de l'écurie est en clair, jamais avant", () => {
+    // La nouvelle app : jamais de 426, même sur une écurie en clair.
+    expect(appAJour("bs-clair2")).toBe(true);
+    expect(appAJour(" autre, bs-clair2 ")).toBe(true);
+    expect(refus426("bs-clair2", true, "bs-clair2:H4sI")).toBe(false);
+    // L'ancienne app : comme avant tant que rien n'est en clair.
+    expect(appAJour(null)).toBe(false);
+    expect(appAJour("bs-clair")).toBe(false);
+    expect(refus426(null, false)).toBe(false);
+    expect(refus426(null, false, "bs-enc1:iv.ct")).toBe(false);
+    // Dès qu'un tiroir est en clair, ou que ce qu'elle envoie l'est : 426.
+    expect(refus426(null, true)).toBe(true);
+    expect(refus426(null, true, "bs-enc1:iv.ct")).toBe(true);
+    expect(refus426(null, false, "bs-clair2:H4sI")).toBe(true);
+    expect(refus426("bs-enc2", true)).toBe(true);
+  });
+
+  it("30 envois (PUT) par minute et par compte|écurie, et 6 copies gardées (POST) comptées à part", () => {
+    expect(ENVOIS_PAR_MINUTE).toBe(30);
+    expect(GARDES_PAR_MINUTE).toBe(6);
+    const envois = new Fenetre(ENVOIS_PAR_MINUTE, 60_000);
+    const gardes = new Fenetre(GARDES_PAR_MINUTE, 60_000);
+    // Une écriture toutes les 2 s en équipe (envoi à 800 ms) : 30 en une minute passent.
+    for (let i = 0; i < 30; i++) expect(envois.depasse("7|32", i * 2000)).toBe(false);
+    expect(envois.depasse("7|32", 59_000)).toBe(true);
+    // Les copies gardées ne prennent rien aux envois, et ont leur limite.
+    for (let i = 0; i < 6; i++) expect(gardes.depasse("7|32", 1000 + i)).toBe(false);
+    expect(gardes.depasse("7|32", 2000)).toBe(true);
   });
 });

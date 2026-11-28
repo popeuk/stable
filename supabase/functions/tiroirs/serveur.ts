@@ -22,15 +22,37 @@
 //                      → garde une copie perdante d'un conflit dans les versions
 //                        (on en garde 30 par tiroir, comme pour les remplacées)
 //
+// Une app d'avant le 28 novembre 2026 n'envoie pas l'en-tête X-BS-Format :
+// dès qu'un tiroir de l'écurie ouverte est en « bs-clair2: », elle reçoit 426
+// au GET, au PUT et au POST (regles.ts, `refus426`), comme sans réseau.
+//
 // Garde-fous (audit du 18 octobre, I6, M1, F4) : 2 Mo au plus par envoi,
 // contenu dans un des formats annoncés (« bs-enc1: », « bs-enc2: » compressé puis chiffré,
-// « bs-clair2: » compressé en clair), 6 envois par minute et par compte,
+// « bs-clair2: » compressé en clair), 30 envois (PUT) et 6 copies gardées (POST)
+// par minute et par compte|écurie,
 // jeton au bon format avant tout appel au site, refus gardés 5 minutes,
 // jetons bons gardés 2 minutes, appels au site limités par adresse IP.
 // Les compteurs vivent dans la mémoire de l'instance : ils freinent un abus,
 // ils ne sont pas exacts à l'unité quand Supabase lance plusieurs instances.
 import { createClient } from "npm:@supabase/supabase-js@2.108.2";
-import { CACHE_OK_MS, CACHE_REFUS_MS, FORMATS, Fenetre, MAX, Memoire, VERSIONS, canal, contenuAccepte, jetonBienForme, versionsEnTrop } from "./regles.ts";
+import {
+  CACHE_OK_MS,
+  CACHE_REFUS_MS,
+  ENVOIS_PAR_MINUTE,
+  FORMATS,
+  Fenetre,
+  GARDES_PAR_MINUTE,
+  MAX,
+  Memoire,
+  PREFIXE_CLAIR,
+  VERSIONS,
+  appAJour,
+  canal,
+  contenuAccepte,
+  jetonBienForme,
+  refus426,
+  versionsEnTrop,
+} from "./regles.ts";
 
 /** Ce qui distingue la production de la préprod. */
 export interface Config {
@@ -77,8 +99,11 @@ const db = createClient(URL_SUPABASE, CLE_SERVICE, { auth: { persistSession: fal
 /** Jetons déjà vérifiés (2 minutes) et jetons refusés (5 minutes), dans cette instance. */
 const connus = new Memoire<{ id: number; espaces: number[] }>(CACHE_OK_MS);
 const refuses = new Memoire<true>(CACHE_REFUS_MS);
-/** Envois (PUT, POST) : 6 par minute et par compte. */
-const envois = new Fenetre(6, 60_000);
+/** Envois (PUT) : 30 par minute et par compte|écurie ; copies gardées (POST) : 6, comptées à part. */
+const envois = new Fenetre(ENVOIS_PAR_MINUTE, 60_000);
+const gardes = new Fenetre(GARDES_PAR_MINUTE, 60_000);
+/** La réponse 426 à une app d'avant le 28 novembre 2026. */
+const A_METTRE_A_JOUR = { code: "app_a_mettre_a_jour", message: "Mets l’app à jour pour retrouver la copie en ligne." };
 /** Vérifications auprès du site : 30 par minute et par adresse IP. */
 const verifs = new Fenetre(30, 60_000);
 
@@ -90,7 +115,7 @@ function entetes(req: Request): Record<string, string> {
   const o = req.headers.get("Origin") ?? "";
   const h: Record<string, string> = {
     "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, X-BS-Token, X-BS-Espace",
+    "Access-Control-Allow-Headers": "Content-Type, X-BS-Token, X-BS-Espace, X-BS-Format",
     "Access-Control-Max-Age": "86400",
     "Content-Type": "application/json",
     "Cache-Control": "no-store",
@@ -186,16 +211,24 @@ export function servir(c: Config): void {
     // `userId` est l'écurie des tiroirs lus et écrits ; c'est aussi elle qui
     // donne le canal, pour que le gérant et ses membres soient sur le même.
     const userId = espace;
+    const format = req.headers.get("X-BS-Format");
 
     if (req.method === "GET") {
       const { data, error } = await db.from(c.tiroirs).select("nom, rev, contenu, modifie").eq("user_id", userId);
       if (error) return rep(500, { code: "erreur", message: "Lecture impossible." });
+      if (refus426(format, (data ?? []).some((t) => String(t.contenu).startsWith(PREFIXE_CLAIR)))) return rep(426, A_METTRE_A_JOUR);
       return rep(200, { tiroirs: data ?? [], formats: FORMATS, canal: await canal(userId, secretCanal) });
     }
 
     if (req.method !== "PUT" && req.method !== "POST") return rep(405, { code: "methode" });
+    // Une app sans l'en-tête : 426 dès qu'un tiroir de l'écurie est en clair, avant tout autre refus.
+    if (!appAJour(format)) {
+      const { data: clairs, error } = await db.from(c.tiroirs).select("nom").eq("user_id", userId).like("contenu", `${PREFIXE_CLAIR}%`).limit(1);
+      if (error) return rep(500, { code: "erreur" });
+      if (refus426(format, !!clairs?.length)) return rep(426, A_METTRE_A_JOUR);
+    }
     if (Number(req.headers.get("Content-Length") ?? 0) > MAX + 10_000) return rep(413, { code: "trop_gros" });
-    if (envois.depasse(`${qui.id}|${userId}`)) return rep(429, { code: "trop_d_envois", message: "Trop d’envois. La copie repart dans une minute." });
+    if ((req.method === "PUT" ? envois : gardes).depasse(`${qui.id}|${userId}`)) return rep(429, { code: "trop_d_envois", message: "Trop d’envois. La copie repart dans une minute." });
     let b: Envoi;
     try {
       b = (await req.json()) as Envoi;
@@ -207,6 +240,8 @@ export function servir(c: Config): void {
     const rev = Number(b.rev);
     const modifie = typeof b.modifie === "string" && !Number.isNaN(Date.parse(b.modifie)) ? b.modifie : new Date().toISOString();
     const appareil = typeof b.appareil === "string" ? b.appareil.slice(0, 80) : null;
+    // Du clair reçu sans l'en-tête (ce que l'app n'envoie jamais) : 426 aussi, par sécurité.
+    if (refus426(format, false, contenu)) return rep(426, A_METTRE_A_JOUR);
     if (contenu.length > MAX) return rep(413, { code: "trop_gros" });
     if (!NOMS.has(nom) || !contenuAccepte(contenu) || !Number.isInteger(rev) || rev < 0) return rep(400, { code: "invalide" });
 
@@ -247,6 +282,8 @@ export function servir(c: Config): void {
 
     // Le serveur a une autre version : on la rend, l'app choisit.
     const { data: actuel } = await db.from(c.tiroirs).select("nom, rev, contenu, modifie").eq("user_id", userId).eq("nom", nom).maybeSingle();
+    // Passée en clair entre-temps : une app sans l'en-tête ne doit pas la recevoir.
+    if (refus426(format, String(actuel?.contenu ?? "").startsWith(PREFIXE_CLAIR))) return rep(426, A_METTRE_A_JOUR);
     return rep(409, { code: "conflit", tiroir: actuel });
   });
 }

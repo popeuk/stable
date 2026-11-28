@@ -3,7 +3,7 @@
 
 /** Un envoi au plus 2 Mo : les vraies données d'une écurie font quelques dizaines de Ko. */
 export const MAX = 2_000_000;
-/** Le contenu arrive toujours chiffré par l'app (lib/account/vault.ts). */
+/** L'ancien format de la copie, chiffré par l'app (lib/account/vault.ts) : encore accepté, plus écrit par l'app depuis le 28 novembre 2026. */
 export const PREFIXE = "bs-enc1:";
 /** Le même, compressé (gzip) avant d'être chiffré (19 octobre 2026) : 5 à 10 fois plus petit. */
 export const PREFIXE_COMPRESSE = "bs-enc2:";
@@ -19,6 +19,34 @@ export const PREFIXE_CLAIR = "bs-clair2:";
  * fonction n'est pas redéployée).
  */
 export const FORMATS = [PREFIXE, PREFIXE_COMPRESSE, PREFIXE_CLAIR] as const;
+/**
+ * L'en-tête que l'app envoie depuis le 28 novembre 2026 à chaque appel
+ * (`X-BS-Format: bs-clair2`) : elle sait lire la copie en clair.
+ */
+export const FORMAT_APP = "bs-clair2";
+/** Envois (PUT) par minute et par compte|écurie : en équipe, l'app envoie 800 ms après une écriture. */
+export const ENVOIS_PAR_MINUTE = 30;
+/** Copies perdantes gardées (POST garder) par minute et par compte|écurie, comptées à part. */
+export const GARDES_PAR_MINUTE = 6;
+
+/** L'appel vient d'une app qui sait lire « bs-clair2: » (elle l'a dit par l'en-tête X-BS-Format). */
+export function appAJour(entete: string | null): boolean {
+  return (entete ?? "").split(",").some((f) => f.trim() === FORMAT_APP);
+}
+
+/**
+ * Faut-il répondre 426 ? Une app d'avant le 28 novembre 2026 (sans l'en-tête)
+ * prendrait « bs-clair2: » pour un contenu valide : son écran tomberait vide,
+ * et ce vide, scellé puis renvoyé, serait adopté par toute l'équipe. Dès qu'un
+ * tiroir de l'écurie est en clair (ou que le contenu reçu l'est, par sécurité),
+ * on lui répond donc 426, jamais 400, 401, 409 ni 413 : pour elle, un statut
+ * autre que 200 est une panne de réseau, elle ne touche à rien et réessaie
+ * plus tard. Avant toute conversion, elle marche comme avant.
+ */
+export function refus426(entete: string | null, ecurieEnClair: boolean, recu = ""): boolean {
+  return !appAJour(entete) && (ecurieEnClair || recu.startsWith(PREFIXE_CLAIR));
+}
+
 /** Versions gardées par compte et par tiroir (même nombre que le déclencheur de 0003_tiroirs.sql). */
 export const VERSIONS = 30;
 /** Un jeton vérifié auprès du site reste bon 2 minutes ici (après une déconnexion, il tombe vite). */
