@@ -471,6 +471,9 @@ async function resoudre(nom: Nom, d: Distant | null, simple = false): Promise<bo
   }
 }
 
+/** La version des données d'un tiroir (zustand l'écrit en dernier), 0 sans version. */
+const versionDe = (s: string) => +(/"version":(\d+)}$/.exec(s)?.[1] ?? 0);
+
 async function trancher(nom: Nom, d: Distant, simple: boolean, a: Relecture): Promise<boolean> {
   const e = lireEtat()[nom] ?? { rev: 0 };
   const clairD = await depuisDistant(d.contenu, (s) => coffre!.ouvrir(s));
@@ -484,7 +487,9 @@ async function trancher(nom: Nom, d: Distant, simple: boolean, a: Relecture): Pr
   // qui aurait échappé au suivi passe alors par le choix ci-dessous au lieu d'être remplacée.
   let clairL = await coffre!.lire(nom);
   if (a.base === undefined) a.base = clairL;
-  if (simple && clairL !== null && (await empreinte(clairL)) === e.empreinte) clairL = null;
+  // Une copie en ligne d'une version de données plus basse (une app plus ancienne) passe toujours par
+  // la fusion : elle ne connaît pas les listes ajoutées depuis (lib/account/fusion).
+  if (simple && clairL !== null && versionDe(clairD) >= versionDe(clairL) && (await empreinte(clairL)) === e.empreinte) clairL = null;
   if (clairL === null) return adopterDistant(nom, d, clairD);
   const baseRaw = localStorage.getItem(cleBase(nom));
   const base = baseRaw ? await depuisDistant(baseRaw, (s) => coffre!.ouvrir(s)) : null;

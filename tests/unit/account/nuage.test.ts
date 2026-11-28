@@ -645,6 +645,61 @@ describe("revue finale : rien ne se perd, l'ancienne app à l'écart", () => {
     await nuage.envoyer();
   }
 
+  describe("C1, scénario B : une copie en ligne d'une version de données plus basse", () => {
+    const objectif = { id: "o1", mois: "2026-11", kind: "tache", title: "Foin", sort: 1 };
+    const copie = (version: number, seances: string[], objectifs?: unknown[]) =>
+      JSON.stringify({ state: { horses: [{ id: "Sirius", name: "Sirius" }], seances: seances.map((id) => ({ id })), ...(objectifs ? { objectifs } : {}), invoices: [], invoiceSeq: {} }, version });
+    /** A (à jour, en 7, avec un objectif) envoie ; un vieil appareil s'aligne dessus ; A n'a plus rien en attente. */
+    async function enPlace() {
+      const a = appareil();
+      a.entrer();
+      await sync();
+      await vault.setItem("be-stable-data", copie(7, ["s1"], [objectif]));
+      await attendre();
+      await nuage.envoyer();
+      const vieux = appareil();
+      vieux.entrer();
+      await sync();
+      return { a, vieux };
+    }
+    /** Le vieil appareil écrit `contenu` et l'envoie. */
+    async function envoiDe(vieux: ReturnType<typeof appareil>, contenu: string) {
+      vieux.entrer();
+      await sync();
+      await vault.setItem("be-stable-data", contenu);
+      await attendre();
+      await nuage.envoyer();
+    }
+
+    it("une 6 qui ajoute une séance : la séance arrive, les objectifs restent, la copie renvoyée est en 7", async () => {
+      const { a, vieux } = await enPlace();
+      await envoiDe(vieux, copie(6, ["s1", "s2"]));
+      a.entrer();
+      await sync();
+      await nuage.envoyer();
+      const st = await lire();
+      expect(st.seances.map((x: { id: string }) => x.id)).toEqual(["s1", "s2"]);
+      expect(st.objectifs).toEqual([objectif]);
+      const brut = JSON.parse((await depuisDistant(serveur.tiroirs.get("be-stable-data")!.contenu, async () => null))!);
+      expect(brut.version).toBe(7);
+      expect(brut.state.objectifs).toEqual([objectif]);
+      expect(brut.state.seances.map((x: { id: string }) => x.id)).toEqual(["s1", "s2"]);
+    });
+
+    it("une copie de la même version prend toujours le chemin simple : elle remplace telle quelle", async () => {
+      const { a, vieux } = await enPlace();
+      const autre = copie(7, ["s1", "s2"], []);
+      await envoiDe(vieux, autre);
+      a.entrer();
+      await sync();
+      expect(await vault.getItem("be-stable-data")).toBe(autre);
+      // Rien à renvoyer : la copie de l'appareil est celle en ligne.
+      const avant = serveur.methodes.length;
+      await nuage.envoyer();
+      expect(serveur.methodes.slice(avant)).toEqual([]);
+    });
+  });
+
   it("C1 : chaque appel (GET, PUT, POST) dit au serveur que l'app lit le clair", async () => {
     const pc = appareil();
     pc.entrer();
