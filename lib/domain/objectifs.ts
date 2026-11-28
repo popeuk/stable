@@ -187,3 +187,71 @@ export function recopier(list: Objectif[], de: string, vers: string, actives: It
   const n = neufs.length + (caVide ? 1 : 0);
   return { list: n ? [...base, ...neufs] : list, n, retirees };
 }
+
+/* ------------------------------------------------------------------ */
+/* La carte de tête (Accueil et Suivi)                                  */
+/* ------------------------------------------------------------------ */
+
+/** Ce que disent les cartes de tête de l'Accueil et du Suivi pour un mois. */
+export interface TeteDuMois {
+  /** « Objectif de novembre », « Objectif d’avril 2027 » (l'année si ce n'est pas celle en cours). */
+  titre: string;
+  /** Le grand chiffre : « 2 530 € » ou « 1 sur 6 ». */
+  grand: string;
+  /** À côté : « réalisés sur 3 500 € », « objectifs tenus », « réalisés, sans objectif ». */
+  petit: string;
+  /** La pastille ; null quand rien n'est visé (pas de pastille). */
+  pct: number | null;
+  /** La largeur de la barre (0 à 100), toujours là. */
+  barre: number;
+  /** La ligne du bas. */
+  bas: string;
+  /** Le lien : « Fixer mon objectif » (rien de visé, mois en cours ou à venir) ou « Voir ». */
+  lien: string;
+  /** Rien de visé ce mois-là. */
+  sans: boolean;
+}
+
+const tenusEnMots = (total: number) => `objectif${total > 1 ? "s" : ""} tenu${total > 1 ? "s" : ""}`;
+
+/**
+ * Les phrases et le pourcentage des cartes de tête, repris de l'app du Clos
+ * (ObjectifDuMois, components/TeteVerte.tsx) : le chiffre d'affaires
+ * réalisé (`fait`, monthBreakdown(...).revenue) face au chiffre visé du
+ * mois (caViseDuMois, `depart` : le réglage), puis les objectifs tenus.
+ * Pourcentage : le chiffre visé s'il existe, sinon tenus sur total, sinon 0.
+ * Les deux cartes l'appellent : elles ne peuvent pas dire deux choses.
+ */
+export function teteDuMois(e: {
+  data: Pick<StableData, "objectifs" | "seances">;
+  mois: string;
+  depart: number;
+  fait: number;
+  maintenant: Date;
+  eur: (n: number) => string;
+}): TeteDuMois {
+  const { data, mois, maintenant, eur } = e;
+  const [an, m] = mois.split("-").map(Number);
+  const ceMois = `${maintenant.getFullYear()}-${String(maintenant.getMonth() + 1).padStart(2, "0")}`;
+  const nom = new Date(an, m - 1, 15).toLocaleDateString("fr-FR", { month: "long" });
+  const titre = `Objectif ${/^[aeiouy]/i.test(nom) ? "d’" : "de "}${nom}${an !== maintenant.getFullYear() ? ` ${an}` : ""}`;
+  const cible = caViseDuMois(data, mois, e.depart);
+  const { tenus: t, total } = tenus(data, mois);
+  const fait = Math.max(0, Math.round(e.fait));
+  const sans = !(cible > 0) && total === 0;
+  const pct = cible > 0 ? Math.min(100, Math.round((fait / cible) * 100)) : total ? Math.round((t / total) * 100) : 0;
+  const peutFixer = mois >= ceMois;
+  const fin = new Date(an, m, 0).getDate();
+  const reste = fin - maintenant.getDate();
+  const quand = mois === ceMois ? `Encore ${reste} jour${reste > 1 ? "s" : ""} ce mois-ci` : mois < ceMois ? "Mois terminé" : `${fin} jours ce mois-là`;
+  return {
+    titre,
+    grand: cible > 0 || sans ? eur(fait) : `${t} sur ${total}`,
+    petit: cible > 0 ? `réalisés sur ${eur(cible)}` : sans ? "réalisés, sans objectif" : tenusEnMots(total),
+    pct: sans ? null : pct,
+    barre: pct,
+    bas: cible > 0 && total ? `${t} sur ${total} ${tenusEnMots(total)}` : !(cible > 0) && total ? `${eur(fait)} réalisés` : sans ? (peutFixer ? "Pas encore d’objectif" : "Pas d’objectif ce mois-là") : quand,
+    lien: sans && peutFixer ? "Fixer mon objectif" : "Voir",
+    sans,
+  };
+}

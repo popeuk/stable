@@ -10,10 +10,10 @@ import { estOuverte } from "@/lib/briques";
 import { dayItems } from "@/lib/domain/seances";
 import { localToday } from "@/lib/utils/local-date";
 import { heure } from "@/lib/utils/heure";
-import { hasObjective } from "@/stores/settings-store";
-import { objectifPct, phraseObjectif } from "@/lib/domain/objectif";
+import { teteDuMois } from "@/lib/domain/objectifs";
+import { usePeriodStore } from "@/stores/period-store";
 import { monthBreakdown } from "@/lib/domain/ticket";
-import { currentPeriod } from "@/lib/utils/period";
+import { currentPeriod, periodKey } from "@/lib/utils/period";
 import { usePresence } from "@/components/bs/presence";
 import { PhraseDuJour } from "@/components/da/phrase-du-jour";
 import { AValiderCarte } from "@/components/da/a-valider";
@@ -91,12 +91,12 @@ function Recaps() {
 }
 
 /** Une carte de l'accueil : son titre, son contenu, et le lien vers son onglet. */
-function Carte({ titre, href, lien, ouverte, children, delay, vert }: { titre: string; href: string; lien: string; ouverte: boolean; children: ReactNode; delay: number; vert?: boolean }) {
+function Carte({ titre, href, lien, ouverte, children, delay, vert, onClick }: { titre: string; href: string; lien: string; ouverte: boolean; children: ReactNode; delay: number; vert?: boolean; onClick?: () => void }) {
   return (
     <section className={`q5-carte rise${vert ? " da-carte-verte" : ""}`} style={{ animationDelay: `${delay}s` }}>
       <h2>{titre}</h2>
       {children}
-      <Link href={href} className="q4-lk">
+      <Link href={href} className="q4-lk" onClick={onClick}>
         {lien} <Ic n={ouverte ? "chev" : "lock"} className="" />
       </Link>
     </section>
@@ -143,38 +143,46 @@ function RendezVous() {
   );
 }
 
-/** L'objectif de rentabilité : ce qu'il reste ce mois-ci, face à ce que le gérant vise. */
-function Rentabilite() {
+/**
+ * L'objectif du mois (comme au Clos, décision 3 de Samuel du 28 novembre
+ * 2026) : le chiffre d'affaires réalisé ce mois-ci face au chiffre visé,
+ * puis les objectifs tenus. Mêmes phrases que la tête du Suivi
+ * (teteDuMois) ; le lien ouvre les objectifs du Suivi sur ce mois-ci.
+ */
+export function Rentabilite() {
   const { etat } = useBriques();
   const ouverte = estOuverte(etat.argent);
   const data = useDataStore();
   const ready = useDataStore((s) => s.hydrated);
-  const objective = useSettingsStore((s) => s.objective);
-  const net = useMemo(() => (ouverte ? monthBreakdown(data, currentPeriod()).net : 0), [data, ouverte]);
-  const pct = objectifPct(net, objective);
+  const objectiveCa = useSettingsStore((s) => s.objectiveCa);
+  const mois = periodKey(currentPeriod());
+  const fait = useMemo(() => (ouverte ? monthBreakdown(data, currentPeriod()).revenue : 0), [data, ouverte]);
+  const t = teteDuMois({ data, mois, depart: objectiveCa, fait, maintenant: new Date(), eur });
   return (
-    <Carte titre="Ton objectif du mois" href={ouverte && !hasObjective(objective) ? "/argent?objectif=1" : "/argent"} lien={ouverte && !hasObjective(objective) ? "Te fixer un objectif" : "Voir ta rentabilité"} ouverte={ouverte} delay={0.14} vert={ouverte}>
+    <Carte
+      titre={ouverte ? t.titre : "Ton objectif du mois"}
+      href="/argent#objectifs"
+      lien={ouverte ? t.lien : "Voir tes objectifs"}
+      ouverte={ouverte}
+      delay={0.14}
+      vert={ouverte}
+      onClick={() => usePeriodStore.getState().reset()}
+    >
       {!ouverte ? (
-        <p className="q5-vide">Ce qu’il te reste à la fin du mois, face à ce que tu veux te verser.</p>
+        <p className="q5-vide">Ton chiffre d’affaires du mois, face à ce que tu vises.</p>
       ) : !ready ? (
         <p className="q5-vide">…</p>
       ) : (
         <>
           <div className="q5-net">
-            <b className={net < 0 ? "ko" : undefined}>{eur(Math.round(net))}</b>
-            <small>{net >= 0 ? "il te reste ce mois-ci" : "il te manque ce mois-ci"}</small>
-            {pct !== null && <em>{Math.round(pct)} %</em>}
+            <b>{t.grand}</b>
+            <small>{t.petit}</small>
+            {t.pct !== null && <em>{t.pct} %</em>}
           </div>
-          {pct !== null ? (
-            <>
-              <div className="q5-jauge" role="img" aria-label={`${Math.round(pct)} % de ton objectif`}>
-                <span style={{ width: `${pct}%` }} />
-              </div>
-              <p className="q5-vide">{phraseObjectif(net, objective)}</p>
-            </>
-          ) : (
-            <p className="q5-vide">Tu n’as pas encore d’objectif : combien veux-tu qu’il te reste chaque mois ?</p>
-          )}
+          <div className="q5-jauge" role="img" aria-label={t.pct !== null ? `${t.pct} % de ton objectif` : "Pas d’objectif ce mois-ci"}>
+            <span style={{ width: `${t.barre}%` }} />
+          </div>
+          <p className="q5-vide">{t.bas}</p>
         </>
       )}
     </Carte>

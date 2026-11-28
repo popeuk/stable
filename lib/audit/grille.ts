@@ -21,6 +21,7 @@ import { monthBreakdown, reconciledNets, estAuGerant } from "@/lib/domain/ticket
 import { chevauxPresents } from "@/lib/domain/presence";
 import { prixDe } from "@/lib/domain/ajouter";
 import { seanceToValidate } from "@/lib/domain/seances";
+import { caViseDuMois } from "@/lib/domain/objectifs";
 
 export { GRILLE, VOLETS } from "@/lib/audit/grille-criteres";
 export type { VoletKey, Pts, Critere, Vu, Geste, Resultat, Volet } from "@/lib/audit/grille-criteres";
@@ -210,9 +211,11 @@ export function mesureVivre(e: Pick<EntreeGrille, "data" | "capacity" | "objecti
   };
 
   // Objectif.
+  // Le chiffre visé du mois en cours (objectifs du mois, sinon le réglage de départ).
+  const caVise = caViseDuMois(data, mois, e.objectiveCa);
   out["v-objectif"] =
-    e.objectiveCa > 0
-      ? { points: 2, constat: `Un chiffre d’affaires est visé : ${e.objectiveCa.toLocaleString("fr-FR")} € par mois.` }
+    caVise > 0
+      ? { points: 2, constat: `Un chiffre d’affaires est visé ce mois-ci : ${caVise.toLocaleString("fr-FR")} €.` }
       : e.objective > 0
         ? { points: 1, constat: `Tu vises qu’il te reste ${e.objective.toLocaleString("fr-FR")} € par mois, sans chiffre d’affaires visé.`, geste: { titre: "Fixer le chiffre d’affaires visé du mois", qui: "Toi, dans l’Analyse", effort: "2 min" } }
         : { points: 0, constat: "Pas d’objectif pour le mois.", geste: { titre: "Fixer ton objectif du mois", qui: "Toi, dans l’Analyse", effort: "2 min" } };

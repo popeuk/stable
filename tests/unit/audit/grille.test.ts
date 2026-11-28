@@ -103,6 +103,18 @@ describe("la grille d'audit", () => {
     expect(mesureVivre({ data: data(), capacity: 0, objective: 1000, objectiveCa: 0 }, NOW)["v-objectif"].points).toBe(1);
   });
 
+  it("l'objectif : lit le chiffre visé du mois en cours, pas celui d'un autre mois", () => {
+    const v = (objectifs: StableData["objectifs"], objectiveCa: number, objective = 0) => mesureVivre({ data: data({ objectifs }), capacity: 0, objective, objectiveCa }, NOW)["v-objectif"];
+    // Le chiffre posé pour novembre vaut 2, même sans réglage de départ.
+    expect(v([{ id: "o", mois: "2026-11", kind: "ca", cible: 3500, sort: 0 }], 0).points).toBe(2);
+    expect(v([{ id: "o", mois: "2026-11", kind: "ca", cible: 3500, sort: 0 }], 0).constat.replace(/\s/g, " ")).toContain("3 500 €");
+    // Un chiffre posé pour décembre ne compte pas en novembre.
+    expect(v([{ id: "o", mois: "2026-12", kind: "ca", cible: 3500, sort: 0 }], 0).points).toBe(0);
+    // « Pas de chiffre ce mois-ci » l'emporte sur le réglage : seulement le net vaut 1, rien vaut 0.
+    expect(v([{ id: "o", mois: "2026-11", kind: "ca", sort: 0 }], 8000).points).toBe(0);
+    expect(v([{ id: "o", mois: "2026-11", kind: "ca", sort: 0 }], 8000, 1000).points).toBe(1);
+  });
+
   it("garde la réponse du gérant sans la noter", () => {
     const r = mesureVivre({ data: data({ reponsesAudit: { "v-foin": "220 € la tonne, 40 t par an" } }), capacity: 0, objective: 0, objectiveCa: 0 }, NOW);
     expect(r["v-foin"].points).toBeNull();
