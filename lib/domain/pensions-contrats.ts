@@ -70,10 +70,10 @@ export function payeurDe(p: PensionContrat, data: Pick<StableData, "horses" | "p
  * Les recettes de pension manquantes, de `depuis` (AAAA-MM), ou du début
  * d'une pension s'il est plus ancien, au mois en cours.
  * Une pension déjà postée pour un mois ne l'est pas deux fois ; une ligne
- * supprimée par le gérant (dismissed) ne revient pas. Le mois de la
- * bascule, si le cheval a déjà une recette de pension sans contrat ce mois-là
- * (postée par l'ancien autopilote ou à la main) et une seule pension saisie,
- * on ne double pas.
+ * supprimée par le gérant (dismissed) ne revient pas. Un mois où le cheval
+ * a déjà une recette de pension sans contrat (postée par l'ancien autopilote
+ * ou à la main), aucune pension saisie n'est postée, quel que soit leur
+ * nombre : on ne double pas.
  */
 export function ensurePensionsContrats(
   data: Pick<StableData, "horses" | "people" | "horseLinks" | "pensions" | "revenues"> & { revenueCategories: Category[] },
@@ -89,18 +89,20 @@ export function ensurePensionsContrats(
   const skip = new Set(dismissed);
   const postees = new Set(data.revenues.filter((r) => r.pensionId).map((r) => `${r.pensionId}|${r.date.slice(0, 7)}`));
   const anciennes = new Set(data.revenues.filter((r) => r.categoryId === cat.id && !r.pensionId).map((r) => `${r.horseId}|${r.date.slice(0, 7)}`));
-  const parCheval = new Map<string, number>();
-  for (const p of contrats) parCheval.set(p.horseId, (parCheval.get(p.horseId) ?? 0) + 1);
 
   const out: Revenue[] = [];
   // Une pension commencée avant `depuis` rattrape ses mois depuis son début (24 au plus).
   const cur = today.slice(0, 7);
   const debut = contrats.reduce((m, p) => (p.startDate.slice(0, 7) < m ? p.startDate.slice(0, 7) : m), depuis ?? cur);
   for (const mk of moisEntre(debut, cur)) {
-    for (const p of contrats) {
+    for (const c of contrats) {
+      // Un cheval parti : rien après sa sortie, le mois de sortie au prorata.
+      const h = data.horses.find((x) => x.id === c.horseId)!;
+      const p = h.exitDate && !(c.endDate && c.endDate <= h.exitDate) ? { ...c, endDate: h.exitDate } : c;
       if (!pensionCourt(p, mk) || (mk === cur && p.startDate > today)) continue;
       if (postees.has(`${p.id}|${mk}`)) continue;
-      if (parCheval.get(p.horseId) === 1 && anciennes.has(`${p.horseId}|${mk}`)) continue;
+      // Une recette « Pension » sans contrat ce mois-là (l'ancien autopilote ou à la main) : aucune pension saisie ne s'y ajoute.
+      if (anciennes.has(`${p.horseId}|${mk}`)) continue;
       const rid = pensionContratRevenueId(p.id, mk);
       if (skip.has(rid)) continue;
       const m = montantDuMois(p, mk);
@@ -108,7 +110,7 @@ export function ensurePensionsContrats(
       const payer = payeurDe(p, data);
       out.push({
         id: rid,
-        stableId: data.horses.find((h) => h.id === p.horseId)?.stableId ?? "",
+        stableId: h.stableId,
         horseId: p.horseId,
         categoryId: cat.id,
         amount: m.amount,

@@ -682,8 +682,6 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   let sportAValider = 0;
   /** Les mois (cheval|mois) où une recette « Pension » notée à la main empêche l'app de poster la pension saisie. */
   const pensionSautee = new Set<string>();
-  /** Les recettes « Pension » notées à la main un mois où plusieurs pensions saisies courent sur le cheval : comptées en plus. */
-  let pensionEnPlus = 0;
   for (const m of mouvements) {
     const date = jour(m.date);
     const montant = nombre(m.montant);
@@ -743,12 +741,10 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
       continue;
     }
     if (cle === "pension" && h) {
-      // La règle de l'app (ensurePensionsContrats) : un cheval à une seule pension saisie qui a déjà une recette
-      // « Pension » sans contrat ce mois-là ne reçoit pas la pension du mois ; à plusieurs, elles s'ajoutent.
+      // La règle de l'app (ensurePensionsContrats) : un cheval qui a déjà une recette « Pension » sans contrat
+      // ce mois-là ne reçoit aucune de ses pensions saisies ce mois-là.
       const mk = date.slice(0, 7);
-      const duCheval = pensions.filter((p) => p.horseId === h.id && p.amount > 0);
-      if (duCheval.length === 1 && pensionCourt(duCheval[0], mk)) pensionSautee.add(`${h.id}|${mk}`);
-      else if (duCheval.length > 1 && duCheval.some((p) => pensionCourt(p, mk))) pensionEnPlus++;
+      if (pensions.some((p) => p.horseId === h.id && p.amount > 0 && pensionCourt(p, mk))) pensionSautee.add(`${h.id}|${mk}`);
     }
     revenues.push({ id, stableId: STABLE_ID, horseId: h?.id ?? "", categoryId, amount: montant, date, note: label, source: "manual", ...avecTva });
     c.compter("recettes");
@@ -756,7 +752,6 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   if (categoriesInconnues) c.remarques.push(`${categoriesInconnues} ${categoriesInconnues > 1 ? "frais ou recettes d'une catégorie inconnue au Clos : rangés" : "frais ou recette d'une catégorie inconnue au Clos : rangé"} en « Autre ».`);
   if (sportAValider) c.remarques.push(`${sportAValider} recette(s) « travail » ou « concours » rangée(s) en « Sport » : à valider.`);
   if (pensionSautee.size) c.remarques.push(`Une recette de pension notée à la main existe un mois où le cheval a aussi sa pension saisie : l'app ne postera pas la pension ce mois-là (${pensionSautee.size} mois concerné(s)). Au Clos, les deux comptaient.`);
-  if (pensionEnPlus) c.remarques.push(`${pensionEnPlus} recette(s) de pension notée(s) à la main un mois où le cheval a plusieurs pensions saisies : elles s'ajoutent aux pensions postées par l'app, comme au Clos ; doublon possible, à vérifier.`);
 
   /* ---- Le carnet de soins (un soin payé a sa dépense liée) ---- */
   const careEvents: CareEvent[] = [];

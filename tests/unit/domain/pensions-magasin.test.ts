@@ -56,6 +56,9 @@ describe("pensions, liens et prix dans le carnet (28 novembre 2026)", () => {
     st().arreterPensionContrat(pid, "2026-11-10", TODAY);
     expect(pc(pid)).toEqual([["2026-10", 300], ["2026-11", 100]]);
     expect(st().pensions?.[0].endDate).toBe("2026-11-10");
+    // En décembre, l'autopilote ne poste rien.
+    st().runAutopilot("2026-12-05");
+    expect(pc(pid)).toEqual([["2026-10", 300], ["2026-11", 100]]);
     // Une recette facturée n'est jamais retirée, même après la fin.
     st().arreterPensionContrat(pid, "2026-09-30", TODAY);
     expect(pc(pid)).toEqual([["2026-10", 300]]);
@@ -75,7 +78,6 @@ describe("pensions, liens et prix dans le carnet (28 novembre 2026)", () => {
     st().deleteHorse("h1");
     expect(st().pensions).toEqual([]);
     expect(st().horseLinks?.map((l) => l.horseId)).toEqual(["h2"]);
-    useDataStore.setState({ pensionsAu: undefined });
     st().runAutopilot(TODAY);
     expect(st().revenues.filter((r) => r.horseId === "h1")).toEqual([]);
   });
@@ -105,6 +107,37 @@ describe("pensions, liens et prix dans le carnet (28 novembre 2026)", () => {
     expect(p?.endDate).toBe("2026-11-10");
     expect(st().pensions?.find((x) => x.id === fini)?.endDate).toBe("2026-10-20");
     expect(pc(pid)).toEqual([["2026-10", 300], ["2026-11", 100]]);
+  });
+
+  it("rouvrir une pension arrêtée refait le mois de la fin", () => {
+    const pid = st().addPensionContrat({ horseId: "h1", amount: 310, startDate: "2026-09-01" }, TODAY);
+    st().arreterPensionContrat(pid, "2026-10-10", TODAY);
+    expect(pc(pid)).toEqual([["2026-09", 310], ["2026-10", 100]]);
+    st().updatePensionContrat(pid, { endDate: null }, TODAY);
+    expect(pc(pid).sort()).toEqual([["2026-09", 310], ["2026-10", 310], ["2026-11", 310]]);
+  });
+
+  it("avancer le début refait les mois passés", () => {
+    const pid = st().addPensionContrat({ horseId: "h1", amount: 300, startDate: "2026-09-15" }, TODAY);
+    expect(pc(pid)[0]).toEqual(["2026-09", 160]);
+    st().updatePensionContrat(pid, { startDate: "2026-09-01" }, TODAY);
+    expect(pc(pid).sort()).toEqual([["2026-09", 300], ["2026-10", 300], ["2026-11", 300]]);
+  });
+
+  it("corriger une pension garde ce qui est facturé, même ce mois-ci", () => {
+    const pid = st().addPensionContrat({ horseId: "h1", amount: 300, startDate: "2026-09-15" }, TODAY);
+    useDataStore.setState({ invoices: [facture([`rev-pc-${pid}-2026-09`, `rev-pc-${pid}-2026-11`])] });
+    st().updatePensionContrat(pid, { startDate: "2026-09-01", amount: 320 }, TODAY);
+    expect(pc(pid).sort()).toEqual([["2026-09", 160], ["2026-10", 300], ["2026-11", 300]]);
+  });
+
+  it("un cheval revenu retrouve ses pensions", () => {
+    const pid = st().addPensionContrat({ horseId: "h1", amount: 300, startDate: "2026-10-01" }, TODAY);
+    st().archiveHorse("h1", "2026-11-10");
+    expect(pc(pid)).toEqual([["2026-10", 300], ["2026-11", 100]]);
+    st().restoreHorse("h1", "2026-11-11");
+    expect(st().pensions?.find((x) => x.id === pid)?.endDate).toBeNull();
+    expect(pc(pid)).toEqual([["2026-10", 300], ["2026-11", 300]]);
   });
 
   it("relier en propriétaire écrit aussi le propriétaire du cheval", () => {

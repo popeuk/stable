@@ -470,12 +470,16 @@ export const useDataStore = create<DataState>()(
 
       restoreHorse: (horseId, date, infos) => {
         const today = localToday();
+        const sortie = get().horses.find((h) => h.id === horseId)?.exitDate;
         set((s) => {
           const horse = s.horses.find((h) => h.id === horseId);
           if (!horse) return s;
           const next = revenirLe(horse, date ?? today, today, infos);
           return { horses: s.horses.map((h) => (h.id === horseId ? next : h)) };
         });
+        // Les pensions arrêtées à sa sortie (archiveHorse) reprennent, le mois de sortie refait.
+        if (sortie && !get().horses.find((h) => h.id === horseId)?.exitDate)
+          for (const p of get().pensions ?? []) if (p.horseId === horseId && p.endDate === sortie) get().updatePensionContrat(p.id, { endDate: null }, today);
         // Sa pension du mois, s'il en a une et qu'elle n'est pas déjà là.
         get().runAutopilot(today);
       },
@@ -961,7 +965,12 @@ export const useDataStore = create<DataState>()(
           // Ses liens et prix s'en vont ; ses pensions restent sur le cheval, sans payeur (le propriétaire paie).
           horseLinks: (s.horseLinks ?? []).filter((l) => l.personId !== pid),
           prixClients: (s.prixClients ?? []).filter((p) => p.personId !== pid),
-          pensions: (s.pensions ?? []).map((p) => (p.personId === pid ? (({ personId: _, ...r }) => r)(p) : p)),
+          pensions: (s.pensions ?? []).map((p) => {
+            if (p.personId !== pid) return p;
+            const { personId: _p, ...r } = p;
+            void _p;
+            return r;
+          }),
         })),
 
       addPrestation: (p) => {
@@ -1012,11 +1021,22 @@ export const useDataStore = create<DataState>()(
 
       updatePensionContrat: (pid, patch, today) => {
         set((s) => {
-          const pensions = (s.pensions ?? []).map((p) => (p.id === pid ? { ...p, ...patch } : p));
-          // Les recettes du mois en cours et à venir se refont au nouveau contrat ; les mois passés restent.
-          const mk = today.slice(0, 7);
-          const revenues = s.revenues.filter((r) => !(r.pensionId === pid && r.date.slice(0, 7) >= mk));
-          return { pensions, revenues };
+          const a = (s.pensions ?? []).find((p) => p.id === pid);
+          if (!a) return s;
+          const n = { ...a, ...patch };
+          // Les mois touchés se refont (rattrapage) : le mois en cours et après, et entre l'ancien et le nouveau
+          // début, l'ancienne et la nouvelle fin (sans fin = toujours). Une recette facturée ne bouge jamais.
+          const mo = (d?: string | null) => (d ? d.slice(0, 7) : "9999-99");
+          const entre = (m: string, x: string, y: string) => (x < y ? x <= m && m <= y : y <= m && m <= x);
+          const touche = (m: string) =>
+            m >= today.slice(0, 7) ||
+            (a.startDate !== n.startDate && entre(m, mo(a.startDate), mo(n.startDate))) ||
+            ((a.endDate ?? null) !== (n.endDate ?? null) && entre(m, mo(a.endDate), mo(n.endDate)));
+          const pris = recettesFacturees(s.invoices);
+          return {
+            pensions: (s.pensions ?? []).map((p) => (p.id === pid ? n : p)),
+            revenues: s.revenues.filter((r) => !(r.pensionId === pid && touche(r.date.slice(0, 7)) && !pris.has(r.id))),
+          };
         });
         get().runAutopilot(today);
       },
