@@ -30,6 +30,21 @@ const attendre = (ms: number) => act(async () => void (await vi.advanceTimersByT
 const alerte = () => boite.querySelector('[role="alert"]')?.textContent ?? null;
 const membres = () => [...boite.querySelectorAll(".eq-membres b")].map((b) => b.textContent);
 const formulaire = () => boite.querySelector("form.eq-inviter");
+const differe = <T,>() => {
+  let tenir!: (v: T) => void;
+  let lacher!: (e: unknown) => void;
+  const promesse = new Promise<T>((a, b) => ((tenir = a), (lacher = b)));
+  return { promesse, tenir, lacher };
+};
+const inviterPaul = async () => {
+  const champ = boite.querySelector<HTMLInputElement>("#eq-email")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(champ, "paul@exemple.test");
+    champ.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => formulaire()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+};
+const reessayer = () => [...boite.querySelectorAll("button")].find((b) => b.textContent === "Réessayer")!;
 
 describe("Équipe : la section tient face à un refus de l'hébergeur (28 novembre 2026)", () => {
   beforeEach(() => {
@@ -94,11 +109,54 @@ describe("Équipe : la section tient face à un refus de l'hébergeur (28 novemb
     // Plus rien ne part tout seul ; « Réessayer » relance la lecture.
     await attendre(120_000);
     expect(equipe).toHaveBeenCalledTimes(RELECTURES_MS.length + 1);
-    equipe.mockResolvedValueOnce(avecClaire);
-    const bouton = [...boite.querySelectorAll("button")].find((b) => b.textContent === "Réessayer")!;
-    await act(async () => bouton.click());
+    // Au clic, le message s'efface tout de suite, avant même la réponse.
+    const enRoute = differe<typeof avecClaire>();
+    equipe.mockReturnValueOnce(enRoute.promesse);
+    await act(async () => reessayer().click());
+    expect(alerte()).toBeNull();
+    await act(async () => enRoute.tenir(avecClaire));
     expect(membres()).toEqual(["Claire"]);
     expect(alerte()).toBeNull();
+  });
+
+  it("une invitation pendant un essai en route : une seule série de relectures ensuite", async () => {
+    const enRoute = differe<typeof vide>();
+    equipe.mockReturnValueOnce(enRoute.promesse).mockRejectedValue(trop());
+    inviter.mockResolvedValue({ ok: true });
+    await monter();
+    await inviterPaul();
+    expect(equipe).toHaveBeenCalledTimes(2);
+    // L'ancien essai échoue à son tour : il ne pose aucune relecture.
+    await act(async () => enRoute.lacher(trop()));
+    await attendre(120_000);
+    // L'essai en route, puis la nouvelle série : 1 + 5 essais, pas deux séries.
+    expect(equipe).toHaveBeenCalledTimes(1 + RELECTURES_MS.length + 1);
+    expect(alerte()).toContain("Ça n’a pas marché");
+  });
+
+  it("l'écran se ferme pendant une série : plus aucun appel", async () => {
+    const enRoute = differe<typeof vide>();
+    equipe.mockRejectedValueOnce(trop()).mockReturnValueOnce(enRoute.promesse).mockRejectedValue(trop());
+    await monter();
+    await attendre(RELECTURES_MS[0]);
+    expect(equipe).toHaveBeenCalledTimes(2);
+    act(() => racine.unmount());
+    await act(async () => enRoute.lacher(trop()));
+    await attendre(120_000);
+    expect(equipe).toHaveBeenCalledTimes(2);
+    racine = createRoot(boite);
+  });
+
+  it("un ancien essai qui revient après le nouveau ne réaffiche pas une liste périmée", async () => {
+    const ancien = differe<typeof avecClaire>();
+    const avecPaul = { membres: [...avecClaire.membres, { email: "paul@exemple.test", prenom: "Paul", accepte: false }], espaces: [], invitations: [] };
+    equipe.mockReturnValueOnce(ancien.promesse).mockResolvedValueOnce(avecPaul);
+    inviter.mockResolvedValue({ ok: true });
+    await monter();
+    await inviterPaul();
+    expect(membres()).toEqual(["Claire", "Paul"]);
+    await act(async () => ancien.tenir(avecClaire));
+    expect(membres()).toEqual(["Claire", "Paul"]);
   });
 
   it("une coupure après une invitation : ce qui était affiché reste", async () => {
@@ -106,12 +164,7 @@ describe("Équipe : la section tient face à un refus de l'hébergeur (28 novemb
     inviter.mockResolvedValue({ ok: true });
     await monter();
     expect(membres()).toEqual(["Claire"]);
-    const champ = boite.querySelector<HTMLInputElement>("#eq-email")!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(champ, "paul@exemple.test");
-      champ.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await act(async () => formulaire()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    await inviterPaul();
     expect(inviter).toHaveBeenCalledWith("paul@exemple.test");
     await attendre(RELECTURES_MS[0] + RELECTURES_MS[1]);
     expect(membres()).toEqual(["Claire"]);

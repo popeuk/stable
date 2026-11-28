@@ -77,6 +77,19 @@ describe("une seule lecture de /demandes à l'ouverture d'un écran (28 novembre
     fin();
   });
 
+  it("une coupure avec un compte : false en ligne, null hors ligne, et la sonde se refait", async () => {
+    const { m, appels, fin } = await avecCompte(() => Promise.reject(new TypeError("coupé")));
+    const nav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", { value: { onLine: true }, configurable: true });
+    expect(await m.routesSite()).toBe(false);
+    Object.defineProperty(globalThis, "navigator", { value: { onLine: false }, configurable: true });
+    expect(await m.routesSite()).toBe(null);
+    // Chaque sonde a relu les demandes (la coupure ne bloque pas 5 minutes), une fois chacune.
+    expect(appels).toHaveLength(2);
+    if (nav) Object.defineProperty(globalThis, "navigator", nav);
+    fin();
+  });
+
   it("la sonde seule lit les demandes une fois, et un 404 cache le Contact", async () => {
     const { m, appels, fin } = await avecCompte(async () => new Response(JSON.stringify({ code: "rest_no_route" }), { status: 404 }));
     expect(await m.routesSite()).toBe(false);

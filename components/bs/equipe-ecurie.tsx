@@ -44,7 +44,9 @@ export function EquipeEcurie() {
   // La lecture de l'équipe a échoué après tous les essais : le message et « Réessayer ».
   const [echec, setEchec] = useState<string | null>(null);
   const minuteur = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const monte = useRef(true);
+  // La série de lectures en cours : chaque `lire()` en ouvre une nouvelle, et
+  // un essai d'une ancienne série (ou d'après la fermeture) ne touche plus à rien.
+  const serie = useRef(0);
   const [email, setEmail] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [compte, setCompte] = useState(false);
@@ -55,21 +57,23 @@ export function EquipeEcurie() {
   /**
    * Lit l'équipe. Après un refus passager, la lecture suivante part plus tard
    * (`RELECTURES_MS`), sans attendre : la promesse rendue est celle du premier essai.
+   * Une nouvelle lecture remplace la série d'avant, même si son essai est encore en route.
    */
   const lire = useCallback(async () => {
     if (minuteur.current) clearTimeout(minuteur.current);
     minuteur.current = null;
+    const ma = ++serie.current;
     const essayer = async (n: number): Promise<void> => {
       try {
         const e = await api.equipe();
-        if (!monte.current) return;
+        if (serie.current !== ma) return;
         setEq(e);
         setEchec(null);
         // Le gérant qui a une équipe : la copie en ligne se relit plus souvent (components/bs/nuage-sync).
         const s = getSession();
         if (s?.kind === "compte" && !s.espace) updateAccount({ avecEquipe: e.membres.some((m) => m.accepte) });
       } catch (e) {
-        if (!monte.current) return;
+        if (serie.current !== ma) return;
         if (e instanceof ApiError && e.status === 404) return setAbsente(true);
         if (refusPassager(e) && n < RELECTURES_MS.length) {
           minuteur.current = setTimeout(() => void essayer(n + 1), RELECTURES_MS[n]);
@@ -82,14 +86,15 @@ export function EquipeEcurie() {
   }, []);
 
   useEffect(() => {
-    monte.current = true;
     const s = getSession();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCompte(s?.kind === "compte");
     setEspace(s?.kind === "compte" && s.espace ? { id: s.espace.id, nom: s.espace.nom, gerant: s.espace.gerant } : null);
     if (s?.kind === "compte") void lire();
+    // La fermeture invalide la série en cours : aucun essai ne repart après.
+    const series = serie;
     return () => {
-      monte.current = false;
+      series.current++;
       if (minuteur.current) clearTimeout(minuteur.current);
       minuteur.current = null;
     };
@@ -123,7 +128,14 @@ export function EquipeEcurie() {
       {echec && (
         <p className="eq-err" role="alert">
           {echec}{" "}
-          <button type="button" className="eq-lien" onClick={() => void lire()}>
+          <button
+            type="button"
+            className="eq-lien"
+            onClick={() => {
+              setEchec(null);
+              void lire();
+            }}
+          >
             Réessayer
           </button>
         </p>
