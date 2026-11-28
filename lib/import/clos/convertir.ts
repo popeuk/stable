@@ -25,6 +25,9 @@ import { buildDemoData } from "@/lib/data/demo-data";
 import { revenuesForSeance } from "@/lib/domain/seances";
 import { distribute } from "@/lib/domain/distribution";
 import { cleSouple } from "@/lib/domain/proprio";
+import { montantDuMois, pensionCourt } from "@/lib/domain/pensions-contrats";
+import { moisEntre } from "@/lib/domain/autopilot";
+import { r2 } from "@/lib/utils/arrondi";
 import { POSTES_VERSION } from "@/lib/domain/postes-communs";
 import { contenuSauvegarde } from "@/lib/sauvegarde";
 import type {
@@ -268,6 +271,18 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   const aujourdhui = heureDeParis(maintenant).slice(0, 10);
   const moisCourant = aujourdhui.slice(0, 7);
   const base = ecurieNeuve(maintenant);
+  /**
+   * Les identifiants déjà donnés : deux noms différents qui donnent la même
+   * clé lisible (« Marie-Anne », « Marie Anne ») reçoivent -2, -3… dans
+   * l'ordre des lignes, toujours le même d'un import à l'autre.
+   */
+  const pris = new Set<string>();
+  const idLibre = (voulu: string) => {
+    let id = voulu;
+    for (let i = 2; pris.has(id); i++) id = `${voulu}-${i}`;
+    pris.add(id);
+    return id;
+  };
 
   /** Les lignes d'une table, sans celles de démonstration (comptées). */
   function lignes<T>(table: string, rows: T[] | null | undefined, ids: (r: T) => unknown[]): T[] {
@@ -324,6 +339,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     else delete prest.vatRate;
     if (nombre(p.prix) === null) c.remarques.push(`La prestation ${p.id} n'a pas de prix au Clos : reprise à 0 €, ses séances faites ne font pas de recette.`);
     prestations.push(prest);
+    pris.add(prest.id);
     prestaDe.set(p.id, prest.id);
   }
   // Un Clos sans aucune prestation garde les cours d'exemple de l'écurie neuve.
@@ -336,7 +352,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     const lib = texte(k.prestation) ?? texte(k.title) ?? "Séance";
     const parLibelle = prestations.find((p) => cleNom(p.label) === cleNom(lib));
     if (parLibelle) return parLibelle;
-    const neuve: Prestation = { id: ID.prestation(`libelle-${slug(lib)}`), label: lib, price: 0, active: true };
+    const neuve: Prestation = { id: idLibre(ID.prestation(`libelle-${slug(lib)}`)), label: lib, price: 0, active: true };
     prestations.push(neuve);
     c.compter("prestationsDesSeances");
     c.remarques.push(`Une prestation sans fiche au Clos a été créée depuis ses séances (${neuve.id}), à 0 € : à compléter.`);
@@ -359,6 +375,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     }
     const p: Person = { id: ID.client(k.id), name, role: "cavalier", active: k.active !== false };
     people.push(p);
+    pris.add(p.id);
     personneDe.set(k.id, p);
     // Deux clients au même nom (aux accents près) : le premier actif reçoit les séances.
     const deja = parCle.get(cleNom(name));
@@ -383,7 +400,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     const k = cleNom(nom);
     const connue = parCle.get(k);
     if (connue) return connue;
-    const p: Person = { id: ID.client(`nom-${slug(nom)}`), name: nom.trim().replace(/\s+/g, " "), role: "cavalier", active: true };
+    const p: Person = { id: idLibre(ID.client(`nom-${slug(nom)}`)), name: nom.trim().replace(/\s+/g, " "), role: "cavalier", active: true };
     people.push(p);
     parCle.set(k, p);
     c.compter("clientsDesSeances");
@@ -477,12 +494,14 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
 
   /* ---- Les pensions (l'app poste seule leurs recettes chaque mois) ---- */
   const pensions: PensionContrat[] = [];
+  const pensionsPerdues: Pick<PensionContrat, "amount" | "startDate" | "endDate">[] = [];
   for (const p of pensionsClos) {
     const h = typeof p.cheval_id === "string" ? chevalDe.get(p.cheval_id) : undefined;
     const amount = nombre(p.prix);
     const debut = jour(p.debut);
     if (!h) {
       c.laisser("clos_pensions", p.cheval_id ? "cheval inconnu" : "pension sans cheval (Be Stable la rattache à un cheval)", p.id);
+      if (amount !== null && amount > 0 && debut) pensionsPerdues.push({ amount, startDate: debut, endDate: jour(p.fin) ?? null });
       continue;
     }
     if (amount === null || !debut) {
@@ -492,6 +511,8 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     const pc: PensionContrat = { id: ID.pension(p.id), horseId: h.id, amount, startDate: debut, endDate: jour(p.fin) ?? null };
     const payeur = typeof p.client_id === "string" ? personneDe.get(p.client_id) : undefined;
     if (payeur) pc.personId = payeur.id;
+    // Un payeur que l'import ne connaît pas : la pension est gardée, payée par le propriétaire du cheval (règle de l'app).
+    else if (texte(p.client_id)) c.laisser("clos_pensions", "payeur inconnu (la pension est gardée, payée par le propriétaire du cheval)", p.id);
     const label = texte(p.label);
     if (label) pc.label = label;
     const tva = nombre(p.tva);
@@ -499,6 +520,24 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     pensions.push(pc);
   }
   c.compter("pensions", pensions.length);
+  // Les mois de chaque pension, de son début au mois en cours (le Clos les compte jusqu'à aujourd'hui).
+  const moisDe = (p: Pick<PensionContrat, "startDate" | "endDate">) => (p.startDate.slice(0, 7) > moisCourant ? [] : moisEntre(p.startDate.slice(0, 7), moisCourant).filter((mk) => pensionCourt(p, mk)));
+  // Le Clos compte le mois entier dès qu'une pension en couvre un jour ; l'app, au prorata des jours (règle gardée).
+  let auProrata = 0;
+  let ecartProrata = 0;
+  for (const p of pensions) {
+    let e = 0;
+    for (const mk of moisDe(p)) e += p.amount - (montantDuMois(p, mk)?.amount ?? 0);
+    if (e > 0.004) {
+      auProrata++;
+      ecartProrata += e;
+    }
+  }
+  if (auProrata) c.remarques.push(`${auProrata} pension(s) commencée(s) ou finie(s) en cours de mois : l'app compte ces mois au prorata des jours, le Clos en entier. Le chiffre d'affaires de Be Stable sera plus bas de ${r2(ecartProrata)} € au total sur ces mois.`);
+  for (const p of pensionsPerdues) {
+    const mois = moisDe(p);
+    if (mois.length) c.remarques.push(`Une pension sans cheval laissée de côté : le chiffre d'affaires de Be Stable sera plus bas de ${r2(p.amount)} € chaque mois qu'elle couvre (${mois.length} mois de ${mois[0]} à ${mois[mois.length - 1]}, ${r2(p.amount * mois.length)} € en tout).`);
+  }
 
   /* ---- Le rôle des clients : propriétaire s'il a un cheval ou une pension ---- */
   for (const p of people) {
@@ -516,6 +555,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   const revenueCategories: Category[] = [...base.revenueCategories];
   const expenseCategories: Category[] = [...base.expenseCategories];
   let faitesSansRecette = 0;
+  let faitesSansNom = 0;
   for (const k of cours) {
     const date = jour(k.date);
     if (!date) {
@@ -525,8 +565,10 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     const prest = prestationDeCours(k);
     const statut: SeanceStatus = k.status === "done" ? "done" : k.status === "cancelled" ? "cancelled" : "planned";
     const participants: Participant[] = [];
+    let sansNom = 0;
     for (const nom of noms(k.clients)) {
       if (cleNom(nom) === SANS_NOM) {
+        sansNom++;
         c.laisser("clos_cours", "« Sans nom » retiré des participants (la séance est gardée)", k.id);
         continue;
       }
@@ -571,7 +613,17 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     const recettes = revenuesForSeance(s, { people, revenueCategories, prestations }, () => `rev-${s.id}-${++n}`, STABLE_ID);
     if (statut === "done" && participants.length && !recettes.length) faitesSansRecette++;
     revenues.push(...recettes);
+    // Le Clos compte chaque nom listé, « Sans nom » compris, au prix de la prestation :
+    // une recette sans payeur par « Sans nom », rattachée à la séance, pour garder le même montant.
+    if (statut === "done" && sansNom && prest.price > 0) {
+      faitesSansNom++;
+      const cat = revenueCategories.find((x) => x.name === "Cours")?.id;
+      for (let i = 1; i <= sansNom; i++) {
+        revenues.push({ id: `rev-${s.id}-sans-nom-${i}`, stableId: STABLE_ID, horseId: "", categoryId: cat, amount: prest.price, date, note: s.title, source: "manual", seanceId: s.id, ...(prest.vatRate != null ? { vatRate: prest.vatRate } : {}) });
+      }
+    }
   }
+  if (faitesSansNom) c.remarques.push(`${faitesSansNom} séance(s) faite(s) avec « Sans nom » : une recette sans payeur par « Sans nom », au prix de la prestation, comme le Clos les comptait.`);
   if (faitesSansRecette) c.remarques.push(`${faitesSansRecette} séance(s) faite(s) à 0 € (prestation sans prix) : aucune recette créée.`);
   c.compter("seances", seances.length);
   c.compter("recettesDesSeances", revenues.length);
@@ -606,7 +658,10 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   const recurringRevenues: RecurringRevenue[] = [];
   const actifs = horses.filter((h) => !h.isArchived);
   let sportAValider = 0;
-  let doublonsPension = 0;
+  /** Les mois (cheval|mois) où une recette « Pension » notée à la main empêche l'app de poster la pension saisie. */
+  const pensionSautee = new Set<string>();
+  /** Les recettes « Pension » notées à la main un mois où plusieurs pensions saisies courent sur le cheval : comptées en plus. */
+  let pensionEnPlus = 0;
   for (const m of mouvements) {
     const date = jour(m.date);
     const montant = nombre(m.montant);
@@ -665,12 +720,20 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
       c.compter("recurringRevenues");
       continue;
     }
-    if (cle === "pension" && h && pensions.some((p) => p.horseId === h.id && p.startDate.slice(0, 7) <= date.slice(0, 7) && (!p.endDate || p.endDate.slice(0, 7) >= date.slice(0, 7)))) doublonsPension++;
+    if (cle === "pension" && h) {
+      // La règle de l'app (ensurePensionsContrats) : un cheval à une seule pension saisie qui a déjà une recette
+      // « Pension » sans contrat ce mois-là ne reçoit pas la pension du mois ; à plusieurs, elles s'ajoutent.
+      const mk = date.slice(0, 7);
+      const duCheval = pensions.filter((p) => p.horseId === h.id && p.amount > 0);
+      if (duCheval.length === 1 && pensionCourt(duCheval[0], mk)) pensionSautee.add(`${h.id}|${mk}`);
+      else if (duCheval.length > 1 && duCheval.some((p) => pensionCourt(p, mk))) pensionEnPlus++;
+    }
     revenues.push({ id, stableId: STABLE_ID, horseId: h?.id ?? "", categoryId, amount: montant, date, note: label, source: "manual", ...avecTva });
     c.compter("recettes");
   }
   if (sportAValider) c.remarques.push(`${sportAValider} recette(s) « travail » ou « concours » rangée(s) en « Sport » : à valider.`);
-  if (doublonsPension) c.remarques.push(`${doublonsPension} recette(s) de pension notée(s) à la main un mois où une pension saisie existe pour le même cheval : doublon probable, à vérifier.`);
+  if (pensionSautee.size) c.remarques.push(`Une recette de pension notée à la main existe un mois où le cheval a aussi sa pension saisie : l'app ne postera pas la pension ce mois-là (${pensionSautee.size} mois concerné(s)). Au Clos, les deux comptaient.`);
+  if (pensionEnPlus) c.remarques.push(`${pensionEnPlus} recette(s) de pension notée(s) à la main un mois où le cheval a plusieurs pensions saisies : elles s'ajoutent aux pensions postées par l'app, comme au Clos ; doublon possible, à vérifier.`);
 
   /* ---- Le carnet de soins (un soin payé a sa dépense liée) ---- */
   const careEvents: CareEvent[] = [];

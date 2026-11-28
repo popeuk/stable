@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { convertirClos, ecurieNeuve, nombre, VERSION_DONNEES_IMPORT, VERSION_REGLAGES_IMPORT } from "@/lib/import/clos/convertir";
 import { lireSauvegarde } from "@/lib/domain/valider";
 import type { StableData } from "@/lib/domain/types";
+import { ensurePensionsContrats } from "@/lib/domain/pensions-contrats";
+import { premierMoisARattraper } from "@/lib/domain/autopilot";
+import { monthBreakdown } from "@/lib/domain/ticket";
 import { IDS, JEU, NOW } from "./clos-jeu";
 
 // Le magasin de l'app se charge avec un localStorage minimal (comme les autres essais).
@@ -27,11 +30,11 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     const d = donnees(sauvegarde);
     expect(d.people!.filter(estClient)).toHaveLength(3);
     expect(d.horses).toHaveLength(2);
-    expect(d.seances).toHaveLength(6);
-    expect(rapport.repris.seances).toBe(6);
+    expect(d.seances).toHaveLength(7);
+    expect(rapport.repris.seances).toBe(7);
     expect(d.horseLinks).toHaveLength(2);
     expect(d.prixClients).toHaveLength(1);
-    expect(d.pensions).toHaveLength(1);
+    expect(d.pensions).toHaveLength(2);
     expect(d.careEvents).toHaveLength(2);
     expect(d.taskLists!.map((l) => l.title)).toEqual(["À faire"]);
     expect(d.tasks).toHaveLength(3);
@@ -50,7 +53,7 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     // Les chevaux : robe au masculin, rôle du club, arrivée à la plus ancienne date connue.
     const [tempete, pirouette] = d.horses;
     expect(tempete).toMatchObject({ coat: "alezan", birthYear: 2014, ownerName: "Anaïs Perrin", pensionType: "Pension écurie active", entryDate: "2026-09-01", isArchived: false, stableId: "demo-stable" });
-    expect(pirouette).toMatchObject({ coat: "bai", birthYear: 2018, pensionType: "À moi", entryDate: "2026-11-12", notes: "Calme en balade." });
+    expect(pirouette).toMatchObject({ coat: "bai", birthYear: 2018, pensionType: "À moi", entryDate: "2026-10-15", notes: "Calme en balade." });
     expect(tempete.pension).toBeUndefined();
     // La série garde son identifiant commun ; les heures « 10:00:00 » deviennent « 10:00 ».
     const serie = d.seances!.filter((s) => s.seriesId === `clos-series-${IDS.SERIE}`);
@@ -164,7 +167,7 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     // « Sans nom » ne devient pas une personne ; la séance reste, sans participant.
     expect(d.people!.some((p) => p.name === "Sans nom")).toBe(false);
     expect(d.seances!.find((s) => s.title === "Stage à la journée")!.participants).toEqual([]);
-    expect(rapport.laisses.find((l) => l.table === "clos_cours" && l.raison.includes("Sans nom"))?.nombre).toBe(1);
+    expect(rapport.laisses.find((l) => l.table === "clos_cours" && l.raison.includes("Sans nom"))?.nombre).toBe(2);
     // Le prix absent est signalé.
     expect(rapport.remarques.some((r) => r.includes("stage-x9"))).toBe(true);
   });
@@ -253,9 +256,80 @@ describe("convertir le Clos en une sauvegarde Be Stable", () => {
     expect(lu.versionReglages).toBe(8);
     expect(lu.settings).toEqual({ capacity: 14 });
     const repris = migrerDonnees(lu.data, lu.versionDonnees) as StableData & { pensionsAu?: string };
-    expect(repris.seances).toHaveLength(6);
+    expect(repris.seances).toHaveLength(7);
     expect(repris.horses.every((h) => h.stays?.length === 1)).toBe(true);
     expect(repris.pensionsAu).toBe("2026-09");
     expect(repris.revenueCategories.filter((c) => c.name === "Pension")).toHaveLength(1);
+  });
+
+  it("une séance faite avec « Sans nom » garde son montant, en recette sans payeur", () => {
+    const cours = "clos-cours-e5555555-0000-4000-8000-000000000007";
+    const cat = d.revenueCategories.find((c) => c.name === "Cours")!.id;
+    expect(d.seances!.find((s) => s.id === cours)!.participants).toEqual([]);
+    expect(d.revenues.filter((r) => r.seanceId === cours)).toEqual([
+      { id: `rev-${cours}-sans-nom-1`, stableId: "demo-stable", horseId: "", categoryId: cat, amount: 25, date: "2026-10-03", note: "Cours du samedi", source: "manual", seanceId: cours, vatRate: 5.5 },
+    ]);
+    // La séance prévue avec « Sans nom » ne fait rien.
+    expect(d.revenues.some((r) => r.seanceId === "clos-cours-e5555555-0000-4000-8000-000000000006")).toBe(false);
+    const { rapport } = convertirClos(JEU, NOW);
+    expect(rapport.remarques.some((r) => r.startsWith("1 séance(s) faite(s) avec « Sans nom »"))).toBe(true);
+  });
+
+  it("dit l'écart du prorata et ce que coûte une pension sans cheval", () => {
+    const { rapport } = convertirClos(JEU, NOW);
+    // Pirouette, 310 € à partir du 15 octobre : le Clos compte octobre en entier, l'app 310 × 17 / 31 = 170 €, soit 140 € de moins.
+    expect(rapport.remarques).toContain("1 pension(s) commencée(s) ou finie(s) en cours de mois : l'app compte ces mois au prorata des jours, le Clos en entier. Le chiffre d'affaires de Be Stable sera plus bas de 140 € au total sur ces mois.");
+    // La pension de 300 € sans cheval court d'octobre à novembre.
+    expect(rapport.remarques).toContain("Une pension sans cheval laissée de côté : le chiffre d'affaires de Be Stable sera plus bas de 300 € chaque mois qu'elle couvre (2 mois de 2026-10 à 2026-11, 600 € en tout).");
+    // Aucun nom de client dans les remarques.
+    expect(rapport.remarques.join(" ")).not.toMatch(/Hugo|Anaïs|Romain/);
+  });
+
+  it("dit que l'app ne postera pas la pension un mois où une recette de pension est notée à la main", () => {
+    const jeu = { ...JEU, mouvements: [...JEU.mouvements, { id: "m-pension-oct", date: "2026-10-05", sens: "recette", categorie: "pension", label: "Pension octobre", montant: 420, cheval_id: IDS.TEMPETE, mensuel: false, fin: null, tva: null }] };
+    const { rapport } = convertirClos(jeu, NOW);
+    expect(rapport.remarques).toContain("Une recette de pension notée à la main existe un mois où le cheval a aussi sa pension saisie : l'app ne postera pas la pension ce mois-là (1 mois concerné(s)). Au Clos, les deux comptaient.");
+    expect(rapport.remarques.join(" ")).not.toContain("doublon probable");
+  });
+
+  it("donne des identifiants distincts à deux noms de même clé lisible", () => {
+    const jeu = { ...JEU, cours: [...JEU.cours, { ...JEU.cours[0], id: "e5555555-0000-4000-8000-000000000098", clients: ["Marie-Anne", "Marie Anne"] }] };
+    const x = donnees(convertirClos(jeu, NOW).sauvegarde);
+    const marie = x.people!.filter((p) => p.name.startsWith("Marie"));
+    expect(marie.map((p) => [p.name, p.id])).toEqual([
+      ["Marie-Anne", "clos-clients-nom-marie-anne"],
+      ["Marie Anne", "clos-clients-nom-marie-anne-2"],
+    ]);
+    expect(new Set(x.people!.map((p) => p.id)).size).toBe(x.people!.length);
+    // De même pour deux prestations sans fiche nommées pareil à la ponctuation près.
+    const sansFiche = (id: string, lib: string) => ({ ...JEU.cours[0], id, prestation_id: null, prestation: lib, title: lib, clients: [] });
+    const y = donnees(convertirClos({ ...JEU, cours: [...JEU.cours, sansFiche("p-a", "Poney-club"), sansFiche("p-b", "Poney club")] }, NOW).sauvegarde);
+    expect(y.prestations!.filter((p) => p.label.startsWith("Poney")).map((p) => p.id)).toEqual(["clos-prestations-libelle-poney-club", "clos-prestations-libelle-poney-club-2"]);
+  });
+
+  it("compte la pension dont le payeur est inconnu", () => {
+    const jeu = { ...JEU, pensions: [{ ...JEU.pensions[0], client_id: "a1111111-0000-4000-8000-0000000000ff" }] };
+    const { sauvegarde, rapport } = convertirClos(jeu, NOW);
+    expect(donnees(sauvegarde).pensions![0].personId).toBeUndefined();
+    expect(rapport.laisses.find((l) => l.raison.startsWith("payeur inconnu"))).toMatchObject({ table: "clos_pensions", nombre: 1, exemples: ["f6666666-0000-4000-8000-000000000001"] });
+  });
+
+  it("donne le chiffre d'affaires du mois après la reprise", () => {
+    const { sauvegarde } = convertirClos(JEU, NOW);
+    const lu = lireSauvegarde(JSON.stringify(sauvegarde), { donnees: VERSION_DONNEES, reglages: VERSION_REGLAGES });
+    if (!lu.ok) throw new Error(lu.raison);
+    const r = migrerDonnees(lu.data, lu.versionDonnees) as StableData & { pensionsAu?: string };
+    // L'autopilote de l'app, comme à l'ouverture le 28 novembre (runAutopilot).
+    const today = "2026-11-28";
+    const postees = ensurePensionsContrats(r, today, [], premierMoisARattraper(r, today, r.pensionsAu));
+    const apres: StableData = { ...r, revenues: [...r.revenues, ...postees] };
+    // Octobre : Tempête 420 (mois entier) + Pirouette 310 × 17 / 31 = 170 (du 15 au 31)
+    //   + la séance faite du 3 octobre avec « Sans nom » à 25 € = 615 €.
+    expect(monthBreakdown(apres, { year: 2026, month: 10 }).revenue).toBeCloseTo(615, 2);
+    // Novembre : Tempête 420 + Pirouette 310 + séance du 18 (25 + 35) + séance du 19 (45)
+    //   + l'avoir de -20 = 815 €. (Sans la pension commencée en octobre : 505 €, le chiffre du relecteur.)
+    expect(monthBreakdown(apres, { year: 2026, month: 11 }).revenue).toBeCloseTo(815, 2);
+    // Septembre : Tempête seule, 420 €, postée par le rattrapage depuis pensionsAu.
+    expect(monthBreakdown(apres, { year: 2026, month: 9 }).revenue).toBeCloseTo(420, 2);
   });
 });

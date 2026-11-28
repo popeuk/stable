@@ -78,11 +78,15 @@ export const JEU: SourceClos = {
     cours("e5555555-0000-4000-8000-000000000005", { clients: ["Hugo L.", "Romain B."], date: "2026-12-16", series_id: SERIE }),
     // L'ancien import mettait « Sans nom » quand personne n'était inscrit.
     cours("e5555555-0000-4000-8000-000000000006", { title: "Stage à la journée", prestation_id: "stage-x9", prestation: "Stage à la journée", format: null, places: null, clients: ["Sans nom"], date: "2026-12-05", start_time: "09:00", end_time: "17:00" }),
+    // Faite, avec « Sans nom » seul : au Clos elle comptait 25 €.
+    cours("e5555555-0000-4000-8000-000000000007", { title: "Cours du samedi", clients: ["Sans nom"], date: "2026-10-03", status: "done" }),
     // Le mode démo : jamais repris.
     cours("demo-1", { clients: ["Claire"], status: "done" }),
   ],
   pensions: [
     { id: "f6666666-0000-4000-8000-000000000001", client_id: ANAIS, cheval_id: TEMPETE, label: "Pension écurie active", prix: 420, tva: 20, debut: "2026-09-01", fin: null },
+    // Commencée en cours de mois, sans payeur dit : l'app compte octobre au prorata (17 jours sur 31).
+    { id: "f6666666-0000-4000-8000-000000000003", client_id: null, cheval_id: PIROUETTE, label: "Pension travail", prix: 310, tva: 20, debut: "2026-10-15", fin: null },
     // Sans cheval : pas de place dans Be Stable.
     { id: "f6666666-0000-4000-8000-000000000002", client_id: HUGO, cheval_id: null, label: "Pension", prix: "300", tva: null, debut: "2026-10-01", fin: null },
   ],
