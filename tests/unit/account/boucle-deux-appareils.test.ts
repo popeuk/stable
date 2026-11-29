@@ -37,8 +37,17 @@ const g = globalThis as unknown as { localStorage: Mem; window: object; fetch: t
 g.localStorage = new Mem();
 g.window = Object.assign(globalThis, { location: { assign: () => {}, search: "" } });
 
-const serveur = { tiroirs: new Map<string, { rev: number; contenu: string; modifie: string; appareil?: string }>(), ecritures: [] as string[] };
-g.fetch = (async (_url: string, init: RequestInit) => {
+const serveur = { tiroirs: new Map<string, { rev: number; contenu: string; modifie: string; appareil?: string }>(), ecritures: [] as string[], enVol: 0 };
+g.fetch = (async (url: string, init: RequestInit) => {
+  serveur.enVol++;
+  try {
+    return await repondre(url, init);
+  } finally {
+    serveur.enVol--;
+  }
+}) as unknown as typeof fetch;
+async function repondre(_url: string, init: RequestInit): Promise<Response> {
+  await rien();
   const rep = (status: number, body: unknown) => ({ status, json: async () => body }) as Response;
   if (init.method === "GET") return rep(200, { tiroirs: [...serveur.tiroirs].map(([nom, l]) => ({ nom, ...l })), formats: ["bs-enc1:", "bs-clair2:"] });
   const b = JSON.parse(String(init.body)) as { nom: string; contenu: string; rev: number; modifie: string; appareil: string };
@@ -48,17 +57,58 @@ g.fetch = (async (_url: string, init: RequestInit) => {
   serveur.tiroirs.set(b.nom, { rev: b.rev + 1, contenu: b.contenu, modifie: b.modifie, appareil: b.appareil });
   if (b.nom === "be-stable-data") serveur.ecritures.push(b.appareil);
   return rep(200, { rev: b.rev + 1 });
-}) as unknown as typeof fetch;
+}
+
+/**
+ * Un tour de boucle réel (pas un minuteur : les faux minuteurs ne le touchent pas).
+ * `lenteur` : autant de tours avant chaque chiffrement et déchiffrement, comme une
+ * machine chargée (la CI). Les tests attendent des états, jamais une durée.
+ */
+const rien = () => new Promise((r) => setImmediate(r));
+let lenteur = 0;
+for (const op of ["encrypt", "decrypt"] as const) {
+  const vrai = crypto.subtle[op].bind(crypto.subtle) as (...a: unknown[]) => Promise<ArrayBuffer>;
+  (crypto.subtle as unknown as Record<string, unknown>)[op] = async (...a: unknown[]) => {
+    for (let i = 0; i < lenteur; i++) await rien();
+    return vrai(...a);
+  };
+}
+/** Attend `fini()`, tour après tour (au plus 50 000 : au-delà, l'état n'arrivera pas). */
+async function jusqua(fini: () => boolean | Promise<boolean>) {
+  for (let i = 0; i < 50_000; i++) {
+    if (await fini()) return true;
+    await rien();
+  }
+  return false;
+}
+interface Attente {
+  /** L'écran a fini de relire, ses écritures sont rangées et notées. */
+  calme(): Promise<void>;
+  /** Un changement attend d'être envoyé (l'état de la copie en ligne de cet appareil). */
+  sale(): boolean;
+}
+/**
+ * Le minuteur de l'envoi (4 s, faux minuteurs vitest) part s'il y a quelque chose
+ * à envoyer, et on attend que l'envoi soit fini (rien en attente, plus d'appel en
+ * cours). Un 409 replanifie un envoi : on recommence, quatre fois au plus.
+ */
+async function minuteur(d: Attente) {
+  for (let i = 0; i < 4; i++) {
+    await d.calme();
+    if (!d.sale()) return;
+    await vi.advanceTimersByTimeAsync(4500);
+    await jusqua(() => !d.sale() && serveur.enVol === 0);
+  }
+}
+const saleDans = (m: Mem) => !!(JSON.parse(m.getItem("bs-nuage@u7") ?? "{}") as Record<string, { sale?: boolean }>)["be-stable-data"]?.sale;
+/** Passe sur un appareil : son stockage, et aucun minuteur d'un autre appareil ne part ici. */
+function passerSur(m: Mem) {
+  vi.clearAllTimers();
+  g.localStorage = m;
+}
 
 const cle = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
 const compte = { kind: "compte" as const, userId: 7, email: "g@x.fr", prenom: "Julie", token: "t", dataKey: cle, at: "" };
-
-/** Le minuteur de l'envoi (4 s, faux minuteurs vitest) part, puis l'envoi a le temps de finir. */
-async function minuteur(ecrit: () => Promise<void>) {
-  await vi.advanceTimersByTimeAsync(4500);
-  await ecrit();
-  await ecrit();
-}
 
 /** Un appareil : son stockage et ses propres modules (la mémoire de l'app ouverte). */
 async function appareil(nom: string) {
@@ -73,19 +123,21 @@ async function appareil(nom: string) {
   const { relireLesDonnees } = await import("@/components/bs/nuage-sync");
   session.setSession(compte);
   nuage.ecouterChangements(relireLesDonnees);
-  /** Laisse l'écran finir de relire, et ses écritures se noter (le navigateur le fait en quelques millisecondes). */
+  /** L'écran a fini de relire (zustand le dit), ses écritures sont rangées par le coffre, puis notées. */
   const ecrit = async () => {
-    for (let i = 0; i < 3; i++) {
-      for (let j = 0; j < 30; j++) await new Promise((r) => setImmediate(r));
+    for (let i = 0; i < 2; i++) {
+      await jusqua(() => useDataStore.persist.hasHydrated());
       await vault.ecrituresFaites("be-stable-data");
       await nuage.notesFaites();
     }
   };
+  const attente: Attente = { calme: ecrit, sale: () => saleDans(m) };
   return {
     m,
     useDataStore,
     vault: vault.vault,
-    entrer: () => (g.localStorage = m),
+    attente,
+    entrer: () => passerSur(m),
     /** L'app s'ouvre : l'écran lit ses données. */
     async ouvrir() {
       this.entrer();
@@ -97,7 +149,7 @@ async function appareil(nom: string) {
       this.entrer();
       await nuage.synchroniser(true);
       await ecrit();
-      await minuteur(ecrit);
+      await minuteur(attente);
     },
     ecrit,
   };
@@ -172,6 +224,8 @@ describe("deux appareils ouverts : pas de ping-pong sur une simple remise en for
 
   it("un geste fait juste après la relecture, et une facture enregistrée pendant une synchro du canal, partent", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    // Une machine chargée, comme la CI : chiffrer et déchiffrer prennent 200 tours de boucle.
+    lenteur = 200;
     serveur.tiroirs.clear();
     serveur.ecritures = [];
     try {
@@ -198,7 +252,7 @@ describe("deux appareils ouverts : pas de ping-pong sur une simple remise en for
         mac.entrer();
         mac.useDataStore.setState({ people: [...(mac.useDataStore.getState().people ?? []), p] } as never);
         await mac.ecrit();
-        await minuteur(mac.ecrit);
+        await minuteur(mac.attente);
       };
 
       // 1. L'ordinateur ajoute Marie ; le téléphone, juste après avoir relu sa copie, ajoute Hugo.
@@ -225,6 +279,7 @@ describe("deux appareils ouverts : pas de ping-pong sur une simple remise en for
       }
       expect(serveur.ecritures.length).toBe(n);
     } finally {
+      lenteur = 0;
       vi.useRealTimers();
     }
   });
@@ -235,18 +290,21 @@ describe("deux appareils ouverts : pas de ping-pong sur une simple remise en for
     serveur.ecritures = [];
     try {
       /** Un appareil dont l'écran, en relisant, récrit les clés dans son ordre (sans aucun geste). */
-      const ecran = async (nom: string, ordre: (a: string, b: string) => number, geste?: string) => {
+      const ecran = async (nom: string, ordre: (a: string, b: string) => number) => {
         const m = new Mem();
         m.setItem("bs-appareil", nom);
         g.localStorage = m;
         vi.resetModules();
         const session = await import("@/lib/account/session");
         const nuage = await import("@/lib/account/nuage");
-        const { vault } = await import("@/lib/account/vault");
+        const { vault, ecrituresFaites } = await import("@/lib/account/vault");
         session.setSession(compte);
+        /** La relecture de l'écran en cours (la copie en ligne ne l'attend pas). */
+        let relecture: Promise<void> = Promise.resolve();
         const attendre = async () => {
-          for (let i = 0; i < 3; i++) {
-            for (let j = 0; j < 30; j++) await new Promise((r) => setImmediate(r));
+          for (let i = 0; i < 2; i++) {
+            await relecture;
+            await ecrituresFaites("be-stable-data");
             await nuage.notesFaites();
           }
         };
@@ -259,22 +317,24 @@ describe("deux appareils ouverts : pas de ping-pong sur une simple remise en for
           m,
           vault,
           gestes: [] as string[],
-          entrer: () => (g.localStorage = m),
+          entrer: () => passerSur(m),
           async tour() {
             d.entrer();
             await nuage.synchroniser(true);
             await attendre();
-            await minuteur(attendre);
+            await minuteur({ calme: attendre, sale: () => saleDans(m) });
           },
         };
-        nuage.ecouterChangements(async (noms) => {
-          if (!noms.has("be-stable-data")) return;
+        nuage.ecouterChangements((noms) => {
+          if (noms.has("be-stable-data")) relecture = relecture.then(relire);
+        });
+        const relire = async () => {
           // Un geste fait pendant le remplacement (mis de côté par le coffre), refusionné à la relecture.
           const g1 = d.gestes.shift();
           if (g1) await vault.setItem("be-stable-data", g1);
           const v = await vault.getItem("be-stable-data");
           if (v) await vault.setItem("be-stable-data", ranger(v));
-        });
+        };
         return d;
       };
       const a = await ecran("MacIntel-bi6si8", (x, y) => x.localeCompare(y));
