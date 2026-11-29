@@ -1,4 +1,4 @@
-import type { Participant, PrixClient, StableData } from "@/lib/domain/types";
+import type { Participant, Person, PrixClient, Seance, StableData } from "@/lib/domain/types";
 
 /**
  * Le prix propre à un client (27 novembre 2026, repris de l'app du Clos) :
@@ -34,3 +34,22 @@ export function figerPrixPropres(participants: Participant[], data: Pick<StableD
 
 /** Ce que paie un inscrit : son prix figé, sinon le prix de la séance. */
 export const prixDe = (p: Pick<Participant, "unitPrice">, unitPrice: number) => p.unitPrice ?? unitPrice;
+
+/**
+ * Les lignes de « Payé sur place » : chaque inscrit présent, hors forfait, qui
+ * paie à la séance, avec ce qu'il paie (son prix figé, sinon celui de la
+ * séance). Une place à 0 € n'a pas de ligne.
+ */
+export function placesPayeesSurPlace<P extends Pick<Person, "id" | "paieALaSeance">>(s: Pick<Seance, "participants" | "unitPrice">, people: P[]): { personne: P; prix: number }[] {
+  const out: { personne: P; prix: number }[] = [];
+  for (const p of s.participants) {
+    if (p.present === false || p.forfait) continue;
+    const personne = people.find((x) => x.id === p.personId);
+    const prix = prixDe(p, s.unitPrice);
+    if (personne?.paieALaSeance && prix > 0) out.push({ personne, prix });
+  }
+  return out;
+}
+
+/** Une place payante (hors forfait) a un autre prix que celui de la séance. */
+export const aDesPrixPropres = (s: Pick<Seance, "participants" | "unitPrice">) => s.participants.some((p) => !p.forfait && p.unitPrice != null && p.unitPrice !== s.unitPrice);

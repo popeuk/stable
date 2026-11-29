@@ -12,6 +12,7 @@ import type { DayItem } from "@/lib/domain/seances";
 import { ligneDe, retirer } from "@/components/bs/retirer";
 import { localToday } from "@/lib/utils/local-date";
 import { dernierMoyen, enMoyen } from "@/lib/domain/paiement";
+import { placesPayeesSurPlace } from "@/lib/domain/prix-client";
 import { FACTURATION } from "@/lib/fonctions";
 import type { PaymentMethod } from "@/lib/domain/types";
 import { vibrer } from "@/lib/utils/vibrer";
@@ -165,42 +166,40 @@ const prenom = (n: string) => n.trim().split(/\s+/)[0] || n;
 
 /**
  * Payé sur place : sous une séance passée, une ligne par cavalier qui paie à
- * la séance (réglé sur sa fiche client), avec « Payé sur place » d'un
+ * la séance (réglé sur sa fiche client), à son prix (prixDe), avec « Payé sur place » d’un
  * toucher. Le paiement est lié à la séance : sur sa fiche, la ligne dit
  * « payé sur place ». Styles : app/carnet/client.css.
  */
-function PayeSurPlace({ seance: s }: { seance: NonNullable<DayItem["seance"]> }) {
+export function PayeSurPlace({ seance: s }: { seance: NonNullable<DayItem["seance"]> }) {
   const people = useDataStore((st) => st.people);
   const paid = useDataStore(useShallow((st) => (st.payments ?? []).filter((p) => p.seanceId === s.id).map((p) => p.payer)));
   const say = useUiStore((st) => st.say);
-  const [qui1, setQui1] = useState<string | null>(null);
+  const [qui1, setQui1] = useState<{ name: string; prix: number } | null>(null);
   const today = localToday();
   const passee = s.status !== "cancelled" && (s.date < today || (s.date === today && s.end <= hhmmNow()));
-  if (!passee || s.unitPrice <= 0) return null;
-  const qui = s.participants
-    .filter((p) => p.present !== false)
-    .map((p) => (people ?? []).find((x) => x.id === p.personId))
-    .filter((p): p is NonNullable<typeof p> => !!p && !!p.paieALaSeance);
+  if (!passee) return null;
+  // Chaque place à son prix (prixDe) : hors forfait, une ligne à 0 € est masquée, pas le bloc.
+  const qui = placesPayeesSurPlace(s, people ?? []);
   if (!qui.length) return null;
-  const payer = (name: string, method: PaymentMethod, chequeNumber: string) => {
+  const payer = (name: string, prix: number, method: PaymentMethod, chequeNumber: string) => {
     setQui1(null);
-    const id = useDataStore.getState().addPayment(name, s.date.slice(0, 7), s.unitPrice, s.id, { method, chequeNumber });
+    const id = useDataStore.getState().addPayment(name, s.date.slice(0, 7), prix, s.id, { method, chequeNumber });
     vibrer();
-    say(`${esc(prenom(name))} t’a payé <strong>${eur(s.unitPrice)}</strong> ${enMoyen(method)}.`, () => useDataStore.getState().removePayment(id));
+    say(`${esc(prenom(name))} t’a payé <strong>${eur(prix)}</strong> ${enMoyen(method)}.`, () => useDataStore.getState().removePayment(id));
   };
   return (
     <>
-      {qui.map((p) => (
+      {qui.map(({ personne: p, prix }) => (
         <div key={p.id} className="cl-who">
           <span>{prenom(p.name)}</span>
-          <span className="in">{sg(s.unitPrice)}</span>
+          <span className="in">{sg(prix)}</span>
           {paid.includes(p.name) ? (
             <span className="cl-paid">
               <Ic n="ck" className="" />
               payé sur place
             </span>
           ) : (
-            <button type="button" className="btn line" onClick={() => setQui1(p.name)}>
+            <button type="button" className="btn line" onClick={() => setQui1({ name: p.name, prix })}>
               Payé sur place
             </button>
           )}
@@ -208,10 +207,10 @@ function PayeSurPlace({ seance: s }: { seance: NonNullable<DayItem["seance"]> })
       ))}
       {qui1 && (
         <PayeSurPlaceSheet
-          titre={`${prenom(qui1)} a payé ${eur(s.unitPrice)} sur place`}
-          defaut={dernierMoyen(useDataStore.getState().payments, qui1)}
+          titre={`${prenom(qui1.name)} a payé ${eur(qui1.prix)} sur place`}
+          defaut={dernierMoyen(useDataStore.getState().payments, qui1.name)}
           onClose={() => setQui1(null)}
-          onOk={(m, chq) => payer(qui1, m, chq)}
+          onOk={(m, chq) => payer(qui1.name, qui1.prix, m, chq)}
         />
       )}
     </>

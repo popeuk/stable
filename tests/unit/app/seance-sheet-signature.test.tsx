@@ -57,4 +57,20 @@ describe("Feuille d'une séance : qui l'a créée, en tête", () => {
     expect(msg).toBe("Léa a sa place dans Cours collectif.");
     expect(msg).not.toMatch(/inscrit|ajouté/);
   });
+  it("la pastille de prix dit qu'il y a des prix propres, comme le total de l'appel", async () => {
+    const people = [
+      { id: "a", name: "Alix", role: "cavalier", active: true },
+      { id: "b", name: "Basile", role: "cavalier", active: true },
+    ];
+    const s: Seance = { id: "s1", prestationId: "p1", title: "Cours particulier", participants: [{ personId: "a", unitPrice: 45 }, { personId: "b" }], horseIds: [], date: "2099-12-03", start: "10:00", end: "11:00", status: "planned", unitPrice: 30, rev: 1 } as Seance;
+    useDataStore.setState({ seances: [s], horses: [], owners: [], people } as never);
+    useUiStore.setState({ seanceId: "s1" } as never);
+    await act(async () => racine.render(createElement(SeanceSheet)));
+    const pastilles = [...document.querySelectorAll(".jr-pills .pill")].map((x) => net(x.textContent));
+    expect(pastilles).toContain("30 € par cavalier, prix propres");
+    // Sans prix propre : la pastille d'avant.
+    useDataStore.setState({ seances: [{ ...s, participants: [{ personId: "a" }, { personId: "b" }] }] } as never);
+    await act(async () => {});
+    expect([...document.querySelectorAll(".jr-pills .pill")].map((x) => net(x.textContent))).toContain("30 € par cavalier");
+  });
 });

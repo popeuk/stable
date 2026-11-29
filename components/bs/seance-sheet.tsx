@@ -1,6 +1,6 @@
 "use client";
 
-import { prixDe } from "@/lib/domain/prix-client";
+import { aDesPrixPropres, prixDe } from "@/lib/domain/prix-client";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFeuille } from "@/components/bs/feuille";
@@ -196,7 +196,8 @@ function Inner({ seance }: { seance: Seance }) {
       <>
         <div className="jr-pills">
           <span className={`pill${!passee && seance.status === "planned" ? " ink" : ""}`}>{etat}</span>
-          <span className="pill">{seance.unitPrice > 0 ? `${eurc(seance.unitPrice)} ${parCheval ? "par cheval" : "par cavalier"}` : "Pas de prix pour l’instant"}</span>
+          {/* Des places à un autre prix (prix propres) : la pastille le dit, comme le total de l'appel les compte. */}
+          <span className="pill">{seance.unitPrice > 0 ? `${eurc(seance.unitPrice)} ${parCheval ? "par cheval" : "par cavalier"}${aDesPrixPropres(seance) ? ", prix propres" : ""}` : aDesPrixPropres(seance) ? "Prix propres" : "Pas de prix pour l’instant"}</span>
           {seance.seriesId && <span className="pill">revient, {series.length} séances en tout</span>}
         </div>
         <p className="k jr-k">
