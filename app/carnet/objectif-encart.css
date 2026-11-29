@@ -1,7 +1,8 @@
 /* L'encart objectif de l'Accueil (components/da/objectif-encart.tsx) : l'encre
    aubergine de la charte pour trancher avec le vert, le rose pour ce qui reste
    à faire, le foin pour le repère et le montant le plus proche. */
-.carnet .oe { margin: 14px var(--gut) 0; padding: 16px 16px 6px; border-radius: var(--bloc-r); background: var(--ink); color: #fff; overflow: hidden; }
+.carnet .oe { margin: 10px 0 0; padding: 16px 16px 6px; border-radius: var(--bloc-r); background: var(--ink); color: #fff; overflow: hidden; }
+.carnet .oe.oe-accueil { margin: 14px var(--gut) 0; animation-delay: .14s; }
 .carnet .oe-haut { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .carnet .oe-haut h2 { margin: 0; font-size: 15px; font-weight: 720; letter-spacing: -.01em; color: #fff; }
 .carnet .oe-haut span { flex: none; font-size: 13px; font-weight: 600; color: #CFC6D6; }

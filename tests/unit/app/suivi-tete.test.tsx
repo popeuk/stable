@@ -38,43 +38,35 @@ const monterAccueil = async () => act(async () => racine.render(createElement(Re
 const clic = (b: HTMLElement) => act(async () => b.click());
 const fait = () => net(eur(monthBreakdown(st() as never, { year: 2026, month: 11 }).revenue));
 
-/** Ce que dit la tête du Suivi : grand chiffre, petit texte, pastille, ligne du bas, lien. */
-const suivi = () => {
-  const c = boite.querySelector<HTMLElement>(".da-ob")!;
-  return {
-    titre: net(c.querySelector(".da-ob-nav span")?.textContent),
-    grand: net(c.querySelector(".da-ob-fig b")?.textContent),
-    petit: net(c.querySelector(".da-ob-fig small")?.textContent),
-    pct: c.querySelector(".da-ob-fig em") ? net(c.querySelector(".da-ob-fig em")!.textContent) : null,
-    barre: c.querySelector<HTMLElement>(".da-ob-barre i")!.style.width,
-    bas: net(c.querySelector(".da-ob-bas > span")?.textContent),
-    lien: net(c.querySelector(".da-ob-voir")?.textContent),
-    href: c.querySelector("a")!.getAttribute("href"),
-  };
-};
-/** L'encart de l'Accueil (encre, 29 novembre 2026) : titre, grand chiffre, ligne du bas, montants à toucher, lien. */
-const accueil = () => {
-  const c = boite.querySelector<HTMLElement>(".oe")!;
-  return {
-    titre: net(c.querySelector("h2")?.textContent),
-    grand: net(c.querySelector(".oe-grand")?.textContent),
-    bas: net(c.querySelector(".oe-bas > span")?.textContent),
-    paliers: [...c.querySelectorAll<HTMLButtonElement>(".oe-paliers button")].map((b) => net(b.textContent)),
-    href: c.querySelector("a")?.getAttribute("href") ?? null,
-  };
-};
-/** Monte la tête du Suivi pour le mois en cours, puis l'encart de l'Accueil : les mêmes chiffres, chacun dans sa forme. */
+/** Ce que dit l'encart à l'encre (29 novembre 2026) : titre, quand, grand chiffre, ligne du bas, montants à toucher, lien. */
+const encart = (c: HTMLElement) => ({
+  h2: c.querySelector("h2") ? net(c.querySelector("h2")!.textContent) : null,
+  quand: net(c.querySelector(".oe-haut > span:last-child")?.textContent),
+  grand: net(c.querySelector(".oe-grand")?.textContent),
+  bas: net(c.querySelector(".oe-bas > span")?.textContent),
+  paliers: [...c.querySelectorAll<HTMLButtonElement>(".oe-paliers button")].map((b) => net(b.textContent)),
+  href: c.querySelector("a")?.getAttribute("href") ?? null,
+});
+/** La tête du Suivi : le mois des flèches, puis l'encart. */
+const suivi = () => ({ titre: net(boite.querySelector(".da-ob-nav span")?.textContent), ...encart(boite.querySelector<HTMLElement>(".da-ob .oe")!) });
+/** L'encart de l'Accueil. */
+const accueil = () => encart(boite.querySelector<HTMLElement>(".oe")!);
+/** Monte la tête du Suivi pour le mois en cours, puis l'Accueil : le même encart dit la même chose (le Suivi tait le mois, déjà dans ses flèches). */
 const lesDeux = async () => {
   await monterSuivi();
   const s = suivi();
   act(() => racine.unmount());
   racine = createRoot(boite);
   await monterAccueil();
-  return { ...s, a: accueil() };
+  const a = accueil();
+  const carteDuSuivi: Partial<typeof s> = { ...s };
+  delete carteDuSuivi.titre;
+  expect({ ...a, h2: s.h2 === null ? null : a.h2 }).toEqual(carteDuSuivi);
+  return { ...s, a };
 };
 const revenu = () => monthBreakdown(st() as never, { year: 2026, month: 11 }).revenue;
 
-describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenus (28 novembre 2026)", () => {
+describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenus (28 novembre 2026, encart à l'encre le 29)", () => {
   beforeAll(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(`${TODAY}T10:00:00`));
@@ -102,7 +94,7 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     boite.remove();
   });
 
-  it("avec un chiffre visé : « {fait} » « réalisés sur {cible} », la pastille, puis « {tenus} sur {total} objectifs tenus »", async () => {
+  it("avec un chiffre visé : « Pour tes {cible} », « plus que {reste} », puis réalisés, pourcentage et objectifs tenus", async () => {
     useDataStore.setState({
       seances: [seance({})],
       objectifs: [
@@ -113,118 +105,106 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
       ],
     });
     const s = await lesDeux();
-    const revenu = monthBreakdown(st() as never, { year: 2026, month: 11 }).revenue;
+    const pct = Math.round((revenu() / 3500) * 100);
     expect(s.titre).toBe("Objectif de novembre");
-    expect(s.grand).toBe(fait());
-    expect(s.petit).toBe("réalisés sur 3 500 €");
-    expect(s.pct).toBe(`${Math.round((revenu / 3500) * 100)} %`);
-    expect(s.barre).toBe(`${Math.round((revenu / 3500) * 100)}%`);
-    expect(s.bas).toBe("1 sur 3 objectifs tenus");
-    expect(s.lien).toBe("Voir");
+    expect(s.h2).toBe("Pour tes 3 500 € de novembre");
+    expect(s.quand).toBe("encore 2 jours");
+    expect(s.grand).toBe(`plus que ${net(eur(3500 - Math.round(revenu())))}`);
+    expect(s.bas).toBe(`${fait()} réalisés · ${pct} % · 1 sur 3 tenus`);
+    expect(s.paliers).toEqual([]);
     expect(s.href).toBe("/argent#objectifs");
-    const pct = Math.round((revenu / 3500) * 100);
-    expect(s.a.titre).toBe("Pour tes 3 500 € de novembre");
-    expect(s.a.grand).toBe(`plus que ${net(eur(3500 - Math.round(revenu)))}`);
-    expect(s.a.bas).toBe(`${fait()} réalisés · ${pct} % · 1 sur 3 tenus`);
-    expect(s.a.href).toBe("/argent#objectifs");
   });
 
-  it("le réglage de départ sert de chiffre visé quand le mois n'en a pas ; seul le chiffre : « Encore N jours ce mois-ci »", async () => {
+  it("le réglage de départ sert de chiffre visé quand le mois n'en a pas", async () => {
     useSettingsStore.setState({ objectiveCa: 3000, objective: 900 });
     const s = await lesDeux();
-    expect(s.petit).toBe("réalisés sur 3 000 €");
-    expect(s.bas).toBe("Encore 2 jours ce mois-ci");
-    expect(s.a.titre).toBe("Pour tes 3 000 € de novembre");
+    expect(s.h2).toBe("Pour tes 3 000 € de novembre");
   });
 
-  it("sans chiffre mais avec des objectifs : « {tenus} sur {total} » « objectif(s) tenu(s) », pourcentage des tenus, « {fait} réalisés »", async () => {
-    // « Pas de chiffre ce mois-ci » l'emporte sur le réglage de départ ; le net n'est plus sur la carte.
+  it("objectif dépassé : « c'est fait, +{au-dessus} »", async () => {
+    useDataStore.setState({ objectifs: [obj({ id: "ca", kind: "ca", cible: 400, sort: 0 })] });
+    const s = await lesDeux();
+    expect(s.grand).toBe(`c'est fait, +${net(eur(Math.round(revenu()) - 400))}`);
+  });
+
+  it("sans chiffre mais avec des objectifs : « {tenus} sur {total} objectif(s) tenu(s) », « {fait} encaissés »", async () => {
+    // « Pas de chiffre ce mois-ci » l'emporte sur le réglage de départ.
     useSettingsStore.setState({ objectiveCa: 8000, objective: 1500 });
     useDataStore.setState({ objectifs: [obj({ id: "ca", kind: "ca", sort: 0 }), obj({ id: "t1", title: "Commander le foin", doneAt: "2026-11-02T10:00:00" }), obj({ id: "t2", title: "Réparer la clôture", sort: 2 })] });
     const s = await lesDeux();
-    expect(s.grand).toBe("1 sur 2");
-    expect(s.petit).toBe("objectifs tenus");
-    expect(s.pct).toBe("50 %");
-    expect(s.bas).toBe(`${fait()} réalisés`);
-    expect(s.a.grand).toBe("1 sur 2 objectifs tenus");
-    expect(s.a.bas).toBe(`${fait()} encaissés`);
+    expect(s.grand).toBe("1 sur 2 objectifs tenus");
+    expect(s.bas).toBe(`${fait()} encaissés`);
     act(() => racine.unmount());
     racine = createRoot(boite);
     useDataStore.setState({ objectifs: [obj({ id: "ca", kind: "ca", sort: 0 }), obj({ id: "t2", title: "Réparer la clôture" })] });
     const u = await lesDeux();
-    expect([u.grand, u.petit, u.pct]).toEqual(["0 sur 1", "objectif tenu", "0 %"]);
-    expect(u.a.grand).toBe("0 sur 1 objectif tenu");
+    expect(u.grand).toBe("0 sur 1 objectif tenu");
   });
 
-  it("rien de visé : « réalisés », pas de pastille, « Pas encore d'objectif » et « Fixer mon objectif » ; le net n'y est pas", async () => {
+  it("rien de visé : « {fait} encaissés » et trois montants ronds ; en toucher un pose le chiffre du mois", async () => {
     useSettingsStore.setState({ objective: 1500 });
     const s = await lesDeux();
-    expect(s.grand).toBe(fait());
-    expect(s.petit).toBe("réalisés");
-    expect(s.pct).toBeNull();
-    expect(s.barre).toBe("0%");
-    expect(s.bas).toBe("Pas encore d'objectif");
-    expect(s.lien).toBe("Fixer mon objectif");
-    expect(boite.textContent).not.toMatch(/restent|manquent/);
-    // L'Accueil propose trois montants ronds au-dessus de ce qui est fait ; en toucher un pose le chiffre du mois.
-    expect(s.a.titre).toBe("Objectif de novembre");
-    expect(s.a.grand).toBe(`${fait()} encaissés`);
+    expect(s.a.h2).toBe("Objectif de novembre");
+    expect(s.h2).toBeNull();
+    expect(s.grand).toBe(`${fait()} encaissés`);
     const base = Math.ceil((Math.round(revenu()) + 1) / 1000) * 1000;
-    expect(s.a.paliers).toEqual([base, base + 1000, base + 2000].map((v) => net(eur(v))));
+    expect(s.paliers).toEqual([base, base + 1000, base + 2000].map((v) => net(eur(v))));
+    expect(boite.textContent).not.toMatch(/restent|manquent/);
     await clic(boite.querySelector<HTMLButtonElement>(".oe-paliers button")!);
     expect(st().objectifs?.find((o) => o.kind === "ca" && o.mois === "2026-11")?.cible).toBe(base);
-    expect(accueil().titre).toBe(`Pour tes ${net(eur(base))} de novembre`);
+    expect(accueil().h2).toBe(`Pour tes ${net(eur(base))} de novembre`);
   });
 
-  it("mois passé : « Pas d'objectif ce mois-là » ou « Mois terminé », et « Voir » ; mois à venir : on y va et « Fixer mon objectif »", async () => {
+  it("mois passé : « mois terminé », pas de montants ; mois à venir : montants pris sur le mois en cours, « d'octobre » élidé", async () => {
     useDataStore.setState({ objectifs: [obj({ id: "ca10", mois: "2026-10", kind: "ca", cible: 2000, sort: 0 })] });
     await monterSuivi();
     const prec = boite.querySelector<HTMLButtonElement>('button[aria-label="Mois précédent"]')!;
     const suiv = boite.querySelector<HTMLButtonElement>('button[aria-label="Mois suivant"]')!;
     await clic(prec);
     expect(suivi().titre).toBe("Objectif d'octobre");
-    expect(suivi().petit).toBe("réalisés sur 2 000 €");
-    expect(suivi().bas).toBe("Mois terminé");
+    expect(suivi().h2).toBe("Pour tes 2 000 € d'octobre");
+    expect(suivi().quand).toBe("mois terminé");
     await clic(prec);
     expect(suivi().bas).toBe("Pas d'objectif ce mois-là");
-    expect(suivi().lien).toBe("Voir");
+    expect(suivi().paliers).toEqual([]);
     await clic(suiv);
     await clic(suiv);
-    expect(suiv.disabled).toBe(false);
     await clic(suiv);
     expect(usePeriodStore.getState().active).toEqual({ year: 2026, month: 12 });
     expect(suivi().titre).toBe("Objectif de décembre");
-    expect(suivi().bas).toBe("Pas encore d'objectif");
-    expect(suivi().lien).toBe("Fixer mon objectif");
+    expect(suivi().quand).toBe("à venir");
+    const base = Math.ceil((Math.round(revenu()) + 1) / 1000) * 1000;
+    expect(suivi().paliers[0]).toBe(net(eur(base)));
+    await clic(boite.querySelector<HTMLButtonElement>(".oe-paliers button")!);
+    expect(st().objectifs?.find((o) => o.kind === "ca" && o.mois === "2026-12")?.cible).toBe(base);
     await clic(suiv);
     expect(suivi().titre).toBe("Objectif de janvier 2027");
     expect(boite.querySelector(".da-ob-auj")).toBeTruthy();
   });
 
-  it("le réglage de départ ne vaut pas pour un mois passé : « Pas d'objectif ce mois-là » ; ce mois-ci et à venir, il compte", async () => {
+  it("le réglage de départ ne vaut pas pour un mois passé ; ce mois-ci et à venir, il compte", async () => {
     useSettingsStore.setState({ objectiveCa: 3000 });
     await monterSuivi();
-    expect(suivi().petit).toBe("réalisés sur 3 000 €");
+    expect(suivi().h2).toBe("Pour tes 3 000 € de novembre");
     await clic(boite.querySelector<HTMLButtonElement>('button[aria-label="Mois précédent"]')!);
     expect(suivi().titre).toBe("Objectif d'octobre");
-    expect([suivi().petit, suivi().pct, suivi().barre, suivi().bas, suivi().lien]).toEqual(["réalisés", null, "0%", "Pas d'objectif ce mois-là", "Voir"]);
+    expect([suivi().h2, suivi().bas]).toEqual([null, "Pas d'objectif ce mois-là"]);
     const suiv = boite.querySelector<HTMLButtonElement>('button[aria-label="Mois suivant"]')!;
     await clic(suiv);
     await clic(suiv);
-    expect(suivi().titre).toBe("Objectif de décembre");
-    expect(suivi().petit).toBe("réalisés sur 3 000 €");
+    expect(suivi().h2).toBe("Pour tes 3 000 € de décembre");
     act(() => racine.unmount());
     racine = createRoot(boite);
     usePeriodStore.setState({ active: { year: 2026, month: 10 }, preset: "month" });
     await monterAccueil();
-    expect(accueil().titre).toBe("Pour tes 3 000 € de novembre");
+    expect(accueil().h2).toBe("Pour tes 3 000 € de novembre");
   });
 
-  it("la carte de l'Accueil lit toujours le mois en cours, et son lien ramène le Suivi sur ce mois-ci", async () => {
+  it("l'encart de l'Accueil lit toujours le mois en cours, et son lien ramène le Suivi sur ce mois-ci", async () => {
     useDataStore.setState({ objectifs: [obj({ id: "ca12", mois: "2026-12", kind: "ca", cible: 5000, sort: 0 })] });
     usePeriodStore.setState({ active: { year: 2026, month: 12 }, preset: "month" });
     await monterAccueil();
-    expect(accueil().titre).toBe("Objectif de novembre");
+    expect(accueil().h2).toBe("Objectif de novembre");
     expect(accueil().grand).toBe(`${fait()} encaissés`);
     await act(async () => boite.querySelector<HTMLAnchorElement>(".oe a")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
     expect(usePeriodStore.getState().active).toEqual({ year: 2026, month: 11 });

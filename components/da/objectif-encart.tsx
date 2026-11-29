@@ -15,10 +15,13 @@ import { useDataStore } from "@/stores/data-store";
 import { usePeriodStore } from "@/stores/period-store";
 import { useUiStore } from "@/stores/ui-store";
 import { poserCa, type TeteDuMois } from "@/lib/domain/objectifs";
+import { currentPeriod, periodKey } from "@/lib/utils/period";
 import "@/app/carnet/objectif-encart.css";
 
 const versObjectifs = () => usePeriodStore.getState().reset();
-const enJours = (j: number) => (j ? `encore ${j} jour${j > 1 ? "s" : ""}` : "dernier jour du mois");
+export const enJours = (j: number) => (j ? `encore ${j} jour${j > 1 ? "s" : ""}` : "dernier jour du mois");
+/** « de novembre », « d’octobre », « de janvier 2027 ». */
+const deMois = (nom: string) => `${/^[aeiouyâ]/i.test(nom) ? "d’" : "de "}${nom}`;
 
 /** Trois montants ronds au-dessus de ce qui est déjà fait : 5 475 € donne 6 000, 7 000, 8 000 €. */
 export function paliersDe(fait: number): number[] {
@@ -50,16 +53,23 @@ function Regle({ fait, cible, marques }: { fait: number; cible: number; marques:
   );
 }
 
-export function ObjectifEncart({ t, fait, cible, nom, mois, jours, tenus }: { t: TeteDuMois; fait: number; cible: number; nom: string; mois: string; jours: number; tenus: { tenus: number; total: number } }) {
+/**
+ * `nom` : « novembre » (« janvier 2027 » hors de l'année) ; `quand` : en haut à
+ * droite (« encore 2 jours », « mois terminé ») ; `peutFixer` : le mois en cours
+ * ou à venir (un mois passé ne propose pas de montants) ; `reference` : ce sur
+ * quoi s'appuient les montants proposés (le mois en cours pour un mois à venir) ;
+ * `sansTitreDuMois` : le Suivi dit déjà le mois au-dessus, avec ses flèches.
+ */
+export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, reference, tenus, className = "", sansTitreDuMois = false }: { t: TeteDuMois; fait: number; cible: number; nom: string; mois: string; quand: string; peutFixer: boolean; reference: number; tenus: { tenus: number; total: number }; className?: string; sansTitreDuMois?: boolean }) {
   const say = useUiStore((s) => s.say);
   const pct = cible ? Math.round((fait / cible) * 100) : 0;
   const manque = Math.max(0, cible - fait);
-  const paliers = paliersDe(fait);
+  const paliers = paliersDe(reference);
 
   const choisir = (p: number) => {
     const avant = useDataStore.getState().objectifs ?? [];
     useDataStore.setState({ objectifs: poserCa(avant, mois, p) });
-    say(`Objectif de ${esc(nom)} : <strong>${esc(eur(p))}</strong>.`, () => useDataStore.setState({ objectifs: avant }));
+    say(`Objectif ${esc(deMois(nom))} : <strong>${esc(eur(p))}</strong>.`, () => useDataStore.setState({ objectifs: avant }));
   };
 
   const lien = (
@@ -69,10 +79,10 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, jours, tenus }: { t:
   );
 
   return (
-    <section className="oe rise" style={{ animationDelay: ".14s" }} aria-label={t.titre}>
+    <section className={`oe ${className}`} aria-label={t.titre}>
       <div className="oe-haut">
-        <h2>{cible ? `Pour tes ${eur(cible)} de ${nom}` : t.titre}</h2>
-        <span>{enJours(jours)}</span>
+        {cible ? <h2>{`Pour tes ${eur(cible)} ${deMois(nom)}`}</h2> : sansTitreDuMois ? <span /> : <h2>{t.titre}</h2>}
+        <span>{quand}</span>
       </div>
 
       {cible > 0 ? (
@@ -116,13 +126,24 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, jours, tenus }: { t:
             {lien}
           </div>
         </>
+      ) : !peutFixer ? (
+        <>
+          <p className="oe-grand">
+            <b>{eur(fait)}</b> encaissés
+          </p>
+          <Regle fait={fait} cible={0} marques={[]} />
+          <div className="oe-bas">
+            <span>Pas d’objectif ce mois-là</span>
+            {lien}
+          </div>
+        </>
       ) : (
         <>
           <p className="oe-grand">
             <b>{eur(fait)}</b> encaissés
           </p>
           <Regle fait={fait} cible={0} marques={paliers} />
-          <div className="oe-paliers" role="group" aria-label={`Choisis ton objectif de ${nom}`}>
+          <div className="oe-paliers" role="group" aria-label={`Choisis ton objectif ${deMois(nom)}`}>
             {paliers.map((p, i) => (
               <button key={p} type="button" className={i === 0 ? "proche" : undefined} onClick={() => choisir(p)}>
                 {eur(p)}
@@ -130,7 +151,7 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, jours, tenus }: { t:
             ))}
           </div>
           <p className="oe-q">
-            Touche le chiffre que tu vises ce mois-ci.{" "}
+            Touche le chiffre que tu vises {mois === periodKey(currentPeriod()) ? "ce mois-ci" : `en ${nom}`}.{" "}
             <Link href="/argent#objectifs" onClick={versObjectifs}>
               Un autre chiffre
             </Link>
