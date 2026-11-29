@@ -53,6 +53,13 @@ g.fetch = (async (_url: string, init: RequestInit) => {
 const cle = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
 const compte = { kind: "compte" as const, userId: 7, email: "g@x.fr", prenom: "Julie", token: "t", dataKey: cle, at: "" };
 
+/** Le minuteur de l'envoi (4 s, faux minuteurs vitest) part, puis l'envoi a le temps de finir. */
+async function minuteur(ecrit: () => Promise<void>) {
+  await vi.advanceTimersByTimeAsync(4500);
+  await ecrit();
+  await ecrit();
+}
+
 /** Un appareil : son stockage et ses propres modules (la mémoire de l'app ouverte). */
 async function appareil(nom: string) {
   const m = new Mem();
@@ -85,12 +92,12 @@ async function appareil(nom: string) {
       await useDataStore.persist.rehydrate();
       await ecrit();
     },
-    /** Un tour : relire la copie en ligne, laisser l'écran la relire, puis envoyer ce qui attend. */
+    /** Un tour : relire la copie en ligne (le canal l'a demandé), laisser l'écran la relire, puis le minuteur envoie ce qui attend. */
     async tour() {
       this.entrer();
       await nuage.synchroniser(true);
       await ecrit();
-      await nuage.envoyer();
+      await minuteur(ecrit);
     },
     ecrit,
   };
@@ -163,6 +170,65 @@ describe("deux appareils ouverts : pas de ping-pong sur une simple remise en for
     }
   });
 
+  it("un geste fait juste après la relecture, et une facture enregistrée pendant une synchro du canal, partent", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    serveur.tiroirs.clear();
+    serveur.ecritures = [];
+    try {
+      const tel = await appareil("iPhone-akdrz6");
+      await tel.ouvrir();
+      await tel.tour();
+      const mac = await appareil("MacIntel-bi6si8");
+      await mac.ouvrir();
+      await mac.tour();
+      await tel.tour();
+      const personne = (id: string, name: string) => ({ id, name, role: "cavalier" as const, active: true });
+
+      /** Fait `geste` sur le téléphone dès que son écran a fini de relire une copie venue de l'ordinateur. */
+      const apresRelecture = (geste: () => void) => {
+        let arme = true;
+        const off = tel.useDataStore.persist.onFinishHydration(() => {
+          if (!arme) return;
+          arme = false;
+          off();
+          geste();
+        });
+      };
+      const ajouterSurLeMac = async (p: ReturnType<typeof personne>) => {
+        mac.entrer();
+        mac.useDataStore.setState({ people: [...(mac.useDataStore.getState().people ?? []), p] } as never);
+        await mac.ecrit();
+        await minuteur(mac.ecrit);
+      };
+
+      // 1. L'ordinateur ajoute Marie ; le téléphone, juste après avoir relu sa copie, ajoute Hugo.
+      await ajouterSurLeMac(personne("p1", "Marie"));
+      apresRelecture(() => tel.useDataStore.setState({ people: [...(tel.useDataStore.getState().people ?? []), personne("p2", "Hugo")] } as never));
+      await tel.tour();
+      await mac.tour();
+      expect(mac.useDataStore.getState().people?.map((p) => p.name)).toEqual(["Marie", "Hugo"]);
+
+      // 2. Une facture enregistrée sur le téléphone pendant la synchro déclenchée par le canal.
+      await ajouterSurLeMac(personne("p3", "Léa"));
+      const facture = { id: "f1", number: "2026-0001", year: 2026, seq: 1, payer: "Hugo", issuedAt: "2026-11-29", lines: [], revenueIds: [] };
+      apresRelecture(() => tel.useDataStore.setState({ invoices: [...(tel.useDataStore.getState().invoices ?? []), facture], invoiceSeq: { "2026": 1 } } as never));
+      await tel.tour();
+      await mac.tour();
+      expect(mac.useDataStore.getState().invoices?.map((f) => f.number)).toEqual(["2026-0001"]);
+      expect(mac.useDataStore.getState().people?.map((p) => p.name)).toEqual(["Marie", "Hugo", "Léa"]);
+
+      // Puis plus rien ne part.
+      const n = serveur.ecritures.length;
+      for (let i = 0; i < 4; i++) {
+        await tel.tour();
+        await mac.tour();
+      }
+      expect(serveur.ecritures.length).toBe(n);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("deux façons de ranger qui diffèrent un peu (deux versions de l'app) : la copie reçue n'est pas renvoyée", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     serveur.tiroirs.clear();
@@ -178,6 +244,12 @@ describe("deux appareils ouverts : pas de ping-pong sur une simple remise en for
         const nuage = await import("@/lib/account/nuage");
         const { vault } = await import("@/lib/account/vault");
         session.setSession(compte);
+        const attendre = async () => {
+          for (let i = 0; i < 3; i++) {
+            for (let j = 0; j < 30; j++) await new Promise((r) => setImmediate(r));
+            await nuage.notesFaites();
+          }
+        };
         const ranger = (v: string) => {
           const o = JSON.parse(v) as { state: Record<string, unknown>; version: number };
           const state = Object.fromEntries(Object.entries(o.state).sort(([a], [b]) => ordre(a, b)));
@@ -191,8 +263,8 @@ describe("deux appareils ouverts : pas de ping-pong sur une simple remise en for
           async tour() {
             d.entrer();
             await nuage.synchroniser(true);
-            await nuage.notesFaites();
-            await nuage.envoyer();
+            await attendre();
+            await minuteur(attendre);
           },
         };
         nuage.ecouterChangements(async (noms) => {

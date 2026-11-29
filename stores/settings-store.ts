@@ -179,6 +179,13 @@ export const useSettingsStore = create<SettingsState>()(
       name: "be-stable-settings",
       version: VERSION_REGLAGES,
       storage: createJSONStorage(() => vault),
+      // Les clés dans l'ordre où elles sont rangées, puis celles de la mémoire seule (comme stores/data-store) :
+      // deux appareils qui relisent les mêmes réglages les récrivent à l'identique.
+      merge: (persisted, current) => {
+        if (!persisted || typeof persisted !== "object") return current;
+        const p = persisted as Record<string, unknown>;
+        return { ...p, ...Object.fromEntries(Object.entries(current).filter(([k]) => !(k in p))) } as SettingsState;
+      },
       onRehydrateStorage: () => (state) => {
         if (!state) return;
         const s = getSession();

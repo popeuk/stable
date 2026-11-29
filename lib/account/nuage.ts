@@ -97,11 +97,14 @@ interface EtatTiroir {
   /** L'appareil a déjà été aligné sur le serveur au moins une fois. */
   vu?: boolean;
   /**
-   * L'empreinte de la copie reçue telle que l'écran l'a récrite en la relisant,
-   * sans aucun geste (`remiseEnForme`) : le même contenu, rangé autrement. Elle
-   * ne repart pas en ligne, sinon deux appareils qui rangent différemment se la
-   * renverraient sans fin (le ping-pong du 29 novembre 2026).
+   * L'empreinte de la dernière copie reçue ou envoyée, relue en JSON, clés
+   * triées à tous les niveaux (`empreinteTriee`). Une écriture qui lui est égale
+   * ne change rien aux données, seulement leur rangement : elle ne part pas.
+   * Sinon, deux appareils qui rangent leurs clés autrement se renvoyaient la
+   * même copie sans fin (le ping-pong du 29 novembre 2026).
    */
+  triee?: string;
+  /** L'empreinte (texte brut) de la dernière écriture reconnue égale à `triee` : pas besoin de la retrier. */
   normale?: string;
   /** Combien de changements attendent d'être envoyés (pour Mon compte). */
   n?: number;
@@ -320,6 +323,26 @@ export async function empreinte(clair: string): Promise<string> {
   return Array.from(new Uint8Array(h), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Une valeur JSON aux clés triées à tous les niveaux (les listes gardent leur ordre). */
+function trier(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(trier);
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return Object.fromEntries(Object.keys(o).sort().map((k) => [k, trier(o[k])]));
+  }
+  return v;
+}
+/** L'empreinte du contenu, quel que soit l'ordre des clés (null s'il ne se lit pas en JSON). */
+export async function empreinteTriee(clair: string): Promise<string | null> {
+  let texte: string;
+  try {
+    texte = JSON.stringify(trier(JSON.parse(clair)));
+  } catch {
+    return null;
+  }
+  return empreinte(texte);
+}
+
 async function appel(method: "GET" | "PUT" | "POST", body?: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
   const s = getSession();
   if (s?.kind !== "compte") return { status: 401, json: {} };
@@ -362,21 +385,6 @@ interface Relecture {
   tri?: boolean;
 }
 const aRelire = new Map<string, Relecture>();
-
-/**
- * Les tiroirs que l'écran est en train de relire parce que la copie en ligne
- * vient de les remplacer (`notifier`). En les relisant, l'écran les récrit
- * (zustand récrit tout l'état après chaque relecture) : rangés dans l'ordre de
- * sa mémoire, avec ses listes par défaut, migrés… Ce n'est pas un geste : ces
- * écritures ne repartent pas (`noter`). Deux versions de l'app ouvertes en même
- * temps (le cas normal pendant une mise à jour) ne se renvoient donc plus leur
- * façon de ranger : il suffit qu'une seule des deux ait ce garde-fou.
- * `version` : la version des données reçues ; `geste` : un geste mis de côté
- * pendant le remplacement a été refusionné (lui part).
- */
-const remiseEnForme = new Map<Nom, { version: number; geste: boolean }>();
-/** La version des données de la dernière copie reçue de chaque tiroir. */
-const versionRecue = new Map<Nom, number>();
 export function ecritureBloquee(nom: string): boolean {
   return aRelire.has(scopedKey(nom));
 }
@@ -394,11 +402,6 @@ export async function relu(nom: string, v: string | null): Promise<string | null
   if (a?.tri) return v;
   try {
     // La refusion (lib/account/departager) se charge à la demande, seulement quand une écriture a été mise de côté.
-    if (a?.bloquee !== undefined) {
-      // Un geste fait pendant le remplacement : sa refusion est un vrai changement, elle partira.
-      const f = estNom(nom) ? remiseEnForme.get(nom) : undefined;
-      if (f) f.geste = true;
-    }
     if (a?.bloquee !== undefined) v = await (await charger(() => import("@/lib/account/departager"))).refusionner(a, v, (f) => coffre!.ecrire(nom, f));
   } catch {
     // La fusion n'a pas pu se charger (déjà signalé) : l'écran relit ce qui est arrivé.
@@ -423,19 +426,19 @@ export function noterEcriture(nom: string, clair: string): Promise<void> {
 async function noter(nom: string, clair: string): Promise<void> {
   // Trop ancien : rien ne part, mais le changement est noté, pour partir (ou se fusionner) après la mise à jour.
   if (!estNom(nom) || !(actif() || tropAncienPourCompte())) return;
-  // Lu avant toute attente : l'écriture a été faite pendant (ou hors de) la relecture par l'écran.
-  const fenetre = remiseEnForme.get(nom);
   const h = await empreinte(clair);
   const e = lireEtat()[nom];
   if (e?.empreinte === h && !e.sale) return;
   if (e?.locale === h && e.sale) return;
-  // La même remise en forme que la dernière fois : rien de neuf.
-  if (e?.normale === h && !e.sale) return;
-  // L'écran récrit, sans geste, ce qui vient d'arriver : ce n'est pas un changement, il ne part pas.
-  // Sauf une montée de version des données (une seule fois : l'autre appareil, à jour, la garde telle quelle).
-  if (fenetre && !fenetre.geste && e && !e.sale && versionDe(clair) <= fenetre.version) {
-    majTiroir(nom, { normale: h });
-    return;
+  // Rien en attente, et les mêmes données que la dernière copie reçue ou envoyée, rangées autrement
+  // (l'écran récrit tout l'état en relisant) : rien ne part. Une seule comparaison par écriture qui
+  // s'écarte de la copie alignée ; toute écriture qui change une donnée part, à tout moment.
+  if (e && !e.sale && e.triee) {
+    if (e.normale === h) return;
+    if ((await empreinteTriee(clair)) === e.triee) {
+      majTiroir(nom, { normale: h });
+      return;
+    }
   }
   majTiroir(nom, { sale: true, locale: h, modifie: new Date().toISOString(), n: (e?.sale ? (e.n ?? 1) : 0) + 1 });
   if (actif()) planifierEnvoi(delaiEnvoi());
@@ -477,7 +480,7 @@ async function adopterDistant(nom: Nom, d: Distant, clairD: string): Promise<boo
   const h = await empreinte(clairD);
   // Encore chiffrée en ligne : on la renverra en clair.
   const renvoyer = !estClair(d.contenu);
-  majTiroir(nom, { rev: d.rev, empreinte: h, locale: h, sale: renvoyer, vu: true, modifie: d.modifie, normale: undefined, ...(renvoyer ? { n: 1 } : {}) });
+  majTiroir(nom, { rev: d.rev, empreinte: h, locale: h, sale: renvoyer, vu: true, modifie: d.modifie, triee: (await empreinteTriee(clairD)) ?? undefined, normale: undefined, ...(renvoyer ? { n: 1 } : {}) });
   return true;
 }
 
@@ -514,7 +517,6 @@ const versionDe = (s: string) => +(/"version":(\d+)}$/.exec(s)?.[1] ?? 0);
 async function trancher(nom: Nom, d: Distant, simple: boolean, a: Relecture): Promise<boolean> {
   const e = lireEtat()[nom] ?? { rev: 0 };
   const clairD = await depuisDistant(d.contenu, (s) => coffre!.ouvrir(s));
-  if (clairD !== null) versionRecue.set(nom, versionDe(clairD));
   if (clairD === null) {
     // Illisible (clé d'un autre compte, contenu abîmé) : on ne touche pas à l'appareil, et on le renvoie.
     // La copie en ligne est alors remplacée, mais le serveur la garde dans ses versions : elle reste récupérable.
@@ -554,7 +556,7 @@ async function trancher(nom: Nom, d: Distant, simple: boolean, a: Relecture): Pr
   // L'appareil gagne, ou la copie gagnante reçoit des factures de l'autre : on l'écrit et on l'envoie.
   // Pas écrite (plus de place) : on ne s'aligne pas, sinon l'envoi suivant remplacerait la copie en ligne par l'ancienne de l'appareil.
   if (choix.clair !== clairL && !(await ecrireVerifie(nom, choix.clair))) return false;
-  majTiroir(nom, { rev: d.rev, vu: true, empreinte: await empreinte(clairD), normale: undefined });
+  majTiroir(nom, { rev: d.rev, vu: true, empreinte: await empreinte(clairD), triee: (await empreinteTriee(clairD)) ?? undefined, normale: undefined });
   garderBase(nom, estClair(d.contenu) ? d.contenu : ((await pourServeur(clairD)) ?? d.contenu));
   majTiroir(nom, { sale: true, locale: await empreinte(choix.clair), modifie: new Date().toISOString() });
   return choix.clair !== clairL;
@@ -592,15 +594,16 @@ export async function envoyer(): Promise<void> {
     const r = await appel("PUT", { nom, contenu, rev: e.rev, modifie: e.modifie ?? new Date().toISOString(), appareil: appareil() });
     if (r.status === 200 && typeof r.json.rev === "number") {
       garderBase(nom, contenu);
+      const triee = (await empreinteTriee(clair)) ?? undefined;
       const now = lireEtat()[nom];
       const toujours = now?.locale === envoye;
-      majTiroir(nom, { rev: r.json.rev, vu: true, refus: undefined, ...(toujours ? { sale: false, empreinte: envoye, n: 0, normale: undefined, aligne: new Date().toISOString() } : {}) });
+      majTiroir(nom, { rev: r.json.rev, vu: true, refus: undefined, triee, normale: undefined, ...(toujours ? { sale: false, empreinte: envoye, n: 0, aligne: new Date().toISOString() } : {}) });
       if (e.refus) signalerRefus();
       if (!toujours) planifierEnvoi(delaiEnvoi());
     } else if (r.status === 409) {
       ecritureRatee.delete(nom);
       const changed = await resoudre(nom, (r.json.tiroir as Distant | null) ?? null);
-      if (changed) await notifier(new Set([nom]));
+      if (changed) notifier(new Set([nom]));
       // La copie en ligne n'a pas pu s'écrire ici : réessayer tout de suite referait la même chose.
       planifierEnvoi(ecritureRatee.has(nom) ? 60000 : 500);
     } else if (r.status === 413 || r.status === 400) {
@@ -684,7 +687,7 @@ export async function synchroniser(encore = false): Promise<Set<string>> {
       if (await aligner(nom, d)) {
         changes.add(nom);
         // L'écran relit ce tiroir tout de suite, même si la suite s'interrompt : ses écritures ne restent pas de côté.
-        await notifier(new Set([nom]));
+        notifier(new Set([nom]));
       }
     }
     tire = true;
@@ -737,7 +740,7 @@ export async function relireAvantNumero(): Promise<{ etat: "seul" | "a-jour" | "
     if (!manque) throw err;
     return { etat: "hors-ligne", change: false };
   }
-  if (change) await notifier(new Set([nom]));
+  if (change) notifier(new Set([nom]));
   // La copie en ligne n'a pas pu être prise ici (plus de place, copie de l'appareil pas gardée) : on ne sait pas.
   return { etat: ecritureRatee.has(nom) ? "hors-ligne" : etat, change };
 }
@@ -757,46 +760,14 @@ export function etatBrut() {
   return { e: lireEtat(), derniere, allume: actif(), refus: refusCopie(), tropAncien: tropAncienPourCompte(), recharger: manque };
 }
 
-/*
- * Les écrans qui doivent relire leurs données quand un tiroir change. Un écran
- * rend sa relecture (une promesse) : tant qu'elle dure, et jusqu'à ce que ses
- * écritures soient rangées, ce qu'il récrit est une remise en forme (`remiseEnForme`).
- */
-type Ecoute = (noms: Set<string>) => unknown;
-const ecoutes = new Set<Ecoute>();
-export function ecouterChangements(f: Ecoute) {
+/* Les écrans qui doivent relire leurs données quand un tiroir change. */
+const ecoutes = new Set<(noms: Set<string>) => void>();
+export function ecouterChangements(f: (noms: Set<string>) => void) {
   ecoutes.add(f);
   return () => ecoutes.delete(f);
 }
-/** Au plus 10 s : une relecture qui ne finit pas ne bloque pas la copie en ligne. */
-const ATTENTE_ECRAN = 10_000;
-async function notifier(noms: Set<string>): Promise<void> {
-  const ouverts: [Nom, { version: number; geste: boolean }][] = [];
-  for (const n of noms) {
-    if (!estNom(n) || remiseEnForme.has(n)) continue;
-    const f = { version: versionRecue.get(n) ?? 0, geste: false };
-    remiseEnForme.set(n, f);
-    ouverts.push([n, f]);
-  }
-  try {
-    const relectures: Promise<unknown>[] = [];
-    for (const f of ecoutes) {
-      try {
-        const r = f(noms);
-        if (r instanceof Promise) relectures.push(r.catch(() => {}));
-      } catch {}
-    }
-    if (relectures.length) {
-      let t: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([Promise.all(relectures), new Promise((r) => (t = setTimeout(r, ATTENTE_ECRAN)))]);
-      clearTimeout(t);
-      // Les écritures faites par la relecture : rangées par le coffre, puis notées.
-      for (const [n] of ouverts) await coffre?.lire(n).catch(() => null);
-      await notesFaites();
-    }
-  } finally {
-    for (const [n, f] of ouverts) if (remiseEnForme.get(n) === f) remiseEnForme.delete(n);
-  }
+function notifier(noms: Set<string>) {
+  for (const f of ecoutes) f(noms);
 }
 
 /** Pour les tests. */
@@ -808,8 +779,6 @@ export function _reinitialiser() {
   tropAncienSignale = false;
   ecritureRatee.clear();
   dejaGardees.clear();
-  remiseEnForme.clear();
-  versionRecue.clear();
   canalRecu = null;
   manque = false;
   clairAnnonce = false;
