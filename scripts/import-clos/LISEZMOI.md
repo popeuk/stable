@@ -31,6 +31,8 @@ Le lanceur charge `convertir.mts` avec l'alias `@/` du projet (via `jiti`). jiti
 
 Lire le rapport avant de continuer.
 
+**Prestations regroupées.** Au Clos, chaque façon de monter est une prestation à part. L'outil les regroupe (table dans `lib/import/clos/regrouper.ts`, libellés comparés sans casse, accents, espaces ni tirets) : « Cours collectif », « Cours cheval perso - COLLECTIF » et « Cours + loc cheval - COLLECTIF » deviennent « Cours collectif » (prix de base 20 €) ; les trois « Particulier » deviennent « Cours particulier » (30 €) ; les « Transport » deviennent « Transport » (actif s'il y en a un actif). Chaque séance garde son prix et ses recettes : le chiffre d'affaires de chaque mois ne change pas. Chaque client reçoit un prix propre, celui qu'il a payé le plus souvent aux séances faites (à égalité, le plus récent), s'il n'est pas le prix de base ; ses séances à venir le prennent. Les objectifs de ventes du même mois sur un même groupe fusionnent. La section « Prestations regroupées » du rapport dit ce qui a été fait et combien de clients ont payé plusieurs prix (à vérifier dans leur fiche).
+
 ## 3. Reprendre la sauvegarde
 
 Dans l'app, Réglages, Avancé, « Reprendre une sauvegarde », choisir `sauvegarde-clos-AAAA-MM-JJ.json`, sur une écurie vide.

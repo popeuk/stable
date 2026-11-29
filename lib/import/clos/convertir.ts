@@ -35,6 +35,7 @@ import { dateDepartPresumee, migrerSejours } from "@/lib/domain/presence";
 import { r2 } from "@/lib/utils/arrondi";
 import { POSTES_VERSION } from "@/lib/domain/postes-communs";
 import { contenuSauvegarde } from "@/lib/sauvegarde";
+import { regrouperPrestations, type PrestationReprise } from "@/lib/import/clos/regrouper";
 import type {
   ChevalClos,
   ClientClos,
@@ -258,6 +259,8 @@ class Carnet {
   private l = new Map<string, { table: string; raison: string; nombre: number; exemples: string[] }>();
   sansPlace: { table: string; nombre: number }[] = [];
   remarques: string[] = [];
+  regroupements?: RapportImport["regroupements"];
+  prixAVerifier?: number;
   compter(cle: string, n = 1) {
     this.repris[cle] = (this.repris[cle] ?? 0) + n;
   }
@@ -270,7 +273,10 @@ class Carnet {
     this.l.set(k, e);
   }
   rapport(): RapportImport {
-    return { repris: this.repris, laisses: [...this.l.values()], sansPlace: this.sansPlace, remarques: this.remarques };
+    const r: RapportImport = { repris: this.repris, laisses: [...this.l.values()], sansPlace: this.sansPlace, remarques: this.remarques };
+    if (this.regroupements) r.regroupements = this.regroupements;
+    if (this.prixAVerifier !== undefined) r.prixAVerifier = this.prixAVerifier;
+    return r;
   }
 }
 
@@ -282,9 +288,11 @@ class Carnet {
  * Convertit les tables du Clos en une sauvegarde Be Stable (format 3,
  * données version 6, réglages version 8) et dit ce qui a été repris,
  * laissé de côté ou n'a pas de place. `maintenant` fixe l'heure de la
- * sauvegarde, le mois de l'objectif et le jour par défaut.
+ * sauvegarde, le mois de l'objectif et le jour par défaut. `regrouper`
+ * (vrai par défaut) regroupe les prestations du Clos (lib/import/clos/regrouper) ;
+ * faux sert aux essais, pour comparer avant et après.
  */
-export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: unknown; rapport: RapportImport } {
+export function convertirClos(src: SourceClos, maintenant: Date, options: { regrouper?: boolean } = {}): { sauvegarde: unknown; rapport: RapportImport } {
   const c = new Carnet();
   const aujourdhui = heureDeParis(maintenant).slice(0, 10);
   const moisCourant = aujourdhui.slice(0, 7);
@@ -336,6 +344,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   const ordre = [...prestationsClos].sort((a, b) => (nombre(a.sort) ?? 0) - (nombre(b.sort) ?? 0));
   const prestations: Prestation[] = [];
   const prestaDe = new Map<string, string>(); // id du Clos vers id de Be Stable
+  const reprises: PrestationReprise[] = [];
   const exemples = base.prestations ?? [];
   let sansPrix = 0;
   for (const p of ordre) {
@@ -360,6 +369,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
     prestations.push(prest);
     pris.add(prest.id);
     prestaDe.set(p.id, prest.id);
+    reprises.push({ closId: p.id, id: prest.id, label, price: prest.price, active: prest.active });
   }
   if (sansPrix) c.remarques.push(`${sansPrix} ${sansPrix > 1 ? "prestations n'ont" : "prestation n'a"} pas de prix au Clos : reprise${sansPrix > 1 ? "s" : ""} à 0 €, ${sansPrix > 1 ? "leurs" : "ses"} séances faites ne font pas de recette.`);
   // Un Clos sans aucune prestation garde les cours d'exemple de l'écurie neuve.
@@ -660,6 +670,25 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   c.compter("recettesDesSeances", revenues.length);
   c.compter("people", people.length);
 
+  /* ---- Les prestations regroupées (une prestation, un prix propre par client) ---- */
+  // Après les recettes des séances : elles restent telles quelles, même montant, même date.
+  /** Les prestations regroupées : deux objectifs de ventes du même mois y fusionnent. */
+  let groupes = new Set<string>();
+  if (options.regrouper !== false) {
+    const g = regrouperPrestations(reprises, { prestations, seances, prixClients, aujourdhui });
+    const retirees = prestations.length - g.prestations.length;
+    prestations.splice(0, prestations.length, ...g.prestations);
+    seances.splice(0, seances.length, ...g.seances);
+    prixClients.splice(0, prixClients.length, ...g.prixClients);
+    for (const [closId, id] of prestaDe) prestaDe.set(closId, g.versGroupe.get(id) ?? id);
+    groupes = g.groupes;
+    if (c.repris.prestations) c.repris.prestations -= retirees;
+    c.repris.prixClients = prixClients.length;
+    c.regroupements = g.bilan;
+    c.prixAVerifier = g.prixAVerifier;
+    c.remarques.push(...g.remarques);
+  }
+
   /* ---- Les catégories (rapprochées par nom, « Autre » créée au besoin) ---- */
   let categoriesInconnues = 0;
   const parNom = (liste: Category[], nom: string) => liste.find((x) => cleNom(x.name) === cleNom(nom));
@@ -958,6 +987,8 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   const parSorte = { ca: 0, vente: 0, tache: 0 };
   /** Les ventes gardées qui visent une prestation en pause (l'écran dit « Prestation retirée »). */
   let ventesEnPause = 0;
+  /** Les ventes d'un membre d'une prestation regroupée, ajoutées à celle du groupe. */
+  let objectifsFusionnes = 0;
   for (const o of objectifsClos) {
     // Le rapport ne porte que l'identifiant : jamais le titre d'une tâche.
     const laisser = (raison: string) => c.laisser("clos_objectifs", raison, o.id);
@@ -995,11 +1026,22 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
         continue;
       }
       const cible = Math.max(1, Math.round(brut));
-      if (dejaVus.has(`vente|${mois}|${prestationId}`)) {
+      const cle = `vente|${mois}|${prestationId}`;
+      // Une prestation regroupée : les ventes de ses membres du même mois fusionnent, cibles additionnées.
+      // La même prestation du Clos deux fois le même mois reste un doublon.
+      const membre = `${cle}|${texte(o.prestation_id)}`;
+      if (dejaVus.has(membre) || (dejaVus.has(cle) && !groupes.has(prestationId))) {
         laisser("doublon");
         continue;
       }
-      dejaVus.add(`vente|${mois}|${prestationId}`);
+      dejaVus.add(membre);
+      if (dejaVus.has(cle)) {
+        const deja = objectifs.find((x) => x.kind === "vente" && x.mois === mois && x.prestationId === prestationId)!;
+        deja.cible = (deja.cible ?? 0) + cible;
+        objectifsFusionnes++;
+        continue;
+      }
+      dejaVus.add(cle);
       Object.assign(obj, { kind: "vente", prestationId, cible });
       if (prestations.find((p) => p.id === prestationId)?.active === false) ventesEnPause++;
     } else if (kind === "tache") {
@@ -1023,6 +1065,7 @@ export function convertirClos(src: SourceClos, maintenant: Date): { sauvegarde: 
   }
   data.objectifs = objectifs;
   if (ventesEnPause) c.remarques.push(`${ventesEnPause} ${ventesEnPause > 1 ? "objectifs de ventes visent" : "objectif de ventes vise"} une prestation en pause ou retirée : ${ventesEnPause > 1 ? "ils comptent" : "il compte"} dans le total du mois.`);
+  if (objectifsFusionnes) c.remarques.push(`${objectifsFusionnes} ${objectifsFusionnes > 1 ? "objectifs de ventes d'une prestation regroupée ajoutés" : "objectif de ventes d'une prestation regroupée ajouté"} à celui du groupe le même mois (cibles additionnées).`);
   if (parSorte.ca) c.compter("objectifsCa", parSorte.ca);
   if (parSorte.vente) c.compter("objectifsVentes", parSorte.vente);
   if (parSorte.tache) c.compter("objectifsTaches", parSorte.tache);

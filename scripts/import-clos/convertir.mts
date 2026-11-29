@@ -160,6 +160,19 @@ export function rapportMarkdown(r: RapportImport, absentes: string[], jourImport
   const repris = Object.entries(r.repris);
   if (!repris.length) L.push("Rien n'a été repris.");
   for (const [liste, n] of repris) L.push(`- ${LIBELLES[liste] ?? liste} : ${n}`);
+  L.push("", "## Prestations regroupées", "");
+  const groupes = r.regroupements ?? [];
+  if (!groupes.length) L.push("Aucune prestation regroupée.");
+  for (const g of groupes) L.push(`- ${g.libelle} : ${g.membres.join(", ")} ; ${pluriel(g.seances, "séance", "séances")}, ${pluriel(g.prixPropres, "prix propre créé", "prix propres créés")}`);
+  if (groupes.length) {
+    const v = r.prixAVerifier ?? 0;
+    L.push(
+      "",
+      v
+        ? `${pluriel(v, "client a payé", "clients ont payé")} plusieurs prix différents sur une même prestation regroupée (à vérifier : prix propre pris sur le plus fréquent).`
+        : "Aucun client n'a payé plusieurs prix différents sur une même prestation regroupée.",
+    );
+  }
   L.push("", "## Laissé de côté", "");
   if (!r.laisses.length) L.push("Rien n'a été laissé de côté.");
   for (const l of r.laisses) L.push(`- ${l.table} : ${pluriel(l.nombre, "ligne", "lignes")}, ${l.raison}`);

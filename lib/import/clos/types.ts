@@ -230,4 +230,16 @@ export interface RapportImport {
   sansPlace: { table: string; nombre: number }[];
   /** Ce qui est repris mais mérite un regard (prix à 0, doublon probable, catégorie à valider). */
   remarques: string[];
+  /** Les prestations du Clos regroupées en une seule (lib/import/clos/regrouper). */
+  regroupements?: RegroupementRapport[];
+  /** Les clients qui ont payé plusieurs prix différents sur une même prestation regroupée. */
+  prixAVerifier?: number;
+}
+
+/** Ce que le rapport dit d'un groupe : ses membres (libellé et prix au Clos), ses séances, ses prix propres créés. Jamais un nom de client. */
+export interface RegroupementRapport {
+  libelle: string;
+  membres: string[];
+  seances: number;
+  prixPropres: number;
 }
