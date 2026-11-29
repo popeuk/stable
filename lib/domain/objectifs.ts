@@ -208,7 +208,7 @@ export interface TeteDuMois {
   titre: string;
   /** Le grand chiffre : « 2 530 € » ou « 1 sur 6 ». */
   grand: string;
-  /** À côté : « réalisés sur 3 500 € », « objectifs tenus », « réalisés, sans objectif ». */
+  /** À côté : « réalisés sur 3 500 € », « objectifs tenus », « réalisés ». */
   petit: string;
   /** La pastille ; null quand rien n'est visé (pas de pastille). */
   pct: number | null;
@@ -290,7 +290,7 @@ export function teteDuMois(e: {
   return {
     titre,
     grand: cible > 0 || sans ? eur(fait) : `${t} sur ${total}`,
-    petit: cible > 0 ? `réalisés sur ${eur(cible)}` : sans ? "réalisés, sans objectif" : tenusEnMots(total),
+    petit: cible > 0 ? `réalisés sur ${eur(cible)}` : sans ? "réalisés" : tenusEnMots(total),
     pct: sans ? null : pct,
     barre: Math.max(0, Math.min(100, pct)),
     bas: cible > 0 && total ? `${t} sur ${total} ${tenusEnMots(total)}` : !(cible > 0) && total ? `${eur(fait)} réalisés` : sans ? (peutFixer ? "Pas encore d’objectif" : "Pas d’objectif ce mois-là") : quand,

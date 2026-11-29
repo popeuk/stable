@@ -219,7 +219,7 @@ function Visibilite() {
           <div className="q5-net">
             <b>{n.points}</b>
             <small>
-              sur {n.sur} pour te trouver{n.aMesurer ? ` · ${n.aMesurer} à mesurer` : ""}
+              point{n.points > 1 ? "s" : ""} sur {n.sur} pour te trouver{n.aMesurer ? ` · ${n.aMesurer} à mesurer` : ""}
             </small>
           </div>
           {geste && (

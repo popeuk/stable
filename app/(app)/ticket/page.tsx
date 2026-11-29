@@ -231,10 +231,7 @@ function Ticket({ horse }: { horse: Horse }) {
             Faire payer {avecArticle(rebill.label)} à {horse.ownerName} · +{eur(rebill.amount)}
           </button>
         )}
-        <button type="button" className="btn line full" onClick={() => openNoter({ horseIds: [horse.id] })}>
-          <Ic n="plus" className="" />
-          Noter quelque chose pour {horse.name}
-        </button>
+        {/* « Noter » est déjà en tête de fiche (FicheHaut) : pas de second bouton en bas. */}
       </div>
     </>
   );

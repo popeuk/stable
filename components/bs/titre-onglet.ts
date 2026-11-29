@@ -13,8 +13,11 @@ export function useTitreOnglet(titre: string | null) {
     if (!titre) return;
     const plein = `${titre} · Be Stable`;
     const avant = document.title;
+    // Seulement sur la page qui l'a demandé : après un changement de page, Next pose
+    // le titre de la nouvelle (sinon la fiche d'un cheval s'appelait « Clients »).
+    const ici = location.pathname;
     const poser = () => {
-      if (document.title !== plein) document.title = plein;
+      if (location.pathname === ici && document.title !== plein) document.title = plein;
     };
     poser();
     const mo = new MutationObserver(poser);
@@ -22,7 +25,7 @@ export function useTitreOnglet(titre: string | null) {
     return () => {
       mo.disconnect();
       // Rendu au titre de l'écran, s'il n'a pas déjà changé (autre écran).
-      if (document.title === plein) document.title = avant;
+      if (location.pathname === ici && document.title === plein) document.title = avant;
     };
   }, [titre]);
 }

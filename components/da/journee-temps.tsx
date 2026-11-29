@@ -130,8 +130,11 @@ export function JourneeTemps({ items, data, aujourdhui, maintenant }: { items: D
                           </em>
                         )}
                       </div>
+                    ) : s.horseIds.length ? (
+                      <p className="tl-vide">Travail des chevaux</p>
                     ) : (
-                      <p className="tl-vide">{s.horseIds.length ? "Travail des chevaux" : "Personne d’inscrit pour l’instant"}</p>
+                      // « personne d’inscrit » est déjà dit sous le titre (lib/domain/seances.ts).
+                      <span />
                     )}
                     {attend && (
                       <button type="button" className="tl-valider" onClick={() => valider(it)} aria-label={s.participants.length > 1 ? `Qui était là : ${it.title}` : `Valider : ${it.title}`}>

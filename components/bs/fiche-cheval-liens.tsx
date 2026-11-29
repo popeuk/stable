@@ -58,7 +58,8 @@ export function SesCavaliersEtPensions({ horseId }: { horseId: string }) {
   const data = { horses, people, horseLinks };
   const today = localToday();
   const cavaliers = cavaliersDe(data, horseId);
-  const parti = !!horses.find((h) => h.id === horseId)?.isArchived;
+  const cheval = horses.find((h) => h.id === horseId);
+  const parti = !!cheval?.isArchived;
   const siennes = (pensions ?? []).filter((p) => p.horseId === horseId && enCours(p, today)).sort((a, b) => a.startDate.localeCompare(b.startDate));
 
   return (
@@ -110,7 +111,21 @@ export function SesCavaliersEtPensions({ horseId }: { horseId: string }) {
               </div>
             );
           })}
-          {siennes.length === 0 && <p className="cl-auto">Ajoute sa pension depuis la fiche de son cavalier.</p>}
+          {siennes.length === 0 && cheval?.pension ? (
+            // Le contrat posé sur le cheval (postée chaque mois) : on le montre plutôt que « ajoute sa pension ».
+            <div className="spn-ln hc-pn">
+              <span className="spn-t">
+                <b>{cheval.pensionType ? cheval.pensionType.charAt(0).toLocaleUpperCase("fr") + cheval.pensionType.slice(1) : "Pension"}</b>
+                <small>comptée chaque mois</small>
+              </span>
+              <span className="spn-prix">
+                {eurc(cheval.pension)}
+                <small>/mois</small>
+              </span>
+              <span />
+            </div>
+          ) : null}
+          {siennes.length === 0 && !cheval?.pension && <p className="cl-auto">Ajoute sa pension depuis la fiche de son cavalier.</p>}
         </div>
       )}
     </>

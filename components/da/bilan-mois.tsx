@@ -143,7 +143,7 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
             {b.clients.map((c, i) => (
               <li key={c.nom} className={i < 3 ? "top" : undefined}>
                 <Link href={adresseClient(c.nom)}>
-                  <span className="av">{c.nom.trim().charAt(0).toUpperCase()}</span>
+                  <TeteClient nom={c.nom} />
                   <span className="nm">
                     <b>{c.nom}</b>
                     <span className="bar">
@@ -207,4 +207,10 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
       {apres}
     </div>
   );
+}
+
+/** Comme dans Mon écurie : la tête de son cheval, sinon son initiale. */
+function TeteClient({ nom }: { nom: string }) {
+  const h = useDataStore((s) => s.horses.find((x) => !x.isArchived && x.ownerName === nom));
+  return h ? <Face horse={h} className="av" /> : <span className="av">{nom.trim().charAt(0).toUpperCase()}</span>;
 }

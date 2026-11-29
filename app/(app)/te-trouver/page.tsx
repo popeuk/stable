@@ -37,7 +37,7 @@ function TeTrouver() {
           <p className="q4-bientot" style={{ margin: "0 0 12px" }}>
             Ton écurie n’a pas encore sa fiche à ton nom : c’est le premier critère de ta visibilité.
           </p>
-          <Link href="/compte/inscription?retrouver=1" className="btn full">
+          <Link href="/compte/inscription?retrouver=1" className="btn full line">
             Trouver mon écurie
             <Ic n="arrow" className="" />
           </Link>

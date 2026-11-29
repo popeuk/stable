@@ -350,7 +350,7 @@ describe("teteDuMois : la ligne du bas", () => {
 
   it("un mois passé sans ligne ne prend pas le départ : « Pas d’objectif ce mois-là » ; le mois en cours et à venir, si", () => {
     const passe = tete("2026-10", "2026-11-28");
-    expect([passe.sans, passe.pct, passe.petit, passe.bas, passe.lien]).toEqual([true, null, "réalisés, sans objectif", "Pas d’objectif ce mois-là", "Voir"]);
+    expect([passe.sans, passe.pct, passe.petit, passe.bas, passe.lien]).toEqual([true, null, "réalisés", "Pas d’objectif ce mois-là", "Voir"]);
     expect(tete("2026-11", "2026-11-28").petit).toBe("réalisés sur 3000 €");
     expect(tete("2026-12", "2026-11-28").petit).toBe("réalisés sur 3000 €");
   });

@@ -81,7 +81,8 @@ export function SuiviTete() {
       />
       {tva.recettesSansTaux === 0 && tva.fraisSansTaux > 0 && (
         <Link href="/tva" className="da-tva-note-vert">
-          Des frais n’ont pas de taux de TVA : leur TVA n’est pas déduite.
+          <span>Des frais n’ont pas de taux de TVA : leur TVA n’est pas déduite.</span>
+          <Ic n="arrow" className="" />
         </Link>
       )}
     </>

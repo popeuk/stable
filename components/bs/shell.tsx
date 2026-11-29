@@ -80,6 +80,11 @@ export function Header() {
           {retour.nom}
         </Link>
       )}
+      {process.env.NEXT_PUBLIC_PREPROD ? (
+        <span className="hd2-preprod" role="note" title="Préproduction : données de test">
+          Préprod
+        </span>
+      ) : null}
       <span className="hd2-sp" />
       {QUATRE_PARTIES && (
         <>

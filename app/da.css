@@ -148,7 +148,7 @@
 .carnet .tl-autre .tl-h { padding-top: 14px; font-size: 14px; color: var(--ink2); }
 .carnet .tl-libre > span:last-child { padding: 2px 0 2px 2px; font-size: 12.5px; font-weight: 650; color: var(--ink3); }
 .carnet .tl-libre .tl-h { padding: 0; }
-.carnet .tl-now .tl-h { padding: 0; font-size: 13px; color: var(--out); }
+.carnet .tl-now .tl-h { padding: 0; font-size: 12.5px; letter-spacing: -.02em; white-space: nowrap; color: var(--out); }
 .carnet .tl-now-l { position: relative; display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 800; color: var(--out); }
 .carnet .tl-now-l::after { content: ""; flex: 1; height: 2px; border-radius: 1px; background: var(--rose); }
 .carnet .tl-now-l i { position: absolute; left: -32px; width: 12px; height: 12px; border-radius: 50%; background: var(--out); box-shadow: 0 0 0 3px var(--paper); }
@@ -577,3 +577,28 @@
 .carnet .au-enligne-err { color: var(--rose) !important; }
 .carnet .au-enligne-note { font-size: 13px !important; }
 @media (prefers-reduced-motion: reduce) { .carnet .au-enligne-pouls i { animation: none; } }
+
+/* ---------- Nettoyage du 29 novembre 2026 ---------- */
+/* Le point « Maintenant » se pose sur la ligne du temps (centre à 63 px), plus sur l'heure. */
+.carnet .tl-now-l i { left: -19px; }
+/* Au doigt : 44 px de zone de toucher, sans changer le dessin (même procédé que carnet.css). */
+.carnet :is(.q4-lk, .da-fh-nav button, .da-ob-nav button, .jr-ttl2 .seg button) { position: relative; }
+.carnet :is(.q4-lk, .da-fh-nav button, .da-ob-nav button, .jr-ttl2 .seg button)::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+.carnet .da-fh-nav button { width: 34px; height: 34px; }
+/* Semaine / Mois du Planning : choisi comme les onglets (fond blanc), pas un contour vert. */
+.carnet .jr-ttl2 .seg { padding: 4px; border-radius: 12px; }
+.carnet .jr-ttl2 .seg button { border-radius: 9px; font-weight: 700; }
+.carnet .jr-ttl2 .seg button:is([aria-checked="true"], .on) { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 12%, transparent); }
+/* Filtres de Mon écurie : coins à 10 px (pas de pilule), sur une seule ligne qui défile. */
+.carnet .da-ec .chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--gut)); padding-inline: var(--gut); scrollbar-width: none; }
+.carnet .da-ec .chips::-webkit-scrollbar { display: none; }
+.carnet .da-ec .chip { flex: none; border-radius: var(--ctl-r); }
+.carnet .tl-pied:has(> span:only-child:empty) { display: none; }
+/* La carte verte de l'objectif à plat, comme les autres cartes de l'Accueil (pas de grosse ombre isolée). */
+.carnet .q5-carte.da-carte-verte { box-shadow: none; }
+/* La note TVA du Suivi : une ligne de renvoi comme « Fixer mon objectif », pas un lien souligné. */
+.carnet .da-tva-note-vert { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin: 6px 0 -6px; text-decoration: none; line-height: 1.35; }
+.carnet .da-tva-note-vert svg { flex: none; width: 16px; height: 16px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Les clients du Suivi : la tête de leur cheval comme dans Mon écurie, l'initiale sinon (sur la brume, sans rose). */
+.carnet .bm-clients .face.av { background: var(--mist); overflow: hidden; }
+.carnet .bm-clients .top .av:not(.face) { background: var(--mist); color: var(--ink2); }

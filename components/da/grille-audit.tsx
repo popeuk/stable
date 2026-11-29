@@ -75,7 +75,7 @@ export function VueEnsemble({ lignes, ici }: { lignes: Ligne[]; ici?: VoletKey }
             </span>
             <span className="au-vl-n">
               <b>{nv.sur ? nv.points : "?"}</b>
-              <small>{nv.sur ? `sur ${nv.sur}` : "à mesurer"}</small>
+              <small>{nv.sur ? `point${nv.points > 1 ? "s" : ""} sur ${nv.sur}` : "à mesurer"}</small>
             </span>
           </>
         );
@@ -152,7 +152,7 @@ export function VoletDetail({ k, lignes, id }: { k: VoletKey; lignes: Ligne[]; i
           <p className="au-v-note">
             {n.sur ? (
               <>
-                <b>{n.points}</b> sur {n.sur}
+                <b>{n.points}</b> point{n.points > 1 ? "s" : ""} sur {n.sur}
                 {n.aMesurer ? <small> · {n.aMesurer} à mesurer</small> : null}
               </>
             ) : (

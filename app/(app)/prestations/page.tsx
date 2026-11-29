@@ -18,6 +18,7 @@ import "@/app/carnet/ecurie.css";
 import { QUATRE_PARTIES } from "@/lib/fonctions";
 import { EcurieTete } from "@/components/bs/ecurie-tete";
 import { Chiffres } from "@/components/da/tete-verte";
+import { useTitreOnglet } from "@/components/bs/titre-onglet";
 
 /**
  * Les prestations : ce que l'écurie vend en plus des pensions (cours,
@@ -26,6 +27,8 @@ import { Chiffres } from "@/components/da/tete-verte";
  * celles déjà planifiées gardent le leur.
  */
 export default function Page() {
+  // Dans Mon écurie (onglet Prestations), l'onglet du navigateur dit « Prestations ».
+  useTitreOnglet(QUATRE_PARTIES ? "Prestations" : null);
   return (
     <ClientGate>
       <Prestations />

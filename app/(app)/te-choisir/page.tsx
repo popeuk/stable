@@ -47,7 +47,7 @@ function TeChoisir() {
           </p>
           {etat === "aucune" && (
             <div className="pr-pad" style={{ marginTop: 14 }}>
-              <Link href="/compte/inscription?retrouver=1" className="btn full">
+              <Link href="/compte/inscription?retrouver=1" className="btn full line">
                 Trouver mon écurie
                 <Ic n="arrow" className="" />
               </Link>

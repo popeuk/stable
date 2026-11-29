@@ -151,11 +151,11 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     expect([u.grand, u.petit, u.pct]).toEqual(["0 sur 1", "objectif tenu", "0 %"]);
   });
 
-  it("rien de visé : « réalisés, sans objectif », pas de pastille, « Pas encore d'objectif » et « Fixer mon objectif » ; le net n'y est pas", async () => {
+  it("rien de visé : « réalisés », pas de pastille, « Pas encore d'objectif » et « Fixer mon objectif » ; le net n'y est pas", async () => {
     useSettingsStore.setState({ objective: 1500 });
     const s = await lesDeux();
     expect(s.grand).toBe(fait());
-    expect(s.petit).toBe("réalisés, sans objectif");
+    expect(s.petit).toBe("réalisés");
     expect(s.pct).toBeNull();
     expect(s.barre).toBe("0%");
     expect(s.bas).toBe("Pas encore d'objectif");
@@ -194,7 +194,7 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     expect(suivi().petit).toBe("réalisés sur 3 000 €");
     await clic(boite.querySelector<HTMLButtonElement>('button[aria-label="Mois précédent"]')!);
     expect(suivi().titre).toBe("Objectif d'octobre");
-    expect([suivi().petit, suivi().pct, suivi().barre, suivi().bas, suivi().lien]).toEqual(["réalisés, sans objectif", null, "0%", "Pas d'objectif ce mois-là", "Voir"]);
+    expect([suivi().petit, suivi().pct, suivi().barre, suivi().bas, suivi().lien]).toEqual(["réalisés", null, "0%", "Pas d'objectif ce mois-là", "Voir"]);
     const suiv = boite.querySelector<HTMLButtonElement>('button[aria-label="Mois suivant"]')!;
     await clic(suiv);
     await clic(suiv);
@@ -213,7 +213,7 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     usePeriodStore.setState({ active: { year: 2026, month: 12 }, preset: "month" });
     await monterAccueil();
     expect(accueil().titre).toBe("Objectif de novembre");
-    expect(accueil().petit).toBe("réalisés, sans objectif");
+    expect(accueil().petit).toBe("réalisés");
     await act(async () => boite.querySelector<HTMLAnchorElement>(".q4-lk")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
     expect(usePeriodStore.getState().active).toEqual({ year: 2026, month: 11 });
   });
