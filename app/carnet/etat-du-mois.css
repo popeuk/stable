@@ -1,0 +1,40 @@
+/* L'état des lieux des objectifs du mois (components/da/etat-du-mois.tsx), dans le Bilan du Suivi. */
+.carnet .em-tete { display: grid; gap: 6px; }
+.carnet .em-resume { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink2); }
+.carnet .em-jour { display: flex; align-items: center; gap: 10px; margin: 4px 0 0; font-size: 13px; font-weight: 650; color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.carnet .em-jour-barre { flex: 1; height: 4px; border-radius: 2px; background: var(--mist); overflow: hidden; }
+.carnet .em-jour-barre i { display: block; height: 100%; background: var(--ink3); }
+
+.carnet .em-lignes { list-style: none; margin: 14px 0 0; padding: 0; display: grid; }
+.carnet .em-ligne { padding: 12px 0; border-top: 1px solid var(--line2); }
+.carnet .em-ligne:first-child { border-top: 0; padding-top: 4px; }
+.carnet .em-l-haut { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.carnet .em-l-haut b { min-width: 0; font-size: 15px; font-weight: 720; }
+.carnet .em-l-n { flex: none; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.carnet .em-l-n small { font-size: 13px; font-weight: 600; color: var(--ink2); letter-spacing: 0; }
+
+.carnet .em-barre { position: relative; height: 10px; margin-top: 8px; border-radius: 5px; background: var(--mist); }
+.carnet .em-barre i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--vert); transform-origin: left; animation: da-pousse .9s var(--da-ease) .1s backwards; }
+.carnet .em-ligne.s-retard .em-barre i { background: #8FB3A3; }
+.carnet .em-auj { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); box-shadow: 0 0 0 2px var(--sheet); }
+
+.carnet .em-l-bas { display: flex; align-items: baseline; gap: 8px; margin-top: 7px; font-size: 13px; color: var(--ink2); }
+.carnet .em-l-bas em, .carnet .em-taches em { flex: none; padding: 2px 7px; border-radius: 6px; font-style: normal; font-size: 12px; font-weight: 750; background: var(--mist); color: var(--ink2); }
+.carnet :is(.s-atteint, .s-fait, .s-avance) :is(.em-l-bas em), .carnet .em-taches .s-fait em { background: #E4EFE9; color: var(--vert); }
+.carnet .s-rythme .em-l-bas em { background: #EDF4F0; color: var(--vert); }
+.carnet .s-retard .em-l-bas em, .carnet :is(.em-ligne, .em-taches li).s-manque em { background: var(--rose-soft); color: var(--out); }
+
+.carnet .em-taches { list-style: none; margin: 6px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line2); display: grid; gap: 2px; }
+.carnet .em-taches li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 36px; font-size: 14.5px; }
+.carnet .em-ck { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--line); color: #fff; }
+.carnet .em-taches .s-fait .em-ck { background: var(--vert); box-shadow: none; }
+.carnet .em .em-ck svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.carnet .em-taches .s-fait .em-t { color: var(--ink2); text-decoration: line-through; text-decoration-color: var(--ink3); }
+
+.carnet .em-pied { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.carnet .em-legende { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink2); }
+.carnet .em-legende i { width: 2px; height: 14px; border-radius: 1px; background: var(--ink); }
+.carnet .em-lien { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-left: auto; font-size: 14.5px; font-weight: 720; color: var(--vert); text-decoration: none; }
+.carnet .em svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.carnet .em-fixer { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .carnet .em-barre i { animation: none; } }

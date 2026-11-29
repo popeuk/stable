@@ -12,6 +12,7 @@ import { currentPeriod, periodKey, samePeriod } from "@/lib/utils/period";
 import { localToday } from "@/lib/utils/local-date";
 import { adresseClient } from "@/lib/adresse-client";
 import { ObjectifsMois } from "@/components/da/objectifs-mois";
+import { EtatDuMois } from "@/components/da/etat-du-mois";
 
 /**
  * Le Bilan du Suivi (repris de l'app du Clos, ~/Dreadsprint-v2/components/BilanMois.tsx,
@@ -84,6 +85,9 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
           </div>
         </div>
       </section>
+
+      {/* 1 bis. Où en sont les objectifs du mois, ligne par ligne (30 novembre 2026) */}
+      <EtatDuMois mois={periodKey(active)} fait={b.rentre} reste={b.reste} nom={nom} />
 
       {/* 2. La fin du mois */}
       {ceMois && (
