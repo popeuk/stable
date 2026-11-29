@@ -222,9 +222,14 @@ export function monthBreakdown(data: StableData, period: Period): MonthBreakdown
   for (const hid of active)
     for (const rec of recurringRevenuesDue(data, hid, period)) addIn(catName(data, rec.categoryId) ?? rec.label ?? "Autres rentrées d’argent", rec.amount);
   // L'argent qui rentre sans concerner aucun cheval (PAC, subvention…), sous son nom.
+  // Celui d'une séance se range sous sa prestation, pas sous le titre de la séance
+  // (« Cours du soir », « Cours · Léa ») : une ligne par prestation dans le bilan.
+  const seances = new Map((data.seances ?? []).map((x) => [x.id, x]));
+  const prestations = new Map((data.prestations ?? []).map((p) => [p.id, p.label]));
   for (const r of data.revenues) {
     if (!isOutside(r) || !dateInPeriod(r.date, period)) continue;
-    addIn(r.note || catName(data, r.categoryId) || "Rien à voir avec les chevaux", r.amount);
+    const presta = r.seanceId ? prestations.get(seances.get(r.seanceId)?.prestationId ?? "") : undefined;
+    addIn(presta || r.note || catName(data, r.categoryId) || "Rien à voir avec les chevaux", r.amount);
   }
   // Les avoirs du mois : la vente annulée, retirée une seule fois (billing.ts).
   const annule = annulationsDuMois(data, monthKey(period)).flatMap((a) => a.parCheval).filter((x) => !x.horseId || active.has(x.horseId)).reduce((t, x) => t + x.amount, 0);
