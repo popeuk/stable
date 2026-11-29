@@ -63,8 +63,9 @@ const eur = (n: number) => `${String(Math.round(n * 100) / 100).replace(".", ","
 const paie = (s: Seance, p: Participant) => s.status === "done" && !p.forfait && (p.present !== false || !!s.chargeAbsent);
 
 /**
- * Regroupe les prestations du Clos. Une séance garde son prix figé
- * (Seance.unitPrice) ; chaque inscrit d'une séance dont le prix n'est pas
+ * Regroupe les prestations du Clos. Une séance faite ou annulée garde son prix
+ * figé (Seance.unitPrice), une séance prévue passe au prix de base ; chaque
+ * inscrit d'une séance dont le prix d'origine n'est pas
  * celui de base porte ce prix sur sa place (Participant.unitPrice), pour que
  * tout calcul de l'app (prixDe) donne le même montant. Les recettes, déjà
  * créées, ne sont pas touchées. Le prix propre d'un client : celui qu'il a
@@ -116,7 +117,11 @@ export function regrouperPrestations(
         origine.set(`${s.id}|${p.personId}`, prixDe(p, s.unitPrice));
         return p.unitPrice == null && s.unitPrice !== prixBase ? { ...p, unitPrice: s.unitPrice } : p;
       });
-      return { ...s, prestationId: base.id, participants };
+      // Une séance prévue (à venir, ou passée sans être validée) passe au prix de base : un cavalier
+      // ajouté plus tard sans prix propre paie ce prix. Ses places hors de ce prix gardent le leur (ci-dessus),
+      // le prévisionnel ne bouge pas. Sans place (un travail par cheval), le prix reste celui de la séance.
+      const prevue = s.status === "planned" && participants.length > 0;
+      return { ...s, prestationId: base.id, participants, ...(prevue ? { unitPrice: prixBase } : {}) };
     });
 
     /* Les prix payés par client, aux séances faites du groupe. */

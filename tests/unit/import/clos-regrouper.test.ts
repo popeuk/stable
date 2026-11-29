@@ -8,6 +8,7 @@ import { ensureForfaits } from "@/lib/domain/forfaits";
 import { monthBreakdown } from "@/lib/domain/ticket";
 import { billsFor } from "@/lib/domain/billing";
 import { seanceAmount } from "@/lib/domain/seances";
+import { figerPrixPropres, prixDe } from "@/lib/domain/prix-client";
 import type { SourceClos } from "@/lib/import/clos/types";
 import type { StableData } from "@/lib/domain/types";
 import { JEU, NOW } from "./clos-jeu";
@@ -102,6 +103,10 @@ const CLOS: SourceClos = {
     cours("cc-perso", "Cours cheval perso - COLLECTIF", ["Alix Martin"], "2026-12-12", "planned"),
     // Dominique, à venir au cours collectif : son prix du Clos (28 €).
     cours("cours-collectif", "Cours collectif", ["Dominique Faure"], "2026-12-19", "planned"),
+    // Prévue, venue du cours « + loc » à 50 € (index 15).
+    cours("cp-loc", "Cours + loc cheval - PARTICULIER", ["Basile Roux"], "2026-12-03", "planned"),
+    // Passée mais pas encore validée, venue du cours « + loc » à 35 € (index 16).
+    cours("cc-loc", "Cours + loc cheval - COLLECTIF", ["Basile Roux"], "2026-11-26", "planned"),
   ],
   objectifs: [
     { id: "o0000000-0000-4000-8000-000000000001", mois: "2026-11", kind: "vente", prestation_id: "cours-collectif", cible: 10, sort: 1 },
@@ -174,12 +179,12 @@ describe("regrouper les prestations du Clos à l'import", () => {
     expect(t[0]).toMatchObject({ id: "clos-prestations-transport-vieux", label: "Transport", active: false, price: 15 });
   });
 
-  it("chaque séance regroupée pointe vers le groupe et garde son prix figé", () => {
+  it("chaque séance regroupée pointe vers le groupe ; une séance faite ou annulée garde son prix figé", () => {
     const groupe = prest("Cours collectif").id;
     for (const k of CLOS.cours) {
       const s = seanceDe(k.id);
       const s0 = seanceAvant(k.id);
-      expect(s.unitPrice).toBe(s0.unitPrice);
+      if (k.status !== "planned") expect(s.unitPrice).toBe(s0.unitPrice);
       expect(s.date).toBe(s0.date);
       if (["cours-collectif", "cc-perso", "cc-loc"].includes(k.prestation_id!)) expect(s.prestationId).toBe(groupe);
     }
@@ -257,6 +262,31 @@ describe("regrouper les prestations du Clos à l'import", () => {
     expect(seanceDe(CLOS.cours[14].id).participants[0].unitPrice).toBe(28);
   });
 
+  it("une séance prévue d'une prestation regroupée passe au prix de base ; chaque place hors de ce prix garde le sien", () => {
+    const basile = personne("Basile Roux").id;
+    const aVenir = seanceDe(CLOS.cours[15].id);
+    expect(aVenir.unitPrice).toBe(30);
+    expect(aVenir.participants.find((p) => p.personId === basile)!.unitPrice).toBe(50);
+    // Passée sans être validée : même règle.
+    const passee = seanceDe(CLOS.cours[16].id);
+    expect(passee.unitPrice).toBe(20);
+    expect(passee.participants[0].unitPrice).toBe(35);
+    expect(seanceDe(CLOS.cours[13].id).unitPrice).toBe(20);
+    // Le prévisionnel ne bouge pas.
+    for (const i of [13, 15, 16]) expect(seanceAmount(seanceDe(CLOS.cours[i].id))).toBe(seanceAmount(seanceAvant(CLOS.cours[i].id)));
+    // Une séance faite garde son prix d'origine.
+    expect(seanceDe(CLOS.cours[0].id).unitPrice).toBe(35);
+  });
+
+  it("un cavalier sans prix propre ajouté à la main à une séance prévue « + loc » paie le prix de base", () => {
+    const s = seanceDe(CLOS.cours[15].id);
+    const dominique = personne("Dominique Faure").id;
+    const participants = figerPrixPropres([...s.participants, { personId: dominique }], d, s.prestationId);
+    const ajoute = participants.find((p) => p.personId === dominique)!;
+    expect(prixDe(ajoute, s.unitPrice)).toBe(30);
+    expect(seanceAmount({ ...s, participants })).toBe(50 + 30);
+  });
+
   it("les objectifs de ventes d'un même groupe et d'un même mois fusionnent, cibles additionnées", () => {
     const collectif = prest("Cours collectif").id;
     const nov = d.objectifs!.filter((o) => o.kind === "vente" && o.mois === "2026-11" && o.prestationId === collectif);
@@ -287,15 +317,15 @@ describe("regrouper les prestations du Clos à l'import", () => {
   it("le rapport dit ce qui est regroupé, combien de séances, de prix propres, de clients à vérifier, sans nom", () => {
     const r = apres.rapport;
     expect(r.regroupements).toEqual([
-      { libelle: "Cours collectif", membres: ["Cours collectif (20 €)", "Cours cheval perso - COLLECTIF (30 €)", "Cours + loc cheval - COLLECTIF (35 €)"], seances: 9, prixPropres: 2 },
-      { libelle: "Cours particulier", membres: ["Cours Particulier (30 €)", "Cours cheval perso - PARTICULIER (40 €)", "Cours + loc cheval - PARTICULIER (50 €)"], seances: 3, prixPropres: 1 },
+      { libelle: "Cours collectif", membres: ["Cours collectif (20 €)", "Cours cheval perso - COLLECTIF (30 €)", "Cours + loc cheval - COLLECTIF (35 €)"], seances: 10, prixPropres: 2 },
+      { libelle: "Cours particulier", membres: ["Cours Particulier (30 €)", "Cours cheval perso - PARTICULIER (40 €)", "Cours + loc cheval - PARTICULIER (50 €)"], seances: 4, prixPropres: 1 },
       { libelle: "Transport", membres: ["transport (15 €)", "Transport (0 €)", "transport (0 €)"], seances: 2, prixPropres: 1 },
     ]);
     // Alix (35 et 20), Basile (30 et 35), Camille (35 et 20).
     expect(r.prixAVerifier).toBe(3);
     const md: string = rapportMarkdown(r, [], "2026-11-28", "sauvegarde-clos-2026-11-28.json");
     expect(md).toContain("## Prestations regroupées");
-    expect(md).toContain("Cours collectif : Cours collectif (20 €), Cours cheval perso - COLLECTIF (30 €), Cours + loc cheval - COLLECTIF (35 €) ; 9 séances, 2 prix propres créés");
+    expect(md).toContain("Cours collectif : Cours collectif (20 €), Cours cheval perso - COLLECTIF (30 €), Cours + loc cheval - COLLECTIF (35 €) ; 10 séances, 2 prix propres créés");
     expect(md).toContain("3 clients ont payé plusieurs prix différents sur une même prestation regroupée (à vérifier : prix propre pris sur le plus fréquent)");
     for (const c of CLOS.clients) {
       expect(md).not.toContain(c.name);
