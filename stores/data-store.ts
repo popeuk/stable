@@ -1501,7 +1501,12 @@ export const useDataStore = create<DataState>()(
         const n = nettoyer(persisted);
         const pb = abime ?? (n.problemes.length ? { problemes: n.problemes, copie: copieDe(persisted) } : undefined);
         abime = undefined;
-        return { ...current, ...(n.data as Partial<DataState>), ...(pb ? { secours: pb } : {}) };
+        // Les clés dans l'ordre où elles sont rangées, puis celles que seule la mémoire connaît (les actions…).
+        // Avec `{ ...current, ...data }`, l'ordre était celui de la mémoire de l'appareil : deux appareils
+        // récrivaient la même copie chacun dans son ordre, et se la renvoyaient sans fin (29 novembre 2026).
+        const data = n.data as Record<string, unknown>;
+        const memoire = Object.fromEntries(Object.entries(current as object).filter(([k]) => !(k in data)));
+        return { ...(data as Partial<DataState>), ...memoire, ...(pb ? { secours: pb } : {}) } as DataState;
       },
       onRehydrateStorage: () => (state) => {
         if (!state) return;

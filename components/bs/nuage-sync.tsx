@@ -20,6 +20,18 @@ async function numeroterLesProvisoires() {
 }
 
 /**
+ * L'écran relit les tiroirs que la copie en ligne vient de changer. Rend la
+ * relecture, que la copie en ligne attend : ce que l'écran récrit pendant ce
+ * temps (sans geste) n'est qu'une remise en forme de ce qui est arrivé.
+ */
+export async function relireLesDonnees(noms: Set<string>): Promise<void> {
+  await Promise.all([
+    noms.has("be-stable-data") ? useDataStore.persist.rehydrate() : undefined,
+    noms.has("be-stable-settings") ? useSettingsStore.persist.rehydrate() : undefined,
+  ]);
+}
+
+/**
  * La copie en ligne (lib/account/nuage), branchée sur l'app : on lit le
  * serveur à l'ouverture et à chaque retour sur l'app, on envoie ce qui
  * attend dès que le réseau revient. Si un autre appareil a écrit, les
@@ -36,10 +48,7 @@ async function numeroterLesProvisoires() {
 export function NuageSync() {
   useEffect(() => {
     lireDrapeau(window.location.search);
-    const off = ecouterChangements((noms) => {
-      if (noms.has("be-stable-data")) void useDataStore.persist.rehydrate();
-      if (noms.has("be-stable-settings")) void useSettingsStore.persist.rehydrate();
-    });
+    const off = ecouterChangements(relireLesDonnees);
     const relire = () => synchroniser().then(numeroterLesProvisoires);
     let fini = false;
     let ecoute: { mod: typeof import("@/lib/account/canal"); frein: { demander(): void; arreter(): void } } | null = null;
