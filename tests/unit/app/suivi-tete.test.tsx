@@ -52,31 +52,27 @@ const suivi = () => {
     href: c.querySelector("a")!.getAttribute("href"),
   };
 };
-/** La même chose sur la carte de l'Accueil. */
+/** L'encart de l'Accueil (encre, 29 novembre 2026) : titre, grand chiffre, ligne du bas, montants à toucher, lien. */
 const accueil = () => {
-  const c = boite.querySelector<HTMLElement>(".q5-carte")!;
+  const c = boite.querySelector<HTMLElement>(".oe")!;
   return {
     titre: net(c.querySelector("h2")?.textContent),
-    grand: net(c.querySelector(".q5-net b")?.textContent),
-    petit: net(c.querySelector(".q5-net small")?.textContent),
-    pct: c.querySelector(".q5-net em") ? net(c.querySelector(".q5-net em")!.textContent) : null,
-    barre: c.querySelector<HTMLElement>(".q5-jauge span")!.style.width,
-    bas: net(c.querySelector("p.q5-vide")?.textContent),
-    lien: net(c.querySelector(".q4-lk")?.textContent),
-    href: c.querySelector(".q4-lk")!.getAttribute("href"),
+    grand: net(c.querySelector(".oe-grand")?.textContent),
+    bas: net(c.querySelector(".oe-bas > span")?.textContent),
+    paliers: [...c.querySelectorAll<HTMLButtonElement>(".oe-paliers button")].map((b) => net(b.textContent)),
+    href: c.querySelector("a")?.getAttribute("href") ?? null,
   };
 };
-/** Monte les deux cartes pour le mois en cours et vérifie qu'elles disent la même chose. */
+/** Monte la tête du Suivi pour le mois en cours, puis l'encart de l'Accueil : les mêmes chiffres, chacun dans sa forme. */
 const lesDeux = async () => {
   await monterSuivi();
   const s = suivi();
   act(() => racine.unmount());
   racine = createRoot(boite);
   await monterAccueil();
-  const a = accueil();
-  expect(a).toEqual(s);
-  return s;
+  return { ...s, a: accueil() };
 };
+const revenu = () => monthBreakdown(st() as never, { year: 2026, month: 11 }).revenue;
 
 describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenus (28 novembre 2026)", () => {
   beforeAll(() => {
@@ -126,6 +122,11 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     expect(s.bas).toBe("1 sur 3 objectifs tenus");
     expect(s.lien).toBe("Voir");
     expect(s.href).toBe("/argent#objectifs");
+    const pct = Math.round((revenu / 3500) * 100);
+    expect(s.a.titre).toBe("Pour tes 3 500 € de novembre");
+    expect(s.a.grand).toBe(`plus que ${net(eur(3500 - Math.round(revenu)))}`);
+    expect(s.a.bas).toBe(`${fait()} réalisés · ${pct} % · 1 sur 3 tenus`);
+    expect(s.a.href).toBe("/argent#objectifs");
   });
 
   it("le réglage de départ sert de chiffre visé quand le mois n'en a pas ; seul le chiffre : « Encore N jours ce mois-ci »", async () => {
@@ -133,6 +134,7 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     const s = await lesDeux();
     expect(s.petit).toBe("réalisés sur 3 000 €");
     expect(s.bas).toBe("Encore 2 jours ce mois-ci");
+    expect(s.a.titre).toBe("Pour tes 3 000 € de novembre");
   });
 
   it("sans chiffre mais avec des objectifs : « {tenus} sur {total} » « objectif(s) tenu(s) », pourcentage des tenus, « {fait} réalisés »", async () => {
@@ -144,11 +146,14 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     expect(s.petit).toBe("objectifs tenus");
     expect(s.pct).toBe("50 %");
     expect(s.bas).toBe(`${fait()} réalisés`);
+    expect(s.a.grand).toBe("1 sur 2 objectifs tenus");
+    expect(s.a.bas).toBe(`${fait()} encaissés`);
     act(() => racine.unmount());
     racine = createRoot(boite);
     useDataStore.setState({ objectifs: [obj({ id: "ca", kind: "ca", sort: 0 }), obj({ id: "t2", title: "Réparer la clôture" })] });
     const u = await lesDeux();
     expect([u.grand, u.petit, u.pct]).toEqual(["0 sur 1", "objectif tenu", "0 %"]);
+    expect(u.a.grand).toBe("0 sur 1 objectif tenu");
   });
 
   it("rien de visé : « réalisés », pas de pastille, « Pas encore d'objectif » et « Fixer mon objectif » ; le net n'y est pas", async () => {
@@ -161,6 +166,14 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     expect(s.bas).toBe("Pas encore d'objectif");
     expect(s.lien).toBe("Fixer mon objectif");
     expect(boite.textContent).not.toMatch(/restent|manquent/);
+    // L'Accueil propose trois montants ronds au-dessus de ce qui est fait ; en toucher un pose le chiffre du mois.
+    expect(s.a.titre).toBe("Objectif de novembre");
+    expect(s.a.grand).toBe(`${fait()} encaissés`);
+    const base = Math.ceil((Math.round(revenu()) + 1) / 1000) * 1000;
+    expect(s.a.paliers).toEqual([base, base + 1000, base + 2000].map((v) => net(eur(v))));
+    await clic(boite.querySelector<HTMLButtonElement>(".oe-paliers button")!);
+    expect(st().objectifs?.find((o) => o.kind === "ca" && o.mois === "2026-11")?.cible).toBe(base);
+    expect(accueil().titre).toBe(`Pour tes ${net(eur(base))} de novembre`);
   });
 
   it("mois passé : « Pas d'objectif ce mois-là » ou « Mois terminé », et « Voir » ; mois à venir : on y va et « Fixer mon objectif »", async () => {
@@ -204,8 +217,7 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     racine = createRoot(boite);
     usePeriodStore.setState({ active: { year: 2026, month: 10 }, preset: "month" });
     await monterAccueil();
-    expect(accueil().titre).toBe("Objectif de novembre");
-    expect(accueil().petit).toBe("réalisés sur 3 000 €");
+    expect(accueil().titre).toBe("Pour tes 3 000 € de novembre");
   });
 
   it("la carte de l'Accueil lit toujours le mois en cours, et son lien ramène le Suivi sur ce mois-ci", async () => {
@@ -213,8 +225,8 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     usePeriodStore.setState({ active: { year: 2026, month: 12 }, preset: "month" });
     await monterAccueil();
     expect(accueil().titre).toBe("Objectif de novembre");
-    expect(accueil().petit).toBe("réalisés");
-    await act(async () => boite.querySelector<HTMLAnchorElement>(".q4-lk")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+    expect(accueil().grand).toBe(`${fait()} encaissés`);
+    await act(async () => boite.querySelector<HTMLAnchorElement>(".oe a")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
     expect(usePeriodStore.getState().active).toEqual({ year: 2026, month: 11 });
   });
 });

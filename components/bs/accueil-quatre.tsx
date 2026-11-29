@@ -10,7 +10,8 @@ import { estOuverte } from "@/lib/briques";
 import { dayItems } from "@/lib/domain/seances";
 import { localToday } from "@/lib/utils/local-date";
 import { heure } from "@/lib/utils/heure";
-import { teteDuMois } from "@/lib/domain/objectifs";
+import { caViseDuMois, nomDuMois, teteDuMois, tenus } from "@/lib/domain/objectifs";
+import { ObjectifEncart } from "@/components/da/objectif-encart";
 import { usePeriodStore } from "@/stores/period-store";
 import { monthBreakdown } from "@/lib/domain/ticket";
 import { currentPeriod, periodKey } from "@/lib/utils/period";
@@ -158,6 +159,12 @@ export function Rentabilite() {
   const mois = periodKey(currentPeriod());
   const fait = useMemo(() => (ouverte ? monthBreakdown(data, currentPeriod()).revenue : 0), [data, ouverte]);
   const t = teteDuMois({ data, mois, depart: objectiveCa, fait, maintenant: new Date(), eur });
+  if (ouverte && ready) {
+    // L'encart aubergine (29 novembre 2026) : ce qui reste à faire, la règle du mois.
+    const now = new Date();
+    const jours = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
+    return <ObjectifEncart t={t} fait={Math.max(0, Math.round(fait))} cible={caViseDuMois(data, mois, objectiveCa)} nom={nomDuMois(mois)} mois={mois} jours={jours} tenus={tenus(data, mois)} />;
+  }
   return (
     <Carte
       titre={ouverte ? t.titre : "Ton objectif du mois"}
