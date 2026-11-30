@@ -17,6 +17,7 @@ import { INSTALL_HOWTO } from "@/lib/pwa-gestes";
 import { poserTaille, tailleTexte, type Taille } from "@/lib/taille";
 import { useDataStore, VERSION_DONNEES } from "@/stores/data-store";
 import { SAUVEGARDE_NON_PROTEGEE, contenuSauvegarde, telechargerSauvegarde } from "@/lib/sauvegarde";
+import { importerChevaux } from "@/components/bs/import-chevaux";
 import { ouvrirFichierSauvegarde } from "@/components/bs/reprendre-sauvegarde";
 import { useSettingsStore, VERSION_REGLAGES } from "@/stores/settings-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -236,6 +237,22 @@ function Moi() {
       <label className="li np">
         <Li title="Ouvrir une sauvegarde" sub="remplace ce qui est dans l’app" right={<Ic n="upload" className="ec-ico" />} />
         <input type="file" accept="application/json,.json" className="sr-only" onChange={(e) => e.target.files?.[0] && importData(e.target.files[0], demander)} />
+      </label>
+      <label className="li np">
+        <Li title="Importer une liste de chevaux" sub="un fichier CSV, rien n’est effacé" right={<Ic n="upload" className="ec-ico" />} />
+        <input
+          type="file"
+          accept=".csv,.tsv,.txt,text/csv,text/plain"
+          className="sr-only"
+          onChange={async (e) => {
+            const champ = e.target;
+            const f = champ.files?.[0];
+            if (!f) return;
+            const fin = await importerChevaux(await f.text(), demander);
+            champ.value = "";
+            if (fin) say(fin);
+          }}
+        />
       </label>
       {session?.kind === "demo" && (
         <button
