@@ -118,7 +118,7 @@ function AValider() {
                   const m = montant(s);
                   return (
                     <div key={s.id} className="row av-ligne">
-                      <time>{heure(s.start)}</time>
+                      <time>{s.journee ? "Journée" : heure(s.start)}</time>
                       <button type="button" className="jr-open" onClick={() => openSeance(s.id)} title="Ouvrir la séance">
                         <b>{s.title}</b>
                         <small>{qui.length ? qui.join(", ") : s.horseIds.length ? `${s.horseIds.length} cheva${s.horseIds.length > 1 ? "ux" : "l"}` : "Sans inscrit"}</small>

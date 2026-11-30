@@ -1,7 +1,7 @@
 import type { ISODate, Period, Seance, StableData } from "@/lib/domain/types";
 import { addDays } from "@/lib/domain/care";
 import { clientDues, type ClientDue } from "@/lib/domain/clients-dus";
-import { careToValidate, dayItems, seanceAmount, seanceToValidate, type DayItem } from "@/lib/domain/seances";
+import { careToValidate, dayItems, finSeance, seanceAmount, seanceToValidate, type DayItem } from "@/lib/domain/seances";
 import { addMonths, daysInMonth } from "@/lib/utils/period";
 import { r2 } from "@/lib/utils/arrondi";
 
@@ -60,7 +60,9 @@ export function aValider(data: Pick<StableData, "seances">, today: ISODate, nowH
   const parJour = new Map<string, Seance[]>();
   for (const s of data.seances ?? []) {
     if (!seanceToValidate(s, today, nowHHMM)) continue;
-    parJour.set(s.date, [...(parJour.get(s.date) ?? []), s]);
+    // Un stage de plusieurs jours se valide à son dernier jour.
+    const jour = finSeance(s);
+    parJour.set(jour, [...(parJour.get(jour) ?? []), s]);
   }
   return [...parJour.entries()]
     .sort((a, b) => b[0].localeCompare(a[0]))

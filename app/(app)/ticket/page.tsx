@@ -296,7 +296,7 @@ function Ticket({ horse }: { horse: Horse }) {
                 <span>
                   <b>{x.title}</b>
                   <small>
-                    {new Date(x.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })} · {heure(x.start)}
+                    {new Date(x.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })} · {x.journee ? "la journée" : heure(x.start)}
                   </small>
                 </span>
                 <Ic n="chev" className="chev" />

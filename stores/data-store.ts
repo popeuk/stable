@@ -1193,6 +1193,8 @@ export const useDataStore = create<DataState>()(
               // Un inscrit ajouté prend son prix propre, s'il en a un (lib/domain/prix-client).
               if (patch.participants) next.participants = figerPrixPropres(next.participants, s, next.prestationId);
               if (shift && x.id !== sid) next.date = addDaysIso(x.date, shift);
+              // Un stage de plusieurs jours garde sa durée quand on le déplace.
+              if (shift && x.dateFin && !patch.dateFin) next.dateFin = addDaysIso(x.dateFin, shift);
               return next.status === "planned" ? marquerForfaits(next, s.abonnements) : next;
             }),
           };

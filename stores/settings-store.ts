@@ -76,6 +76,9 @@ interface SettingsState {
   reminder: string;
   /** Un rappel le soir s'il reste quelque chose. */
   evening: boolean;
+  /** « Qu’est-ce que tu proposes ? » (le +) : posée une fois. */
+  offreDemandee: boolean;
+  setOffreDemandee: () => void;
   /** L'objectif du mois : ce que le gérant veut se verser (€/mois). */
   objective: number;
   setObjective: (n: number) => void;
@@ -138,6 +141,8 @@ export const useSettingsStore = create<SettingsState>()(
       gerant: "Claire",
       reminder: "7:45",
       evening: true,
+      offreDemandee: false,
+      setOffreDemandee: () => set({ offreDemandee: true }),
       // Pas d'objectif tant que le gérant ne l'a pas posé (0 = « pas d'objectif »).
       objective: 0,
       setObjective: (n) => set({ objective: Math.max(0, Math.round(n)) }),

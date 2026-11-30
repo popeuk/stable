@@ -12,13 +12,14 @@ import { esc } from "@/components/bs/ui";
 import { Chips, Face, Ic, Money, Seg, eurc, ini } from "@/components/carnet/ui";
 import { retirer } from "@/components/bs/retirer";
 import { localToday } from "@/lib/utils/local-date";
-import { isEmptySeance, seanceAmount, seancePassee } from "@/lib/domain/seances";
+import { finSeance, isEmptySeance, joursSeance, seanceAmount, seancePassee } from "@/lib/domain/seances";
 import { HorseChips, InField } from "@/components/bs/seance-form";
 import { habitues } from "@/lib/domain/ajouter";
 import { norm } from "@/lib/domain/interpret";
 import { nomRetenu } from "@/lib/domain/proprio";
 import type { Seance } from "@/lib/domain/types";
 import { plage } from "@/lib/utils/heure";
+import { QUATRE_PARTIES } from "@/lib/fonctions";
 
 /**
  * La fiche d'une séance. À venir : inscrire, l'annuler avec un motif, la
@@ -51,6 +52,7 @@ function snapshot() {
   return { seances: st.seances, revenues: st.revenues };
 }
 
+const decale = (iso: string, n: number) => new Date(Date.parse(iso) + n * 864e5).toISOString().slice(0, 10);
 const hhmm = (d = new Date()) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
 
@@ -64,6 +66,8 @@ function Inner({ seance }: { seance: Seance }) {
   const [view, setView] = useState<"fiche" | "presence" | "annuler" | "modifier" | "supprimer">(view0);
   const [reason, setReason] = useState("");
   const [date, setDate] = useState(seance.date);
+  const [fin, setFin] = useState(finSeance(seance));
+  const [journee, setJournee] = useState(!!seance.journee);
   const [start, setStart] = useState(seance.start);
   const [end, setEnd] = useState(seance.end);
   const [notes, setNotes] = useState(seance.notes ?? "");
@@ -84,7 +88,8 @@ function Inner({ seance }: { seance: Seance }) {
   const following = series.filter((x) => x.date >= seance.date).length;
   const vide = isEmptySeance(seance);
   const dateLabel = new Date(seance.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-  const over = `${dateLabel.charAt(0).toUpperCase()}${dateLabel.slice(1)} · ${plage(seance.start, seance.end)}${seance.lieu ? ` · ${seance.lieu}` : ""}`;
+  const nJours = joursSeance(seance);
+  const over = `${dateLabel.charAt(0).toUpperCase()}${dateLabel.slice(1)} · ${nJours > 1 ? `jusqu’au ${new Date(finSeance(seance) + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · ${nJours} jours` : ""}${nJours > 1 && !seance.journee ? " · " : ""}${seance.journee ? (nJours > 1 ? "" : "toute la journée") : plage(seance.start, seance.end)}${seance.lieu ? ` · ${seance.lieu}` : ""}`;
   const collectif = seance.format === "collectif";
   const today = localToday();
   const now = hhmm();
@@ -129,6 +134,8 @@ function Inner({ seance }: { seance: Seance }) {
     const patch: Partial<Seance> = {};
     if (prenom) patch.updatedBy = prenom;
     if (date !== seance.date) patch.date = date;
+    if (scope === "one" && fin !== finSeance(seance)) patch.dateFin = fin > date ? fin : undefined;
+    if (journee !== !!seance.journee) patch.journee = journee || undefined;
     if (start !== seance.start) patch.start = start;
     if (end !== seance.end) patch.end = end;
     if ((notes || undefined) !== seance.notes) patch.notes = notes || undefined;
@@ -334,8 +341,24 @@ function Inner({ seance }: { seance: Seance }) {
         <div className="form jr-form">
           <label className="field">
             <span>Date</span>
-            <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <input
+              className="input"
+              type="date"
+              value={date}
+              onChange={(e) => {
+                // Le dernier jour suit le premier : un stage garde sa durée.
+                const d = e.target.value;
+                if (d) setFin(decale(d, nJours - 1));
+                setDate(d);
+              }}
+            />
           </label>
+          {QUATRE_PARTIES && !seance.seriesId && (
+            <label className="field">
+              <span>Dernier jour</span>
+              <input className="input" type="date" min={date} value={fin} onChange={(e) => e.target.value && setFin(e.target.value)} />
+            </label>
+          )}
           <div className="jr-2" style={{ marginTop: 0 }}>
             <label className="field">
               <span>Début</span>
@@ -346,6 +369,12 @@ function Inner({ seance }: { seance: Seance }) {
               <input className="input" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
             </label>
           </div>
+          {QUATRE_PARTIES && (
+            <label className="pl-coche">
+              <input type="checkbox" checked={journee} onChange={(e) => setJournee(e.target.checked)} />
+              Toute la journée
+            </label>
+          )}
           <label className="field">
             <span>Notes</span>
             <input className="input" placeholder="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />

@@ -12,7 +12,7 @@ import { PORTEE_PREVU, prevuSur } from "@/components/bs/goal-card";
 import { DayBlock, aCompte, iconOf, moneyCls, moneyClsIt } from "@/components/bs/day-block";
 import { useDataStore } from "@/stores/data-store";
 import { useUiStore } from "@/stores/ui-store";
-import { dayItems, dayTones, type DayItem } from "@/lib/domain/seances";
+import { dayItems, dayTones, finSeance, type DayItem } from "@/lib/domain/seances";
 import { addDays, weekdayIndex } from "@/components/bs/dates";
 import { localToday } from "@/lib/utils/local-date";
 import { PlanningTete } from "@/components/bs/planning-tete";
@@ -97,7 +97,7 @@ function Planning() {
   const nAV = av.reduce((t, j) => t + j.seances.length, 0);
   const totalAV = av.reduce((t, j) => t + j.total, 0);
   const faitListe = data.taskLists?.find((l) => l.isDone)?.id;
-  const nAujourdhui = (data.seances ?? []).filter((x) => x.date === today && x.status !== "cancelled").length;
+  const nAujourdhui = (data.seances ?? []).filter((x) => x.date <= today && finSeance(x) >= today && x.status !== "cancelled").length;
   const nTaches = (data.tasks ?? []).filter((t) => t.listId !== faitListe && !(t.kind === "rdv" && t.due && t.due.slice(0, 10) < today)).length;
   const carteAV =
     nAV > 0 ? (
@@ -195,7 +195,7 @@ function Planning() {
   if (desk) {
     return (
       <Screen wide>
-        <PlanningTete vue="planning" aValider={nAV} taches={nTaches} aujourdhui={nAujourdhui} date={sel} />
+        <PlanningTete vue="planning" aValider={nAV} taches={nTaches} aujourdhui={nAujourdhui} />
         <div className="jr-desk">
           <div className="dhead">
             <div>
@@ -287,7 +287,7 @@ function Planning() {
 
   return (
     <Screen>
-      <PlanningTete vue="planning" aValider={nAV} taches={nTaches} aujourdhui={nAujourdhui} date={sel} />
+      <PlanningTete vue="planning" aValider={nAV} taches={nTaches} aujourdhui={nAujourdhui} />
       <div
         onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, done: false })}
         onTouchMove={(e) => {

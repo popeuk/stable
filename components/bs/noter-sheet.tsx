@@ -9,23 +9,21 @@ import { useUiStore, type NoterPrefill } from "@/stores/ui-store";
 import { CoursTiles, F, HorseChips, InField, Jours, Keypad, MoneyField, Puces, Q, Quand, SeanceDetails, Tiles, Wheel, hh, jourLabel, type SetD } from "@/components/bs/seance-form";
 import { QuoiTiles, TaskDetails } from "@/components/bs/task-form";
 import { Ic, Money, eurc, sgc } from "@/components/carnet/ui";
-import { applySoin, connuDe, draftFor, draftFromCompris, endOf, habitudes, manque, titre, type AjoutType, type Draft, type Habitudes, type Pour } from "@/lib/domain/ajouter";
+import { applySoin, connuDe, draftFor, draftFromCompris, habitudes, manque, titre, type AjoutType, type Draft, type Habitudes, type Pour } from "@/lib/domain/ajouter";
 import { ChoixConnu, ChoixFois, SoitParMois } from "@/components/bs/montant-connu";
-import { parMois, saisiDe } from "@/lib/domain/montant-saisi";
 import { comprendre } from "@/lib/domain/dire";
 import { ligneRemplie } from "@/lib/domain/corriger";
+import { enregistrer } from "@/components/bs/noter-enregistrer";
+import { Plus } from "@/components/bs/plus";
 import { Encaisser } from "@/components/bs/encaisser";
-import { FACTURATION } from "@/lib/fonctions";
-import { MOIS_DEDANS, estimationDuPoste } from "@/lib/domain/recurring";
+import { FACTURATION, QUATRE_PARTIES } from "@/lib/fonctions";
+import { MOIS_DEDANS } from "@/lib/domain/recurring";
 import { r2 } from "@/lib/utils/arrondi";
 import { questionDedans } from "@/lib/domain/estimation";
 import { norm } from "@/lib/domain/interpret";
-import { cavaliersRetenus } from "@/lib/domain/proprio";
 import { cavaliersEnMots } from "@/lib/domain/dire";
 import { nomsDePros } from "@/lib/domain/pros";
-import { seriesDates } from "@/lib/domain/seances";
 import type { CareKind } from "@/lib/domain/care";
-import type { Frequency } from "@/lib/domain/types";
 import { localToday } from "@/lib/utils/local-date";
 import { currentPeriod, periodEnd } from "@/lib/utils/period";
 import { nomAffiche } from "@/lib/domain/noms-categories";
@@ -68,17 +66,23 @@ const MONEY_KINDS = ["recette", "depense", "commune"];
 
 export function NoterSheet() {
   const open = useUiStore((s) => s.noterOpen);
+  const prefill = useUiStore((s) => s.prefill);
   if (!open || typeof document === "undefined") return null;
+  // Le + de l'app (30 novembre 2026) ; corriger une ligne, « Plus de détails » et la dictée gardent cette feuille.
+  const plus = QUATRE_PARTIES && !prefill.edit && !prefill.draft && !prefill.dicter;
   return createPortal(
     <div className="carnet carnet-portal">
-      <NoterInner />
+      {plus ? <Plus key={cleOuverture(prefill)} /> : <NoterInner />}
     </div>,
     document.body,
   );
 }
 
+const cleOuverture = (p: NoterPrefill) => `${p.mode ?? ""}|${p.kind ?? ""}|${p.date ?? ""}|${p.start ?? ""}|${p.prestationId ?? ""}|${(p.horseIds ?? []).join()}`;
+
 /** Ce que le + ouvre : la grille, ou directement les questions quand on vient d'un créneau, d'un ticket… */
 function startFrom(p: NoterPrefill, h: Habitudes, today: string): { screen: Screen; d: Draft | null } {
+  if (p.draft) return { screen: "more", d: p.draft };
   if (p.edit) {
     // Corriger : la même feuille, remplie avec la ligne.
     const l = ligneRemplie(useDataStore.getState(), p.edit);
@@ -131,7 +135,6 @@ function NoterInner() {
   const prefill = useUiStore((s) => s.prefill);
   const close = useUiStore((s) => s.closeNoter);
   const say = useUiStore((s) => s.say);
-  const markLine = useUiStore((s) => s.markLine);
   const prenom = usePrenom();
   const data = useDataStore();
   const today = localToday();
@@ -170,6 +173,13 @@ function NoterInner() {
       }
     };
   }, [close]);
+
+  // Ouverte pour dicter (le micro du +) : elle écoute tout de suite.
+  const dicter = prefill.dicter;
+  useEffect(() => {
+    if (dicter) listen();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une fois, à l'ouverture
+  }, []);
 
   // Chaque écran repart du haut ; seul « Plus de détails » défile.
   useEffect(() => {
@@ -263,6 +273,8 @@ function NoterInner() {
   }
   function backToGrid() {
     abortRec();
+    // Venu du micro du + : on revient au +.
+    if (QUATRE_PARTIES && !edit) return useUiStore.getState().openNoter({});
     setListening(false);
     // Revenir abandonne la phrase : la prochaine dictée part d'un champ vide (« Le redire » garde la phrase pour la corriger).
     setTyped("");
@@ -299,177 +311,18 @@ function NoterInner() {
       people: st.people,
     };
     const undo = () => useDataStore.setState(snap);
-    const name = titre(d, h);
-    const notes = [d.qui.length && d.type === "seance" ? `Avec ${d.qui.join(", ")}` : "", d.notes.trim()].filter(Boolean).join(" · ") || undefined;
-
-    if (d.type === "seance") {
-      const custom = d.custom.trim();
-      const hab = custom ? undefined : h.cours.find((c) => c.key === d.coursKey);
-      let prestationId = hab?.prestationId;
-      const format = hab?.format;
-      if (!prestationId) {
-        const known = (st.prestations ?? []).find((p) => custom && norm(p.label) === norm(custom));
-        prestationId = known?.id ?? st.addPrestation({ label: custom || "Séance", price: d.price ?? 0 });
-        if (known && !known.active) st.updatePrestation(known.id, { active: true });
-      }
-      const start = d.start ?? "18:00";
-      // Un nom resté dans le champ « Cavaliers » est inscrit lui aussi (le client connu, ou un nouveau cavalier).
-      const cav = cavaliersRetenus(
-        d.cav,
-        d.cavTape,
-        (st.people ?? []).map((p) => p.name),
-      );
-      const participants = cav.map((n, i) => {
-        const owner = horses.find((x) => x.ownerName === n);
-        return { personId: st.ensurePerson(n, owner ? "proprietaire" : "cavalier"), horseId: owner?.id ?? (d.horseIds.length ? d.horseIds[i % d.horseIds.length] : undefined) };
-      });
-      const hName = horses.find((x) => x.id === d.horseIds[0])?.name;
-      st.addSeances(
-        {
-          prestationId,
-          title: format === "particulier" && hName ? `Cours de ${hName}` : name,
-          format,
-          places: format === "particulier" ? 1 : (d.places ?? undefined),
-          participants,
-          horseIds: d.horseIds,
-          start,
-          end: endOf(start, d.dur),
-          lieu: d.lieu.trim() || undefined,
-          notes,
-          unitPrice: d.price ?? 0,
-          createdBy: prenom || undefined,
-        },
-        seriesDates(d.date, d.rep, d.until),
-      );
+    if (d.type !== "argent" || !edit) {
+      const r = enregistrer(d, { h, horses, prenom, dedans, dansMois });
+      if (r.question) return setDedansQ(r.question);
       close();
-      say("C’est dans le planning.", undo);
+      say(r.ou === "planning" ? "C’est dans le planning." : "C’est dans ton bilan.", undo);
       return;
     }
-
-    if (d.type === "soin") {
-      // Sans heure dite, le soin reste sans heure (pas de « 9 h » inventé).
-      const start = d.start ?? undefined;
-      if (!d.horseIds.length) {
-        // Un soin sans cheval (le maréchal passe jeudi) : un rendez-vous au planning.
-        st.addTask({
-          kind: "rdv",
-          title: name,
-          listId: d.listId ?? st.taskLists?.[0]?.id ?? "",
-          labels: ["Chevaux"],
-          forWho: [],
-          due: start ? `${d.date}T${start}` : d.date,
-          lieu: d.provider.trim() || undefined,
-          cost: d.price ?? undefined,
-          notes: d.notes.trim() || undefined,
-          createdBy: prenom || undefined,
-        });
-        close();
-        say("C’est dans le planning.", undo);
-        return;
-      }
-      const before = new Set((st.careEvents ?? []).map((e) => e.id));
-      st.logCareMany(d.horseIds, {
-        kind: d.care ?? "soin",
-        date: d.date,
-        start,
-        label: d.custom.trim() || undefined,
-        provider: d.provider.trim() || undefined,
-        cost: d.price ?? undefined,
-        note: d.notes.trim() || undefined,
-        // Refacturer : tout de suite si le soin est fait, sinon quand il comptera.
-        refacturer: d.refac || undefined,
-      });
-      const created = (useDataStore.getState().careEvents ?? []).filter((e) => !before.has(e.id));
-      const first = created.find((e) => e.expenseId);
-      if (first?.expenseId) markLine(first.horseId, first.expenseId);
-      close();
-      say("C’est dans le planning.", undo);
-      return;
-    }
-
-    if (d.type === "rdv") {
-      const lists = st.taskLists ?? [];
-      const dates = seriesDates(d.date, d.rep === "biweekly" ? "weekly" : d.rep, d.until);
-      const extra = [d.rappel && d.rappel !== "Pas de rappel" ? `Rappel : ${d.rappel.toLowerCase()}` : "", d.notes.trim()].filter(Boolean).join("\n") || undefined;
-      for (const date of dates) {
-        st.addTask({
-          kind: d.start ? "rdv" : "tache",
-          title: name,
-          listId: d.listId ?? lists[0]?.id ?? "",
-          labels: d.labels,
-          forWho: d.qui,
-          due: d.start ? `${date}T${d.start}` : date,
-          end: d.start && d.end && d.end > d.start ? d.end : undefined,
-          lieu: d.lieu.trim() || undefined,
-          cost: d.price ?? undefined,
-          notes: extra,
-          createdBy: prenom || undefined,
-        });
-      }
-      close();
-      say("C’est dans le planning.", undo);
-      return;
-    }
-
-    // L'argent
     if (edit) {
       corriger(d);
       close();
       say("C’est corrigé.", undo);
-      return;
     }
-    const v = d.amount;
-    const inn = d.sens === "in";
-    const chosen = d.pour === "cheval" ? d.horseIds : [];
-    const pour: Pour = d.pour === "cheval" && !chosen.length ? (inn ? "hors" : "ecurie") : inn && d.pour === "ecurie" ? "hors" : d.pour;
-    const label = d.label.trim();
-    const cats = inn ? st.revenueCategories : pour === "ecurie" ? st.expenseCategories.filter((c) => !c.isDirect) : st.expenseCategories.filter((c) => c.isDirect);
-    const cat = cats.find((c) => norm(c.name) === norm(label));
-    const note = [d.comment ? `Payé par ${d.comment.toLowerCase()}` : "", d.notes.trim()].filter(Boolean).join(" · ") || undefined;
-    const freq: Frequency | null = d.moneyRep === "once" || pour === "hors" ? null : d.moneyRep;
-    if (freq) {
-      if (inn) chosen.forEach((horseId) => st.addRecurringRevenue({ horseId, categoryId: cat?.id, label: label || undefined, amount: v, frequency: freq, startDate: d.date, endDate: null, source: "manual" }));
-      else if (pour === "ecurie") {
-        // Connue par an ou en plusieurs fois : comptée chaque mois pour son équivalent par mois (montant-saisi.ts).
-        const { connu, fois } = connuDe(d);
-        const saisi = saisiDe(connu, v, fois);
-        st.addRecurringExpense({ label: label || cat?.name || "Frais de l’écurie", amount: parMois(connu, v, fois), categoryId: cat?.id, isShared: true, distributionMode: "equal", frequency: "monthly", startDate: d.date, endDate: null, source: "manual", ...(saisi ? { saisi } : {}) });
-      }
-      else chosen.forEach((horseId) => st.addRecurringExpense({ label: label || cat?.name || "Dépense", amount: v, categoryId: cat?.id, isShared: false, horseId, frequency: freq, startDate: d.date, endDate: null, source: "manual" }));
-    } else if (pour === "hors") {
-      if (inn) st.addRevenue({ horseId: "", amount: v, date: d.date, note: label || note, source: "manual" });
-      else st.addDirectExpense({ horseId: "", label: label || "Rien à voir avec les chevaux", amount: v, date: d.date, note, source: "manual" });
-    } else if (pour === "ecurie") {
-      const period = currentPeriod(new Date(d.date + "T12:00:00"));
-      const estime = estimationDuPoste(st, cat?.id, period);
-      if (cat && estime > 0 && dedans === undefined) return setDedansQ({ nom: cat.name, montant: estime });
-      st.addSharedExpense({
-        categoryId: cat?.id,
-        label: label || cat?.name || "Frais de l’écurie",
-        totalAmount: v,
-        periodMonth: period.month,
-        periodYear: period.year,
-        distributionMode: "equal",
-        source: "manual",
-        // Pas de répartition figée : partagée entre les chevaux présents ce mois-là,
-        // y compris ceux qui arrivent après ; sans cheval, elle compte quand même (presence.ts).
-        allocations: [],
-        note,
-        date: d.date,
-        ...(dedans ? { dansEstimation: true, ...(dansMois > 1 ? { dansMois } : {}) } : {}),
-      });
-    } else {
-      const before = new Set([...st.revenues.map((r) => r.id), ...st.directExpenses.map((x) => x.id)]);
-      for (const horseId of chosen) {
-        if (inn) st.addRevenue({ horseId, categoryId: cat?.id, amount: v, date: d.date, note: [label, note].filter(Boolean).join(" · ") || undefined, source: "manual" });
-        else st.addDirectExpense({ horseId, categoryId: cat?.id, label: label || cat?.name || "Dépense", amount: v, date: d.date, note, source: "manual" });
-      }
-      const after = useDataStore.getState();
-      const added = [...after.revenues, ...after.directExpenses].find((x) => !before.has(x.id) && x.horseId === chosen[0]);
-      if (added) markLine(chosen[0], added.id);
-    }
-    close();
-    say("C’est dans ton bilan.", undo);
   }
 
   /** Enregistre la ligne corrigée à sa place (le passé d'une ligne qui revient ne bouge pas). */
@@ -1216,9 +1069,9 @@ function NoterInner() {
     }
     return (
       <>
-        <button type="button" className="nt-bk" onClick={() => (setPick(null), setScreen(prev))}>
+        <button type="button" className="nt-bk" onClick={() => (prefill.draft ? useUiStore.getState().openNoter({ mode: x.type === "rdv" ? "tache" : x.type === "argent" ? "depense" : x.type, ...(x.type === "argent" && x.sens === "in" ? { kind: "recette" as const } : {}) }) : (setPick(null), setScreen(prev)))}>
           <Ic n="back" className="" />
-          Moins de détails
+          {prefill.draft ? "Revenir" : "Moins de détails"}
         </button>
         {fields}
         <div className="nt-stick">

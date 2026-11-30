@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import type { CareKind } from "@/lib/domain/care";
+import type { Draft } from "@/lib/domain/ajouter";
 import type { LigneArgent } from "@/lib/domain/corriger";
 import { fr } from "@/lib/utils/typo";
 
@@ -23,6 +24,10 @@ export interface NoterPrefill {
   prestationId?: string;
   /** Corriger une ligne d'argent : la feuille s'ouvre remplie, avec « Enregistrer ». */
   edit?: LigneArgent;
+  /** Le + : « Plus de détails » ouvre le brouillon en cours dans la feuille complète. */
+  draft?: Draft;
+  /** Le + : le micro ouvre la feuille à l'écoute. */
+  dicter?: boolean;
 }
 
 export type NoteKindId =

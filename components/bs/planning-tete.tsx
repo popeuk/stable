@@ -3,8 +3,6 @@
 import { useRouter } from "next/navigation";
 import { TeteVerte } from "@/components/da/tete-verte";
 import { Onglets } from "@/components/da/onglets";
-import { Ic } from "@/components/carnet/ui";
-import { useUiStore } from "@/stores/ui-store";
 import { cap } from "@/components/bs/ui";
 import { localToday } from "@/lib/utils/local-date";
 
@@ -13,12 +11,10 @@ const ROUTE: Record<Vue, string> = { planning: "/planning", valider: "/valider",
 
 /**
  * Le haut du Planning, d'À valider et des Tâches (DA de l'app du Clos,
- * 27 novembre 2026) : l'en-tête vert (« Planning », la date du jour, le + rose
- * qui ajoute), puis les trois onglets en pastilles avec ce qui attend.
+ * 27 novembre 2026) : l'en-tête vert (« Planning », la date du jour), puis les trois onglets en pastilles avec ce qui attend.
  */
-export function PlanningTete({ vue, aValider, taches, aujourdhui, date }: { vue: Vue; aValider: number; taches: number; aujourdhui?: number; date?: string }) {
+export function PlanningTete({ vue, aValider, taches, aujourdhui }: { vue: Vue; aValider: number; taches: number; aujourdhui?: number }) {
   const router = useRouter();
-  const openNoter = useUiStore((s) => s.openNoter);
   const today = localToday();
   const jour = cap(new Date(today + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }));
   return (
@@ -26,11 +22,6 @@ export function PlanningTete({ vue, aValider, taches, aujourdhui, date }: { vue:
       <TeteVerte
         titre="Planning"
         sous={jour}
-        action={
-          <button type="button" className="da-plus" onClick={() => openNoter({ mode: "seance", date: date ?? today })} aria-label="Ajouter une séance, un soin ou une tâche">
-            <Ic n="plus" className="" />
-          </button>
-        }
       />
       <Onglets
         label="Planning, à valider ou tâches"

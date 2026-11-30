@@ -109,15 +109,22 @@ export function revenuesForSeance(
   return out;
 }
 
+/** Son dernier jour : le sien, ou la fin d'un stage de plusieurs jours. */
+export const finSeance = (s: Pick<Seance, "date" | "dateFin">): ISODate => (s.dateFin && s.dateFin > s.date ? s.dateFin : s.date);
+/** Combien de jours elle dure. */
+export const joursSeance = (s: Pick<Seance, "date" | "dateFin">): number => Math.round((Date.parse(finSeance(s)) - Date.parse(s.date)) / 864e5) + 1;
+
 /** Une séance passée : faite, ou prévue dont l'heure de fin est passée. */
-export function seancePassee(s: Pick<Seance, "status" | "date" | "end">, today: ISODate, nowHHMM: string): boolean {
-  return s.status === "done" || (s.status === "planned" && (s.date < today || (s.date === today && s.end <= nowHHMM)));
+export function seancePassee(s: Pick<Seance, "status" | "date" | "dateFin" | "end">, today: ISODate, nowHHMM: string): boolean {
+  const fin = finSeance(s);
+  return s.status === "done" || (s.status === "planned" && (fin < today || (fin === today && s.end <= nowHHMM)));
 }
 
 /** Une séance prévue doit compter quand son heure de fin est passée (lib/domain/compte-auto.ts). */
 export function seanceToValidate(s: Seance, today: ISODate, nowHHMM: string): boolean {
   if (s.status !== "planned" || isEmptySeance(s)) return false;
-  return s.date < today || (s.date === today && s.end <= nowHHMM);
+  const fin = finSeance(s);
+  return fin < today || (fin === today && s.end <= nowHHMM);
 }
 
 /** Un soin prévu doit compter le lendemain de sa date (ou passée son heure). */
@@ -154,7 +161,8 @@ export function dayItems(data: StableData, date: ISODate, today: ISODate, nowHHM
   const items: DayItem[] = [];
 
   for (const s of data.seances ?? []) {
-    if (s.date !== date || s.status === "cancelled") continue;
+    if (date < s.date || date > finSeance(s) || s.status === "cancelled") continue;
+    const nJours = joursSeance(s);
     const who = s.participants.length
       ? s.participants.map((p) => person(p.personId)).filter(Boolean)
       : s.horseIds.map(name);
@@ -162,6 +170,7 @@ export function dayItems(data: StableData, date: ISODate, today: ISODate, nowHHM
     const places = s.places;
     const n = s.participants.length;
     const sub = [
+      nJours > 1 ? `jour ${joursSeance({ date: s.date, dateFin: date })} sur ${nJours}` : "",
       isEmptySeance(s)
         ? seancePassee(s, today, nowHHMM)
           ? "personne d’inscrit, ajoute qui est venu"
@@ -178,14 +187,15 @@ export function dayItems(data: StableData, date: ISODate, today: ISODate, nowHHM
     items.push({
       key: s.id,
       type: "seance",
-      start: s.start,
-      end: s.end,
+      start: s.journee ? undefined : s.start,
+      end: s.journee ? undefined : s.end,
       title: s.title,
       sub,
-      money: seanceAmount(s) || undefined,
+      // Plusieurs jours : le prix se lit une fois, au premier.
+      money: (date === s.date && seanceAmount(s)) || undefined,
       tone: "g",
       done: s.status === "done",
-      late: seanceToValidate(s, today, nowHHMM),
+      late: date === finSeance(s) && seanceToValidate(s, today, nowHHMM),
       seance: s,
     });
   }
@@ -255,7 +265,7 @@ export function dayTones(data: StableData, date: ISODate): Tone[] {
  */
 export function toValidate(data: StableData, today: ISODate, nowHHMM: string): DayItem[] {
   const dates = new Set<string>();
-  for (const s of data.seances ?? []) if (seanceToValidate(s, today, nowHHMM)) dates.add(s.date);
+  for (const s of data.seances ?? []) if (seanceToValidate(s, today, nowHHMM)) dates.add(finSeance(s));
   for (const e of data.careEvents ?? []) if (careToValidate(e, today, nowHHMM)) dates.add(e.date);
   return [...dates]
     .sort()

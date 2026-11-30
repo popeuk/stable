@@ -362,7 +362,12 @@ export interface Prestation {
   saisonMois?: number;
   /** Le taux de TVA compris dans le prix (en %, 0 = sans TVA). Absent = pas encore dit. */
   vatRate?: number | null;
+  /** Combien de temps elle dure : quelques heures (absent), une journée, plusieurs jours (un stage). */
+  duree?: DureePrestation;
+  /** Le gérant a dit qu'il la propose (le + du 30 novembre 2026). Une prestation d'exemple jamais choisie n'est pas proposée. */
+  choisie?: boolean;
 }
+export type DureePrestation = "heures" | "journee" | "jours";
 
 /**
  * Le prix propre à un client pour une prestation (il loue la carrière, il
@@ -474,6 +479,10 @@ export interface Seance {
   date: ISODate;
   start: string; // HH:MM
   end: string; // HH:MM
+  /** Le dernier jour, quand elle en dure plusieurs (un stage). Elle se valide après, et son prix compte une seule fois, au premier jour. */
+  dateFin?: ISODate;
+  /** Toute la journée : début et fin restent pour l'ordre et la validation, l'heure ne se dit pas. */
+  journee?: boolean;
   lieu?: string;
   notes?: string;
   status: SeanceStatus;

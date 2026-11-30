@@ -1,6 +1,6 @@
 import { OnboardingGate } from "@/components/ed/onboarding-gate";
 import { Autopilot } from "@/components/ed/autopilot";
-import { Header, TabBar, ToastHost } from "@/components/bs/shell";
+import { BoutonPlus, Header, TabBar, ToastHost } from "@/components/bs/shell";
 import { AjouterDepuisIcone, BarreBureau, ClavierBureau, BandeauxDifferes, FeuillesDifferees, InstallerDiffere, RappelDuMatin, TourneeDifferee, TutoDiffere } from "@/components/bs/coque-legere";
 import { ClientGate } from "@/components/ui/client-gate";
 import { SessionSync } from "@/components/bs/session-sync";
@@ -66,6 +66,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Passage />
         <BandeauxDifferes />
         <TabBar />
+        <ClientGate>
+          <BoutonPlus />
+        </ClientGate>
         <FeuillesDifferees />
         <ClientGate>
           <TourneeDifferee />

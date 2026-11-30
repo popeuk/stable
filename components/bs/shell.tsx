@@ -7,6 +7,7 @@ import "@/app/carnet/presence.css";
 import { estOuverte } from "@/lib/briques";
 import { APPRENDRE_VISIBLE, ARGENT_VISIBLE, QUATRE_PARTIES } from "@/lib/fonctions";
 import "@/app/carnet/quatre.css";
+import "@/app/plus.css";
 import { nonVues, useDemandes } from "@/lib/account/demandes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -300,8 +301,38 @@ export function TabBar() {
   );
 }
 
+/** Où le + se montre : les cinq onglets, leurs pages et les fiches. Pas sur un formulaire, ni dans la Vitrine ou les Réglages. */
+const AVEC_PLUS = ["/accueil", ...TAB_PLANNING, "/chevaux", "/clients", "/client", "/ticket", "/prestations", "/argent", "/tva", "/depenses", "/mois", ...TAB_ANALYSE];
+
+/**
+ * Le + de l'app (30 novembre 2026, components/bs/plus.tsx) : toujours au même
+ * endroit, au-dessus de la barre, et toujours les six mêmes choix. Sur la
+ * fiche d'un cheval, il est déjà choisi. Sur ordinateur, « Ajouter » est dans
+ * la barre latérale.
+ */
+export function BoutonPlus() {
+  const path = usePathname() ?? "";
+  const openNoter = useUiStore((s) => s.openNoter);
+  const ouverte = useUiStore((s) => s.noterOpen);
+  const { etat } = useBriques();
+  if (!QUATRE_PARTIES || ouverte || !estOuverte(etat.argent) || !under(path, AVEC_PLUS)) return null;
+  return (
+    <button
+      type="button"
+      className="pl-fab"
+      aria-label="Ajouter"
+      onClick={() => {
+        const id = path.startsWith("/ticket") ? new URLSearchParams(window.location.search).get("id") : null;
+        openNoter(id ? { horseIds: [id] } : {});
+      }}
+    >
+      <Ic n="plus" className="" />
+    </button>
+  );
+}
+
 /** Ce que le message ne doit jamais couvrir : la barre du bas, les pieds d'action, le bandeau « Garde-les ». */
-const PIEDS = ".tb, .foot, .es-keep, .nt-stick, .ch-stick, .sheet .btn.full";
+const PIEDS = ".tb, .pl-fab, .foot, .es-keep, .nt-stick, .ch-stick, .sheet .btn.full";
 
 /**
  * Le message du bas (« Étape franchie », « Annuler »). Il se pose au-dessus

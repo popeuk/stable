@@ -1,4 +1,4 @@
-import type { ISODate, Prestation, Seance, SeanceFormat, StableData, Tariffs } from "@/lib/domain/types";
+import type { DureePrestation, ISODate, Prestation, Seance, SeanceFormat, StableData, Tariffs } from "@/lib/domain/types";
 import { addDays, type CareKind } from "@/lib/domain/care";
 import { norm } from "@/lib/domain/interpret";
 import type { Compris, Pour } from "@/lib/domain/dire";
@@ -77,6 +77,14 @@ export interface Draft {
   lieu: string;
   rep: Rep;
   until: ISODate;
+  /** Toute la journée (le +) : pas d'heure à dire. */
+  journee?: boolean;
+  /** Le dernier jour d'un stage de plusieurs jours. */
+  dateFin?: ISODate;
+  /** La durée d'une prestation créée avec cet ajout. */
+  duree?: DureePrestation;
+  /** Un soin qui revient : dans combien de jours la prochaine échéance. */
+  revientJours?: number;
   cav: string[];
   /** Le nom encore dans le champ « Cavaliers » : il est inscrit à l'enregistrement, même sans « Ajouter ». */
   cavTape?: string;
@@ -363,7 +371,7 @@ export function draftFromCompris(c: Compris, h: Habitudes, today: ISODate): Draf
 }
 
 /** Ce qu'il faut avant d'enregistrer : un montant pour l'argent, le soin, la chose à faire, l'heure d'un cours. */
-export const manque = (d: Draft) => (d.type === "argent" && !(d.amount > 0)) || (d.type === "soin" && !d.care && !d.custom.trim()) || (d.type === "rdv" && !d.quoi.trim()) || (d.type === "seance" && !d.start);
+export const manque = (d: Draft) => (d.type === "argent" && !(d.amount > 0)) || (d.type === "soin" && !d.care && !d.custom.trim()) || (d.type === "rdv" && !d.quoi.trim()) || (d.type === "seance" && !d.start && !d.journee);
 
 /** Le nom de ce qu'on ajoute, tel qu'il apparaîtra au planning ou dans le mois. */
 export function titre(d: Draft, h: Habitudes): string {
