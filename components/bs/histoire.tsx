@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Ill } from "@/components/carnet/ui";
+import { QUATRE_PARTIES } from "@/lib/fonctions";
 import { illPerso, usePerso } from "@/components/bs/perso";
 import "@/app/carnet/ob-fort.css";
 
@@ -17,11 +18,27 @@ const calme = () => typeof window !== "undefined" && window.matchMedia("(prefers
  * Les scènes racontent l'entrée gratuite (28 octobre 2026, demande de Samuel) : la fiche et les
  * demandes des cavaliers. Plus de « comptes du soir » : Mon argent n'est pas encore ouvert.
  */
-const SCENES: { ill: "matin" | "cavaliere" | "sereine"; alt: string; t: string; s: string; fx?: "rays" | "lamp" }[] = [
+interface Scene {
+  ill: "matin" | "cavaliere" | "sereine";
+  alt: string;
+  t: string;
+  s: string;
+  /** Ce qui est gratuit, en petit sous la phrase. */
+  note?: string;
+  fx?: "rays" | "lamp";
+}
+const SCENES: Scene[] = [
   { ill: "matin", alt: "La gérante porte une botte de foin devant les box, au lever du soleil.", t: "Le matin, tu es sur le pont.", s: "Le foin, l’eau, le crottin, les sabots. Ta fiche sur internet attend son tour." },
   { ill: "cavaliere", alt: "Une cavalière cherche une pension sur son téléphone, appuyée à la barrière du paddock.", t: "Le soir, une cavalière cherche une pension.", s: "Sur son téléphone, elle compare les prix, les places libres et les photos. Puis elle écrit aux écuries qui l’ont convaincue." },
   { ill: "sereine", alt: "La gérante sourit à son téléphone, son cheval tout contre elle.", t: "Avec Be Stable, ton écurie grandit.", s: "Ta fiche à jour, et les demandes des cavaliers au même endroit. C’est gratuit." },
 ];
+/** L'entrée directe avec les cinq onglets : toute l'app, pas la fiche seule (choix de Samuel, 30 novembre 2026). */
+const ENTREE: Scene = {
+  ...SCENES[2],
+  t: "Tout ce qu’il faut pour faire grandir ton écurie.",
+  s: "Qu’on te trouve, qu’on te choisisse, et que tu en vives. Un pas à la fois.",
+  note: "Ta fiche et tes demandes sont gratuites. Le reste s’essaie 7 jours.",
+};
 const DUREE = 5000;
 
 /**
@@ -66,7 +83,7 @@ export function Stories({
   /** Une seule scène, la dernière (« Avec Be Stable, ton écurie grandit »), sans barres ni défilement : l'entrée directe (28 octobre 2026). */
   fixe?: boolean;
 }) {
-  const scenes = fixe ? SCENES.slice(-1) : SCENES;
+  const scenes = fixe ? [QUATRE_PARTIES ? ENTREE : SCENES[2]] : SCENES;
   const [i, setI] = useState(0);
   const perso = usePerso();
   const bars = useRef<(HTMLElement | null)[]>([]);
@@ -116,6 +133,7 @@ export function Stories({
               <span className="tx" aria-live={j === i ? "polite" : undefined}>
                 <strong>{s.t}</strong>
                 <span>{s.s}</span>
+                {s.note && <span className="ar-note">{s.note}</span>}
               </span>
             </span>
           ))}

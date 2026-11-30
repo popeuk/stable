@@ -52,3 +52,4 @@
 @media (prefers-reduced-motion: reduce) {
   .carnet .obn-ill { animation: none; }
 }
+.carnet .stories .tx .ar-note, .stories .tx .ar-note { display: block; margin-top: 10px; font-size: 14px; line-height: 1.4; color: var(--ink2); }
