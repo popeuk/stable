@@ -10,12 +10,16 @@
  * « Annuler ».
  */
 import Link from "next/link";
+import { useState } from "react";
 import { Ic, eur } from "@/components/carnet/ui";
 import { esc } from "@/components/bs/ui";
 import { useDataStore } from "@/stores/data-store";
 import { usePeriodStore } from "@/stores/period-store";
 import { useUiStore } from "@/stores/ui-store";
-import { poserCa, type TeteDuMois } from "@/lib/domain/objectifs";
+import { caViseDuMois, nomDuMois, poserCa, type TeteDuMois } from "@/lib/domain/objectifs";
+import { enCours, recent, repondues, type Programme } from "@/lib/domain/programme-etat";
+import { useSettingsStore } from "@/stores/settings-store";
+import { localToday } from "@/lib/utils/local-date";
 import { currentPeriod, periodKey } from "@/lib/utils/period";
 import "@/app/carnet/objectif-encart.css";
 
@@ -54,6 +58,39 @@ function Regle({ fait, cible, marques }: { fait: number; cible: number; marques:
   );
 }
 
+/** Trouver son objectif (le programme), ou le reprendre où il en était. « J'ai déjà mon chiffre » garde les montants à toucher. */
+function Guide({ p, fait, onSeul }: { p: Programme | null; fait: number; onSeul: () => void }) {
+  const n = p ? repondues(p.etape) : 0;
+  return (
+    <>
+      {fait > 0 && (
+        <p className="oe-grand">
+          <b>{eur(fait)}</b> encaissés
+        </p>
+      )}
+      <p className="oe-guide">{p ? ["La suite : il te faut combien ?", "La suite : il rentre combien ?", "La suite : il manque combien ?"][n] : "Combien ton écurie doit faire rentrer\u00a0? Trois questions, et tu le sais."}</p>
+      {p && n > 0 && (
+        <dl className="oe-trouve">
+          <div>
+            <dt>Il te faut</dt>
+            <dd>{p.besoin ? eur(p.besoin) : "?"}</dd>
+          </div>
+          <div>
+            <dt>Il rentre</dt>
+            <dd>{p.rentre ? eur(p.rentre) : "?"}</dd>
+          </div>
+        </dl>
+      )}
+      <Link href="/programme" className="oe-go">
+        {p ? "Reprendre" : "Trouver mon objectif"}
+      </Link>
+      <button type="button" className="oe-seul" onClick={onSeul}>
+        J’ai déjà mon chiffre
+      </button>
+    </>
+  );
+}
+
 /**
  * `nom` : « novembre » (« janvier 2027 » hors de l'année) ; `quand` : en haut à
  * droite (« encore 2 jours », « mois terminé ») ; `peutFixer` : le mois en cours
@@ -63,6 +100,8 @@ function Regle({ fait, cible, marques }: { fait: number; cible: number; marques:
  */
 export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, reference, tenus, className = "", suivi = false }: { t: TeteDuMois; fait: number; cible: number; nom: string; mois: string; quand: string; peutFixer: boolean; reference: number; tenus: { tenus: number; total: number }; className?: string; suivi?: boolean }) {
   const say = useUiStore((s) => s.say);
+  const programme = useSettingsStore((s) => s.programme);
+  const [seul, setSeul] = useState(false);
   const pct = cible ? Math.round((fait / cible) * 100) : 0;
   const manque = Math.max(0, cible - fait);
   const reste = manque ? `plus que ${eur(manque)}` : fait > cible ? `c’est fait, +${eur(fait - cible)}` : "c’est fait";
@@ -81,6 +120,13 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, re
       Mes objectifs <Ic n="chev" className="" />
     </Link>
   );
+
+  // Posé d'avance pour le mois qui vient (le programme, après le 20) : on le dit, on ne redemande rien.
+  const venir = programme?.fini && programme.fini > mois ? programme.fini : null;
+  const aVenir = useDataStore((s) => (venir ? caViseDuMois(s, venir, 0) : 0));
+  // Sans chiffre, le programme d'abord (30 novembre 2026) ; laissé une semaine, il se range dans le Suivi, sans relance.
+  const commence = enCours(programme) ? programme : null;
+  const guide = cible <= 0 && peutFixer && !seul && !(aVenir > 0) && (suivi || !commence || recent(commence, localToday()));
 
   return (
     <section className={`oe ${className}`} aria-label={t.titre}>
@@ -115,6 +161,20 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, re
             {lien}
           </div>
         </>
+      ) : aVenir > 0 && venir && !seul ? (
+        <>
+          <p className="oe-grand">
+            <b>{eur(fait)}</b> encaissés
+          </p>
+          <p className="oe-guide">
+            Ton objectif {deMois(nomDuMois(venir))} est prêt : {eur(aVenir)}.
+          </p>
+          <button type="button" className="oe-seul" onClick={() => setSeul(true)}>
+            En poser un pour {nom}
+          </button>
+        </>
+      ) : guide ? (
+        <Guide p={commence} fait={fait} onSeul={() => setSeul(true)} />
       ) : (
         <>
           <p className="oe-grand">

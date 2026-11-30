@@ -15,6 +15,8 @@ import { useUiStore } from "@/stores/ui-store";
 import { monthBreakdown } from "@/lib/domain/ticket";
 import { aRetirer, caViseDuMois, changerCible, cocher, dejaUnObjectif, enMois, messageReprise, nomDuMois, objectifFait, objectifsDuMois, poserCa, recopier, retirer, ventesDuMois } from "@/lib/domain/objectifs";
 import type { Objectif } from "@/lib/domain/types";
+import { enCours } from "@/lib/domain/programme-etat";
+import { QUATRE_PARTIES } from "@/lib/fonctions";
 import { addMonths, currentPeriod, periodKey } from "@/lib/utils/period";
 import { lireMontant, montantEnTexte, montantOuZero } from "@/lib/utils/montant";
 
@@ -54,6 +56,7 @@ export function ObjectifsMois() {
   const objective = useSettingsStore((s) => s.objective);
   const setObjective = useSettingsStore((s) => s.setObjective);
   const say = useUiStore((s) => s.say);
+  const encours = useSettingsStore((s) => enCours(s.programme));
   const [nouveau, setNouveau] = useState(false);
 
   const mois = periodKey(active);
@@ -168,6 +171,11 @@ export function ObjectifsMois() {
         </label>
         <p className="bm-aide">Laisse vide si tu n’en as pas.</p>
       </div>
+      {QUATRE_PARTIES && mois >= periodKey(currentPeriod()) && (
+        <Link href="/programme" className="bm-lien">
+          {encours ? "Reprendre les trois questions" : "Trouver mon objectif en trois questions"} <Ic n="arrow" className="" />
+        </Link>
+      )}
       <Link href="/argent?vue=leviers" className="bm-lien">
         Des idées pour gagner plus <Ic n="arrow" className="" />
       </Link>

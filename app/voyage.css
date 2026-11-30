@@ -115,3 +115,6 @@ html[data-voyage] .carnet .da-fh-visuel { view-transition-name: portrait; }
   html[data-voyage] .carnet .da-tete { padding-bottom: 20px; }
   .voy-moment { max-width: 620px; }
 }
+
+.carnet .voy-moment p .voy-moment-l { display: flex; width: max-content; border: 0; font: inherit; font-size: 15px; font-weight: 720; cursor: pointer; }
+.carnet .voy-moment p:has(.voy-moment-l) ~ .voy-moment-l { background: none; color: #fff; padding: 0 4px; margin-top: 2px; }

@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import type { AlerteId } from "@/lib/briques";
 import { vault, wasFresh } from "@/lib/account/vault";
 import { getSession } from "@/lib/account/session";
+import { PROGRAMME_NEUF, type Programme } from "@/lib/domain/programme-etat";
 
 export interface NotificationPrefs {
   weeklyInsight: boolean;
@@ -44,8 +45,8 @@ export function settingsAtOpen(kind: "compte" | "demo" | "locale" | undefined, f
       ...(fresh ? { objective: DEMO_OBJECTIVE, capacity: DEMO_CAPACITY, stableName: "Les Trois Pommiers", gerant: "Claire" } : {}),
     };
   if (!fresh) return null;
-  if (kind === "compte") return { stableName: p.stableName || "Mon écurie", gerant: p.prenom || "", parcours: { ...NO_OBSTACLE }, arrived: false, objective: 0, objectiveCa: 0 };
-  if (kind === "locale") return { stableName: "Mon écurie", gerant: "", parcours: { ...NO_OBSTACLE }, arrived: false, objective: 0, objectiveCa: 0 };
+  if (kind === "compte") return { stableName: p.stableName || "Mon écurie", gerant: p.prenom || "", parcours: { ...NO_OBSTACLE }, arrived: false, objective: 0, objectiveCa: 0, programme: null };
+  if (kind === "locale") return { stableName: "Mon écurie", gerant: "", parcours: { ...NO_OBSTACLE }, arrived: false, objective: 0, objectiveCa: 0, programme: null };
   return null;
 }
 
@@ -76,6 +77,9 @@ interface SettingsState {
   reminder: string;
   /** Un rappel le soir s'il reste quelque chose. */
   evening: boolean;
+  /** Le programme « ton objectif » : où il en est ; null tant qu'il n'a pas commencé. */
+  programme: Programme | null;
+  setProgramme: (patch: Partial<Programme> | null) => void;
   /** « Qu’est-ce que tu proposes ? » (le +) : posée une fois. */
   offreDemandee: boolean;
   setOffreDemandee: () => void;
@@ -141,6 +145,8 @@ export const useSettingsStore = create<SettingsState>()(
       gerant: "Claire",
       reminder: "7:45",
       evening: true,
+      programme: null,
+      setProgramme: (patch) => set((s) => ({ programme: patch === null ? null : { ...(s.programme ?? PROGRAMME_NEUF), ...patch } })),
       offreDemandee: false,
       setOffreDemandee: () => set({ offreDemandee: true }),
       // Pas d'objectif tant que le gérant ne l'a pas posé (0 = « pas d'objectif »).

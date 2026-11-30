@@ -33,9 +33,20 @@ const seance = (p: Partial<Seance>): Seance => ({ id: "s1", prestationId: "pr-co
 
 let racine: Root;
 let boite: HTMLDivElement;
-const monterSuivi = async () => act(async () => racine.render(createElement(SuiviTete)));
-const monterAccueil = async () => act(async () => racine.render(createElement(Rentabilite)));
 const clic = (b: HTMLElement) => act(async () => b.click());
+/** Sans chiffre, l'encart propose le programme ; « J'ai déjà mon chiffre » rend les montants à toucher. */
+const jAiMonChiffre = async () => {
+  const b = boite.querySelector<HTMLButtonElement>(".oe-seul");
+  if (b) await clic(b);
+};
+const monterSuivi = async (seul = true) => {
+  await act(async () => racine.render(createElement(SuiviTete)));
+  if (seul) await jAiMonChiffre();
+};
+const monterAccueil = async (seul = true) => {
+  await act(async () => racine.render(createElement(Rentabilite)));
+  if (seul) await jAiMonChiffre();
+};
 const fait = () => net(eur(monthBreakdown(st() as never, { year: 2026, month: 11 }).revenue));
 
 /** Ce que dit l'encart à l'encre (29 novembre 2026) : titre, quand, grand chiffre, ligne du bas, montants à toucher, lien. */
@@ -86,7 +97,7 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
       seances: [],
       objectifs: [],
     });
-    useSettingsStore.setState({ objectiveCa: 0, objective: 0 });
+    useSettingsStore.setState({ objectiveCa: 0, objective: 0, programme: null });
     usePeriodStore.setState({ active: { year: 2026, month: 11 }, preset: "month" });
     boite = document.createElement("div");
     boite.className = "carnet";
@@ -141,6 +152,30 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     const s = await lesDeux();
     expect(s.grand).toBe(`${fait()} encaissés`);
     expect(s.paliers).toHaveLength(3);
+  });
+
+  it("rien de visé : le programme d'abord, à reprendre où il en était, rangé dans le Suivi après une semaine", async () => {
+    await monterAccueil(false);
+    expect(boite.querySelector(".oe-go")?.getAttribute("href")).toBe("/programme");
+    expect(net(boite.querySelector(".oe-go")?.textContent)).toBe("Trouver mon objectif");
+    expect(boite.querySelector(".oe-paliers")).toBeNull();
+    await act(async () => useSettingsStore.getState().setProgramme({ etape: "rentre", at: "2026-11-27", besoin: 4920 }));
+    expect(net(boite.querySelector(".oe-go")?.textContent)).toBe("Reprendre");
+    expect(net(boite.querySelector(".oe")!.textContent)).toContain("La suite : il rentre combien ?Il te faut4 920 €Il rentre?");
+    await act(async () => useSettingsStore.getState().setProgramme({ at: "2026-11-20" }));
+    expect(boite.querySelector(".oe-go")).toBeNull();
+    act(() => racine.unmount());
+    racine = createRoot(boite);
+    await monterSuivi(false);
+    expect(net(boite.querySelector(".oe-go")?.textContent)).toBe("Reprendre");
+  });
+
+  it("un objectif posé d'avance pour le mois qui vient est dit, sans rien redemander", async () => {
+    useDataStore.setState({ objectifs: [obj({ id: "ca12", mois: "2026-12", kind: "ca", cible: 4920, sort: 0 })] });
+    useSettingsStore.getState().setProgramme({ fini: "2026-12", at: TODAY });
+    await monterAccueil(false);
+    expect(net(boite.querySelector(".oe")!.textContent)).toContain("Ton objectif de décembre est prêt : 4 920 €.");
+    expect(boite.querySelector(".oe-go")).toBeNull();
   });
 
   it("rien de visé : « {fait} encaissés » et trois montants ronds ; en toucher un pose le chiffre du mois", async () => {

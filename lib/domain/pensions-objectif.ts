@@ -16,7 +16,7 @@ export type DonneesPensions = Partial<Pick<StableData, "horses" | "revenues" | "
 
 export const estPension = (o: Pick<Objectif, "prestationId">) => !!o.prestationId?.startsWith(PREFIXE);
 /** « Pension travail », « Pension boxe », « Demi-pension » : le nom écrit une seule façon. */
-const nomFormule = (texte?: string) => {
+export const nomFormule = (texte?: string) => {
   const t = (texte ?? "").trim().toLocaleLowerCase("fr") || "pension";
   return t.includes("pension") ? t.charAt(0).toLocaleUpperCase("fr") + t.slice(1) : `Pension ${t}`;
 };

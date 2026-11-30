@@ -33,7 +33,7 @@ export const TAB_ANALYSE = [...ANALYSE_ONGLETS, "/audit"];
 export const TAB_ECURIE = ["/ecurie", "/chevaux", "/clients", "/client", "/ticket", "/cheval", "/facture", "/prestations", "/facturation", "/saisie"];
 export const ROOTS2 = QUATRE_PARTIES ? ["/accueil", "/planning", "/argent", ...ANALYSE_ONGLETS, "/chevaux", "/prestations", "/ma-fiche", "/mon-site"] : ROOTS_AVANT;
 /** Les écrans de Mon argent et du planning : sous cadenas ou « bientôt » tant que la brique n'est pas ouverte (components/bs/porte-brique.tsx). */
-export const ARGENT = ["/argent", "/chevaux", "/client", "/ticket", "/seuil", "/pilotage", "/part", "/prestations", "/scenarios", "/mois", "/depenses", "/facture", "/facturation", "/saisie", "/conseiller", "/decouvertes"];
+export const ARGENT = ["/argent", "/chevaux", "/client", "/ticket", "/seuil", "/pilotage", "/part", "/prestations", "/scenarios", "/mois", "/depenses", "/facture", "/facturation", "/saisie", "/conseiller", "/decouvertes", "/programme"];
 export const PLANNING = ["/planning", "/valider", "/equipe"];
 /** Les écrans de Mon écurie : l'onglet reste allumé. */
 export const ECURIE = ["/ecurie", "/parcours/tarifs", "/parcours/factures", "/contacts", "/ma-fiche", "/mon-site", "/facturation", "/registre"];

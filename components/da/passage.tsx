@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { arriveDePleinEcran } from "@/lib/arrivee";
 import { QUATRE_PARTIES } from "@/lib/fonctions";
 
 /**
@@ -30,7 +31,7 @@ function useOuvrirEnHaut() {
     return () => window.removeEventListener("popstate", pop);
   }, []);
   useLayoutEffect(() => {
-    if (!QUATRE_PARTIES || avant.current === path) return;
+    if (!QUATRE_PARTIES || (avant.current === path && !arriveDePleinEcran())) return;
     avant.current = path;
     if (retour.current) {
       retour.current = false;

@@ -10,11 +10,12 @@ import { estOuverte } from "@/lib/briques";
 import { dayItems } from "@/lib/domain/seances";
 import { localToday } from "@/lib/utils/local-date";
 import { heure } from "@/lib/utils/heure";
-import { caViseDuMois, nomDuMois, teteDuMois, tenus } from "@/lib/domain/objectifs";
+import { caViseDuMois, nomDuMois, recopier, teteDuMois, tenus } from "@/lib/domain/objectifs";
 import { ObjectifEncart, enJours } from "@/components/da/objectif-encart";
 import { usePeriodStore } from "@/stores/period-store";
+import { useUiStore } from "@/stores/ui-store";
 import { monthBreakdown } from "@/lib/domain/ticket";
-import { currentPeriod, periodKey } from "@/lib/utils/period";
+import { addMonths, currentPeriod, periodKey } from "@/lib/utils/period";
 import { usePresence } from "@/components/bs/presence";
 import { Moment } from "@/components/da/moment";
 import { PhraseDuJour } from "@/components/da/phrase-du-jour";
@@ -74,6 +75,7 @@ export function AccueilQuatre() {
       </div>
       {etat !== "inconnu" && etat !== "erreur" && (
         <>
+          {vide && <Rentabilite />}
           {vide && argent && (
             <Moment image="accueil" titre="Ici, c’est chez toi." href="/saisie/cheval" lien="Ajouter mon premier cheval">
               Le pré attend tes chevaux.
@@ -81,7 +83,8 @@ export function AccueilQuatre() {
           )}
           {sansFiche && vide && trouver}
           <MoisTenu />
-          <Recaps />
+          <MoisFini />
+          <Recaps vide={vide} />
           {sansFiche && !vide && trouver}
           <div className="voy-mot">
             <PhraseDuJour />
@@ -110,11 +113,41 @@ function MoisTenu() {
   );
 }
 
+/** Les dix premiers jours : le mois fini avait un objectif, celui-ci n'en a pas encore. On garde, ou on ajuste. */
+function MoisFini() {
+  const ouverte = estOuverte(useBriques().etat.argent);
+  const data = useDataStore();
+  const say = useUiStore((s) => s.say);
+  const ce = currentPeriod();
+  const mois = periodKey(ce);
+  const passe = addMonths(ce, -1);
+  const avant = periodKey(passe);
+  const cible = caViseDuMois(data, avant, 0);
+  if (!ouverte || !data.hydrated || new Date().getDate() > 10 || !(cible > 0) || (data.objectifs ?? []).some((o) => o.mois === mois && o.kind !== "tache")) return null;
+  const fait = Math.round(monthBreakdown(data, passe).revenue);
+  const nom = nomDuMois(avant);
+  const Nom = `${nom.charAt(0).toUpperCase()}${nom.slice(1)}`;
+  const tenu = fait >= cible;
+  const garder = () => {
+    const l = data.objectifs ?? [];
+    useDataStore.setState({ objectifs: recopier(l, avant, mois, (data.prestations ?? []).filter((p) => p.active).map((p) => p.id)).list });
+    say(`Même objectif en ${nomDuMois(mois)} : <strong>${eur(cible)}</strong>.`, () => useDataStore.setState({ objectifs: l }));
+  };
+  return (
+    <Moment image={tenu ? "tenu" : "boucle"} titre={tenu ? `${Nom} est tenu.` : `${Nom} : ${eur(fait)} sur ${eur(cible)}.`} cle={`fini-${avant}`} href="/programme" lien="Ajuster">
+      {tenu ? `${eur(fait)} encaissés sur ${eur(cible)} visés. ` : ""}Tu gardes le même objectif en {nomDuMois(mois)} ?
+      <button type="button" className="voy-moment-l" onClick={garder}>
+        Garder le même
+      </button>
+    </Moment>
+  );
+}
+
 /** Dans l'ordre de l'accueil du Clos (27 novembre 2026) : l'objectif du mois, ce qui attend d'être validé, la journée, puis la visibilité. */
-function Recaps() {
+function Recaps({ vide }: { vide: boolean }) {
   return (
     <>
-      <Rentabilite />
+      {!vide && <Rentabilite />}
       <AValiderCarte />
       <RendezVous />
       <Visibilite />
