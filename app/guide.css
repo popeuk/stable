@@ -1,0 +1,132 @@
+/* L'accompagnement (30 novembre 2026, choix de Samuel) : la visite, le chemin, à côté de toi. Le monde du chemin, rien d'autre. */
+.carnet :is(.gd-visite, .gd-cote) button, .gd-visite button { font: inherit; }
+/* ---- A. La visite ---- */
+.carnet.gd-visite { position: fixed; inset: 0; z-index: 90; display: grid; grid-template-rows: auto auto minmax(90px, 1fr) auto; overflow: hidden auto; background: #FDF5E6; color: var(--ink); touch-action: manipulation; }
+.carnet .gd-ciel { position: absolute; inset: 0; background: linear-gradient(#FDF5E6, #F7E6BF 62%, #F7E6BF); transition: opacity .7s ease-out; }
+.carnet.gd-visite::before { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--vert-deep), #1A5E47); }
+.carnet.gd-visite:is([data-lieu="3"], [data-lieu="2"]) .gd-ciel { opacity: .0; }
+.carnet.gd-visite { transition: color .5s; }
+.carnet.gd-visite:is([data-lieu="3"], [data-lieu="2"]) { color: #fff; }
+.carnet .gd-haut { position: relative; z-index: 2; display: flex; align-items: center; gap: 14px; padding: calc(env(safe-area-inset-top) + 14px) 18px 0; }
+.carnet .gd-pas { flex: 1; display: flex; gap: 5px; }
+.carnet .gd-pas i { flex: 1; height: 5px; border-radius: 3px; background: color-mix(in srgb, currentColor 18%, transparent); transition: background .4s; }
+.carnet .gd-pas i.on { background: currentColor; }
+.carnet .gd-passer { min-height: 44px; padding: 0 4px; border: 0; background: none; font-size: 15px; font-weight: 650; color: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.carnet .gd-mots { position: relative; z-index: 2; padding: 10px 20px 0; min-height: 150px; animation: gd-mots .5s cubic-bezier(.22, 1, .36, 1) backwards; }
+@keyframes gd-mots { from { opacity: 0; transform: translateY(10px); } }
+.carnet .gd-mots h2 { margin: 0; font-size: 42px; font-weight: 790; line-height: .98; letter-spacing: -.04em; font-variation-settings: "wdth" 86; color: inherit; text-wrap: balance; }
+.carnet .gd-mots p { margin: 12px 0 0; max-width: 34ch; font-size: 18px; line-height: 1.42; text-wrap: pretty; }
+.carnet .gd-scene { position: absolute; z-index: 1; left: 0; right: 0; bottom: 148px; height: min(52dvh, 450px); transition: transform .8s cubic-bezier(.4, .05, .15, 1); }
+.carnet.gd-visite[data-fin] .gd-scene { transform: translateY(-62px); }
+.carnet .gd-scene::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 320px; background: #436e5e; }
+.carnet .gd-scene::before { content: ""; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(transparent, #436e5e); }
+.carnet.gd-visite[data-fin] .gd-mots p { max-width: 22ch; }
+.carnet .gd-pays { position: absolute; left: 0; bottom: 0; height: 100%; aspect-ratio: 4 / 1; will-change: transform; }
+.carnet .gd-pays img { position: absolute; display: block; max-width: none; }
+.carnet .gd-fond { inset: 0; width: 100%; height: 100%; }
+.carnet .gd-cheval { width: auto; transform-origin: 50% 100%; }
+.carnet .gd-elle { position: absolute; left: 0; bottom: 0; width: 0; height: 27%; will-change: transform; }
+.carnet .gd-elle img { left: 0; bottom: 0; width: auto; height: 100%; translate: -50% 0; transform-origin: 50% 100%; }
+.carnet .gd-bas { grid-row: 4; position: relative; z-index: 3; display: grid; gap: 12px; padding: 16px 16px calc(env(safe-area-inset-bottom) + 18px); background: none; }
+.carnet .gd-avancer { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; border: 0; border-radius: 10px; background: color-mix(in srgb, #fff 16%, transparent); font-size: 17px; font-weight: 720; color: #fff; cursor: pointer; transition: background .3s, color .3s, transform .15s; }
+.carnet .gd-avancer[data-pret] { background: var(--rose); color: var(--vert-deep); }
+.carnet .gd-avancer:active { transform: scale(.98); }
+.carnet .gd-avancer svg, .carnet .gd-but svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.carnet .gd-jeu { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; min-height: 84px; padding: 14px 16px; border: 0; border-radius: 12px; background: #fff; color: var(--ink); text-align: left; box-shadow: 0 18px 34px -18px rgb(11 51 37 / .7); cursor: pointer; animation: gd-jeu .55s .35s cubic-bezier(.22, 1, .36, 1) backwards; }
+@keyframes gd-jeu { from { opacity: 0; transform: translateY(26px) rotate(-1.4deg); } }
+.carnet .gd-jeu:active { transform: scale(.985); }
+.carnet .gd-jeu em { position: absolute; top: -9px; right: 14px; padding: 1px 8px; border-radius: 6px; background: #FDF5E6; font-size: 12px; font-style: normal; font-weight: 650; color: var(--ink2); }
+.carnet .gd-jeu .t { min-width: 0; grid-column: span 2; display: grid; gap: 3px; }
+.carnet .gd-jeu.cheval .t { grid-column: auto; }
+.carnet .gd-jeu b { font-size: 17px; font-weight: 750; line-height: 1.2; }
+.carnet .gd-jeu small { font-size: 14px; line-height: 1.3; color: var(--ink2); }
+.carnet .gd-jeu .v { display: inline-flex; align-items: center; gap: 6px; max-width: 112px; min-height: 44px; padding: 0 12px; border-radius: 10px; background: var(--vert); font-size: 14.5px; font-weight: 720; line-height: 1.15; color: #fff; transition: background .3s, color .3s; }
+.carnet .gd-jeu[data-joue] .v { background: #EDF4F0; color: var(--vert); font-size: 18px; animation: gd-saute .5s cubic-bezier(.22, 1, .36, 1); }
+.carnet .gd-jeu svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.carnet .gd-jeu .n { font-size: 30px; font-weight: 800; letter-spacing: -.03em; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.carnet .gd-jeu[data-joue] .n { color: var(--vert); animation: gd-saute .5s cubic-bezier(.22, 1, .36, 1); }
+@keyframes gd-saute { 40% { transform: translateY(-7px) scale(1.06); } }
+.carnet .gd-jeu .face { transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
+.carnet .gd-jeu[data-joue] .face { transform: rotate(-7deg) scale(1.06); }
+.carnet .gd-jeu .j { grid-column: 1 / -1; height: 14px; border-radius: 7px; background: var(--mist); overflow: hidden; }
+.carnet .gd-jeu .j i { display: block; height: 100%; width: 100%; border-radius: 7px; background: var(--vert); transform: scaleX(.06); transform-origin: left; transition: transform 1s cubic-bezier(.22, 1, .36, 1); }
+.carnet .gd-jeu[data-joue] .j i { transform: scaleX(.84); }
+.carnet .gd-jeu .l { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; }
+.carnet .gd-jeu .l svg { width: 34px; height: 34px; stroke-width: 1.7; color: var(--out); }
+.carnet .gd-jeu[data-joue] .l svg { color: var(--vert); animation: gd-saute .5s cubic-bezier(.22, 1, .36, 1); }
+.carnet .gd-choix { display: grid; gap: 10px; }
+.carnet .gd-but { display: grid; grid-template-columns: 104px 1fr auto; align-items: center; gap: 14px; min-height: 76px; padding: 0 16px 0 0; border: 0; border-radius: 12px; overflow: hidden; background: #fff; text-align: left; color: var(--ink); cursor: pointer; box-shadow: 0 14px 28px -18px rgb(11 51 37 / .7); }
+.carnet .gd-but img { width: 104px; height: 76px; object-fit: cover; object-position: 62% 100%; }
+.carnet .gd-but b { display: block; font-size: 17px; font-weight: 750; line-height: 1.2; }
+.carnet .gd-but small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--ink2); }
+.carnet .gd-seul { min-height: 44px; border: 0; background: none; font-weight: 650; color: #fff; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+
+/* ---- B. Le chemin, en une carte ---- */
+.carnet .gd-question { margin: 18px var(--gut) 0; display: grid; gap: 10px; }
+.carnet .gd-q-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.carnet .gd-q-h h2 { margin: 0; font-size: 26px; font-weight: 780; line-height: 1.05; letter-spacing: -.035em; font-variation-settings: "wdth" 86; text-wrap: balance; }
+.carnet .gd-question .gd-but { box-shadow: var(--da-ombre-carte); }
+.carnet .gd-chemin { margin: 8px var(--gut) 0; }
+.carnet .gd-fil { position: relative; height: 60px; margin: 0 32px 2px; }
+.carnet .gd-fil svg { position: absolute; inset: 14px 0 0; width: 100%; height: 44px; overflow: visible; }
+.carnet .gd-fil path { fill: none; stroke: #EBD9BE; stroke-width: 11; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.carnet .gd-fil i { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 2.5px #B99B70; }
+.carnet .gd-fil i.fait { background: var(--vert); box-shadow: none; }
+.carnet .gd-fil i.ici { background: var(--rose); box-shadow: inset 0 0 0 2.5px var(--vert-deep); }
+.carnet .gd-fil img { position: absolute; width: 62px; height: auto; margin: -44px 0 0 -31px; transition: left 1s cubic-bezier(.4, .05, .15, 1), top 1s cubic-bezier(.4, .05, .15, 1); }
+.carnet .gd-etape { position: relative; border-radius: 12px; overflow: hidden; padding: 18px; background: #0B3325; color: #fff; box-shadow: 0 20px 36px -24px rgb(11 51 37 / .9); animation: gd-mots .5s cubic-bezier(.22, 1, .36, 1) backwards; }
+.carnet .gd-etape > img { position: absolute; right: -6%; top: 0; width: 64%; height: 148px; object-fit: cover; object-position: 60% 100%; -webkit-mask: linear-gradient(90deg, transparent, #000 52%), linear-gradient(#000 64%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 52%) intersect, linear-gradient(#000 64%, transparent); }
+.carnet .gd-etape > .gd-x { position: absolute; z-index: 1; top: 4px; right: 4px; color: #fff; }
+.carnet .gd-e-t { position: relative; min-height: 112px; max-width: 64%; }
+.carnet .gd-etape h2 { margin: 0; font-size: 25px; font-weight: 780; line-height: 1.04; letter-spacing: -.035em; font-variation-settings: "wdth" 86; color: #fff; text-wrap: balance; }
+.carnet .gd-etape p { margin: 8px 0 0; font-size: 15.5px; line-height: 1.4; color: #D5E5DC; text-wrap: pretty; }
+.carnet .gd-go { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 14px; border: 0; border-radius: 10px; background: var(--rose); font-size: 16px; font-weight: 720; color: var(--vert-deep); cursor: pointer; }
+.carnet .gd-go svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.carnet .gd-pied { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 -12px; font-size: 14px; color: #D5E5DC; }
+.carnet .gd-pied button { min-height: 44px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 650; color: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.carnet .gd-ensuite { margin: 12px 2px 0; font-size: 14.5px; color: var(--ink2); }
+.carnet .gd-ensuite b { color: var(--ink); font-weight: 700; }
+
+/* ---- C. À côté de toi ---- */
+.carnet.gd-cote { position: fixed; z-index: 44; left: 12px; right: 88px; bottom: calc(env(safe-area-inset-bottom) + 74px); display: flex; align-items: flex-end; gap: 10px; pointer-events: none; min-height: 0 !important; background: none !important; }
+.carnet.gd-cote > * { pointer-events: auto; }
+.carnet .gd-tete { flex: none; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: #DCE7E1; box-shadow: inset 0 0 0 2.5px #fff, 0 10px 22px -8px rgb(11 51 37 / .55); cursor: pointer; transition: transform .2s; }
+.carnet .gd-tete:active { transform: scale(.94); }
+.carnet .gd-tete img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; }
+.carnet.gd-cote[data-dit] .gd-tete { animation: gd-saute .6s cubic-bezier(.22, 1, .36, 1); }
+.carnet .gd-bulle { position: relative; flex: 1; min-width: 0; display: flex; align-items: flex-start; border-radius: 12px; background: #fff; box-shadow: 0 2px 3px rgb(11 51 37 / .06), 0 16px 30px -14px rgb(11 51 37 / .45); animation: gd-bulle .4s cubic-bezier(.22, 1, .36, 1) backwards; transform-origin: 0 80%; }
+@keyframes gd-bulle { from { opacity: 0; transform: translateX(-10px) scale(.94); } }
+.carnet .gd-bulle::before { content: ""; position: absolute; left: -6px; bottom: 20px; width: 14px; height: 14px; border-radius: 3px; background: #fff; rotate: 45deg; }
+.carnet .gd-dit { flex: 1; min-height: 60px; padding: 12px 4px 12px 16px; border: 0; background: none; font: inherit; font-size: 15.5px; font-weight: 600; line-height: 1.35; text-align: left; color: var(--ink); cursor: pointer; }
+.carnet .gd-x { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--ink2); cursor: pointer; }
+.carnet .gd-x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.carnet .gd-explique { padding: 0 var(--gut) 18px; }
+.carnet .gd-e-img { display: block; width: 100%; aspect-ratio: 9 / 5; object-fit: cover; border-radius: 12px; }
+.carnet .gd-sert { margin: 16px 0 0; font-size: 23px; font-weight: 740; line-height: 1.15; letter-spacing: -.025em; font-variation-settings: "wdth" 90; text-wrap: balance; }
+.carnet .gd-explique ul { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+.carnet .gd-explique li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; font-size: 16px; line-height: 1.35; }
+.carnet .gd-explique li svg { width: 18px; height: 18px; margin-top: 2px; fill: none; stroke: var(--vert); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.carnet .gd-explique h3 { margin: 24px 0 8px; font-size: 18px; font-weight: 760; letter-spacing: -.02em; }
+.carnet .gd-explique details { border-radius: 12px; background: color-mix(in srgb, var(--vert) 6%, var(--paper)); }
+.carnet .gd-explique details + details { margin-top: 8px; }
+.carnet .gd-explique summary { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 12px; min-height: 52px; padding: 14px; list-style: none; cursor: pointer; }
+.carnet .gd-explique summary::-webkit-details-marker { display: none; }
+.carnet .gd-explique summary b { font-size: 20px; font-weight: 800; letter-spacing: -.02em; color: var(--vert); font-variant-numeric: tabular-nums; }
+.carnet .gd-explique summary svg { align-self: center; width: 17px; height: 17px; fill: none; stroke: var(--ink3); stroke-width: 2; transition: transform .25s; }
+.carnet .gd-explique details[open] summary svg { transform: rotate(90deg); }
+.carnet .gd-explique details p { margin: 0; padding: 0 14px 14px; font-size: 15.5px; line-height: 1.45; color: var(--ink2); text-wrap: pretty; }
+.carnet.gd-visite[data-prete] :is(.gd-pays, .gd-elle) { transition: transform 1.25s cubic-bezier(.4, .05, .15, 1); }
+.carnet.gd-cote[data-bouge] .gd-tete { opacity: 0; transform: translateY(14px) scale(.9); pointer-events: none; }
+.carnet .gd-tete { transition: opacity .22s, transform .22s; }
+.carnet .gd-mots h2:focus { outline: none; }
+.carnet .gd-autres { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 20px; padding-top: 10px; }
+.carnet .gd-autres :is(button, a) { min-height: 44px; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 650; color: var(--vert); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; display: inline-flex; align-items: center; }
+html[data-taille="tres-grand"] .carnet .gd-mots h2 { font-size: 30px; }
+html[data-taille="tres-grand"] .carnet .gd-mots p { font-size: 16px; }
+html[data-taille="tres-grand"] .carnet .gd-mots { min-height: 0; }
+html[data-taille="tres-grand"] .carnet .gd-jeu { gap: 10px; padding: 12px; }
+html[data-taille="tres-grand"] .carnet .gd-jeu b { font-size: 15px; }
+html[data-taille="tres-grand"] .carnet :is(.gd-jeu .v, .gd-avancer) { font-size: 14px; }
+@media (max-height: 640px) { .carnet .gd-mots h2 { font-size: 34px; } .carnet .gd-scene { height: 44dvh; } .carnet .gd-mots { min-height: 120px; } }
+@media (min-width: 1024px) { .carnet.gd-visite > :is(.gd-haut, .gd-mots, .gd-bas) { width: min(560px, 100%); margin-inline: auto; } .carnet.gd-cote { left: 252px; right: auto; max-width: 400px; bottom: 20px; } .carnet .gd-pays { min-width: 100%; height: auto; width: max(100%, 1920px); } }
+@media (prefers-reduced-motion: reduce) { .gd-visite *, .gd-question > button, .gd-etape, .gd-bulle, .gd-fil img { animation: none !important; transition: none !important; } }

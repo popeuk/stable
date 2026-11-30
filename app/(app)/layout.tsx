@@ -8,6 +8,7 @@ import { NuageSync } from "@/components/bs/nuage-sync";
 import { AideCarte, TitreEcran } from "@/components/bs/nav";
 import { RetourOrdinateur } from "@/components/bs/navigation";
 import { AnalyseOnglets, SuiviOnglets, VitrineOnglets } from "@/components/bs/analyse-onglets-differe";
+import { Guide } from "@/components/da/guide";
 import { Paysage } from "@/components/da/voyage";
 import { QUATRE_PARTIES } from "@/lib/fonctions";
 import { Passage } from "@/components/da/passage";
@@ -47,7 +48,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <Header />
             <div className="cn-page" style={{ paddingBottom: 0, paddingTop: 0 }}>
               <RetourOrdinateur />
-              <AideCarte />
+              {/* Les cinq onglets : l’aide est « à côté de toi » (components/da/a-cote.tsx). */}
+              {!QUATRE_PARTIES && <AideCarte />}
               {QUATRE_PARTIES && <Paysage />}
               <AnalyseOnglets />
               <SuiviOnglets />
@@ -68,6 +70,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <TabBar />
         <ClientGate>
           <BoutonPlus />
+          {QUATRE_PARTIES && <Guide />}
         </ClientGate>
         <FeuillesDifferees />
         <ClientGate>

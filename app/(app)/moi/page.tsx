@@ -1,5 +1,6 @@
 "use client";
 
+import { noterVu, ouvrirVisite } from "@/lib/guide";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
@@ -281,11 +282,24 @@ function Moi() {
         className="li np"
         onClick={() => {
           s.revoirAides();
+          noterVu({ dits: [], cache: false });
           router.push("/accueil");
         }}
       >
-        <Li title="Les explications" sub="les petites bulles de chaque écran reviennent, une fois" right={chev} />
+        <Li title="Les explications" sub={QUATRE_PARTIES ? "quelqu’un à côté de toi, sur chaque écran" : "les petites bulles de chaque écran reviennent, une fois"} right={chev} />
       </button>
+      {QUATRE_PARTIES && (
+        <button
+          type="button"
+          className="li np"
+          onClick={() => {
+            router.push("/accueil");
+            ouvrirVisite();
+          }}
+        >
+          <Li title="La visite" sub="cinq lieux, une minute" right={chev} />
+        </button>
+      )}
       <button
         type="button"
         className="li np"

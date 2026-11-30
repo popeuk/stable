@@ -6,6 +6,7 @@ import type { AlerteId } from "@/lib/briques";
 import { vault, wasFresh } from "@/lib/account/vault";
 import { getSession } from "@/lib/account/session";
 import { PROGRAMME_NEUF, type Programme } from "@/lib/domain/programme-etat";
+import { CHEMIN_NEUF, type Chemin } from "@/lib/guide";
 
 export interface NotificationPrefs {
   weeklyInsight: boolean;
@@ -45,8 +46,8 @@ export function settingsAtOpen(kind: "compte" | "demo" | "locale" | undefined, f
       ...(fresh ? { objective: DEMO_OBJECTIVE, capacity: DEMO_CAPACITY, stableName: "Les Trois Pommiers", gerant: "Claire" } : {}),
     };
   if (!fresh) return null;
-  if (kind === "compte") return { stableName: p.stableName || "Mon écurie", gerant: p.prenom || "", parcours: { ...NO_OBSTACLE }, arrived: false, objective: 0, objectiveCa: 0, programme: null };
-  if (kind === "locale") return { stableName: "Mon écurie", gerant: "", parcours: { ...NO_OBSTACLE }, arrived: false, objective: 0, objectiveCa: 0, programme: null };
+  if (kind === "compte") return { stableName: p.stableName || "Mon écurie", gerant: p.prenom || "", parcours: { ...NO_OBSTACLE }, arrived: false, objective: 0, objectiveCa: 0, programme: null, chemin: null };
+  if (kind === "locale") return { stableName: "Mon écurie", gerant: "", parcours: { ...NO_OBSTACLE }, arrived: false, objective: 0, objectiveCa: 0, programme: null, chemin: null };
   return null;
 }
 
@@ -80,6 +81,9 @@ interface SettingsState {
   /** Le programme « ton objectif » : où il en est ; null tant qu'il n'a pas commencé. */
   programme: Programme | null;
   setProgramme: (patch: Partial<Programme> | null) => void;
+  /** L’accompagnement : le chemin choisi (lib/guide.ts) ; null tant qu’il n’y en a pas. */
+  chemin: Chemin | null;
+  setChemin: (patch: Partial<Chemin> | null) => void;
   /** « Qu’est-ce que tu proposes ? » (le +) : posée une fois. */
   offreDemandee: boolean;
   setOffreDemandee: () => void;
@@ -147,6 +151,8 @@ export const useSettingsStore = create<SettingsState>()(
       evening: true,
       programme: null,
       setProgramme: (patch) => set((s) => ({ programme: patch === null ? null : { ...(s.programme ?? PROGRAMME_NEUF), ...patch } })),
+      chemin: null,
+      setChemin: (patch) => set((s) => ({ chemin: patch === null ? null : { ...(s.chemin ?? CHEMIN_NEUF), ...patch } })),
       offreDemandee: false,
       setOffreDemandee: () => set({ offreDemandee: true }),
       // Pas d'objectif tant que le gérant ne l'a pas posé (0 = « pas d'objectif »).
