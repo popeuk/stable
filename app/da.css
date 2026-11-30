@@ -511,6 +511,8 @@
 .carnet .da-obj-pas button { width: 30px; height: 30px; border: 0; border-radius: 9px; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--line); font: inherit; font-size: 16px; line-height: 1; color: var(--ink); cursor: pointer; }
 .carnet .da-obj-pas button:disabled { opacity: .35; cursor: default; }
 .carnet .da-obj-pas em { min-width: 24px; font-style: normal; text-align: center; }
+.carnet .da-obj-euros { margin: 4px 0 0; font-size: 13.5px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.carnet .da-obj-euros b { font-weight: 760; color: var(--ink); }
 .carnet .da-obj-vbarre { height: 8px; margin-top: 8px; border-radius: 4px; background: var(--line2); overflow: hidden; }
 .carnet .da-obj-vbarre i { display: block; height: 100%; background: var(--vert); transform-origin: left; animation: da-pousse .9s var(--da-ease) backwards; }
 .carnet .da-obj-s { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px; font-size: 13px; color: var(--ink2); }

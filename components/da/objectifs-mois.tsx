@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Ic, eur } from "@/components/carnet/ui";
+import { Check, Ic, eur, eurc } from "@/components/carnet/ui";
 import { FeuilleObjectif } from "@/components/bs/feuille-objectif";
 import { esc } from "@/components/bs/ui";
+import { PlanMois, usePlanDuMois } from "@/components/da/plan-du-mois";
+import type { LignePlan } from "@/lib/domain/plan-du-mois";
 import { useDataStore } from "@/stores/data-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { usePeriodStore } from "@/stores/period-store";
@@ -12,7 +14,7 @@ import { useUiStore } from "@/stores/ui-store";
 import { monthBreakdown } from "@/lib/domain/ticket";
 import { aRetirer, caViseDuMois, changerCible, cocher, dejaUnObjectif, enMois, messageReprise, nomDuMois, objectifFait, objectifsDuMois, poserCa, recopier, retirer, ventesDuMois } from "@/lib/domain/objectifs";
 import type { Objectif } from "@/lib/domain/types";
-import { addMonths, periodKey } from "@/lib/utils/period";
+import { addMonths, currentPeriod, periodKey } from "@/lib/utils/period";
 import { lireMontant, montantEnTexte, montantOuZero } from "@/lib/utils/montant";
 
 /**
@@ -59,6 +61,7 @@ export function ObjectifsMois() {
   const deMois = deNom(nom);
   const fait = useMemo(() => monthBreakdown(data, active).revenue, [data, active]);
   const cible = caViseDuMois(data, mois, objectiveCa);
+  const plan = usePlanDuMois(mois);
   const liste = objectifsDuMois(data, mois);
   const ventes = liste.filter((o) => o.kind === "vente");
   const taches = liste.filter((o) => o.kind === "tache");
@@ -96,13 +99,13 @@ export function ObjectifsMois() {
   return (
     <section className="bm-carte da-obj" aria-label={`Objectifs ${deMois}`} id="objectifs">
       <h3 className="bm-phrase">Objectifs {deMois}</h3>
-      <p className="bm-aide">Ventes par prestation, tâches importantes du mois</p>
+      <p className="bm-aide">Ton chiffre du mois, les prestations qui le remplissent, tes tâches importantes</p>
 
       <ChiffreDuMois key={mois} mois={mois} fait={fait} cible={cible} />
 
       <div className="da-obj-sec">
         <div className="da-obj-h">
-          <h4>Ventes, par prestation</h4>
+          <h4>Sous-objectifs, par prestation</h4>
           {ventes.length > 0 && (
             <span>
               {atteintes} sur {ventes.length} atteint{atteintes > 1 ? "s" : ""}
@@ -112,8 +115,10 @@ export function ObjectifsMois() {
         {ventes.length === 0 ? (
           <p className="da-obj-vide">Aucun objectif de vente pour ce mois. Ajoute-en un plus bas : « telle prestation, tant par mois ».</p>
         ) : (
-          ventes.map((v) => <LigneVente key={v.id} v={v} mois={mois} libelle={libelle(v)} onRetirer={() => retirerAvecRetour(v, libelle(v))} />)
+          ventes.map((v) => <LigneVente key={v.id} v={v} plan={plan.ventes.find((x) => x.id === v.id)} mois={mois} libelle={libelle(v)} onRetirer={() => retirerAvecRetour(v, libelle(v))} />)
         )}
+        {/* Un mois passé ne se prépare plus. */}
+        {mois >= periodKey(currentPeriod()) && (cible > 0 || ventes.length > 0) && <PlanMois p={plan} />}
       </div>
 
       <div className="da-obj-sec">
@@ -245,7 +250,7 @@ function ChiffreDuMois({ mois, fait, cible }: { mois: string; fait: number; cibl
   );
 }
 
-function LigneVente({ v, mois, libelle, onRetirer }: { v: Objectif; mois: string; libelle: string; onRetirer: () => void }) {
+function LigneVente({ v, plan, mois, libelle, onRetirer }: { v: Objectif; plan?: LignePlan; mois: string; libelle: string; onRetirer: () => void }) {
   const data = useDataStore();
   const { done, planned } = ventesDuMois(data, mois, v.prestationId ?? "");
   const cible = v.cible ?? 0;
@@ -267,6 +272,11 @@ function LigneVente({ v, mois, libelle, onRetirer }: { v: Objectif; mois: string
           </span>
         </span>
       </div>
+      {plan && plan.prix > 0 && (
+        <p className="da-obj-euros">
+          {cible} × {eurc(plan.prix)} = <b>{eur(plan.vise)}</b>
+        </p>
+      )}
       <div className="da-obj-vbarre">
         <i style={{ width: `${pct(done, cible)}%` }} />
       </div>

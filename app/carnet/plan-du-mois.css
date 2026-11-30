@@ -1,0 +1,23 @@
+/* Ce que les sous-objectifs apportent à l'objectif du mois (components/da/plan-du-mois.tsx). */
+.carnet .pm { margin-top: 22px; padding: 14px; border-radius: var(--bloc-r); background: var(--mist); }
+.carnet .pm h4 { margin: 0; font-size: 15px; font-weight: 720; letter-spacing: -.01em; }
+.carnet .pm-total { margin: 4px 0 0; font-size: 15px; font-weight: 600; color: var(--ink2); }
+.carnet .pm-total b { font-size: 30px; font-weight: 800; line-height: 1.05; letter-spacing: -.035em; font-variation-settings: "wdth" 86; font-variant-numeric: tabular-nums; color: var(--ink); }
+.carnet .pm-barre { display: flex; gap: 2px; height: 14px; margin-top: 10px; border-radius: 5px; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.carnet .pm-barre i { display: block; height: 100%; transition: width .3s var(--da-ease); }
+.carnet .pm i.pe { background: var(--vert); }
+.carnet .pm i.au { background: #8FB3A3; }
+.carnet .pm i.v0 { background: var(--rose); }
+.carnet .pm i.v1 { background: var(--hay); }
+.carnet .pm i.v2 { background: var(--out); }
+.carnet .pm i.v3 { background: var(--ink3); }
+.carnet .pm-lignes { list-style: none; margin: 10px 0 0; padding: 0; }
+.carnet .pm-lignes li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 36px; font-size: 14px; }
+.carnet .pm-lignes li > i { width: 10px; height: 10px; border-radius: 3px; }
+.carnet .pm-lignes small { display: block; font-size: 12.5px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.carnet .pm-lignes b, .carnet .pm-fin b { font-weight: 760; font-variant-numeric: tabular-nums; }
+.carnet .pm-fin { display: flex; justify-content: space-between; gap: 10px; margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; font-weight: 720; color: var(--out); }
+.carnet .pm-fin.ok { color: var(--vert); }
+.carnet .pm-direct { margin: 0 0 14px; padding: 12px 14px; border-radius: var(--ctl-r); background: var(--mist); font-size: 14px; line-height: 1.4; color: var(--ink2); }
+.carnet .pm-direct b { display: block; font-size: 18px; font-weight: 780; color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .carnet .pm-barre i { transition: none; } }

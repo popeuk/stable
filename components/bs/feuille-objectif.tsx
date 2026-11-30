@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { FeuilleBas } from "@/components/bs/feuille-bas";
-import { Ic, Seg, Stepper, eurc } from "@/components/carnet/ui";
+import { Ic, Seg, Stepper, eur, eurc } from "@/components/carnet/ui";
+import { useEncaisse, usePlanDuMois } from "@/components/da/plan-du-mois";
 import { useDataStore } from "@/stores/data-store";
 import { ajouterTache, ajouterVente, enMois } from "@/lib/domain/objectifs";
 
@@ -24,6 +25,12 @@ export function FeuilleObjectif({ mois, onClose }: { mois: string; onClose: () =
   const libres = (prestations ?? []).filter((p) => p.active && !pris.has(p.id));
   const choisie = libres.find((p) => p.id === pid) ?? libres[0];
   const ok = kind === "vente" ? !!choisie : !!title.trim();
+
+  // En direct : ce que ce sous-objectif apporte, et ce qu'il resterait à couvrir. L'argent déjà rentré de la prestation est dans « autres » tant qu'elle n'est pas visée : on ne le compte pas deux fois.
+  const plan = usePlanDuMois(mois);
+  const vise = choisie && Number.isFinite(choisie.price) ? n * choisie.price : 0;
+  const encaisse = useEncaisse(mois, choisie?.id);
+  const reste = plan.cible - (plan.total + Math.max(0, vise - encaisse));
 
   const ajouter = () => {
     if (!ok) return;
@@ -63,6 +70,15 @@ export function FeuilleObjectif({ mois, onClose }: { mois: string; onClose: () =
                 <span>Par mois</span>
                 <Stepper value={n} onChange={setN} min={1} max={999} />
               </div>
+              {vise > 0 && (
+                <p className="pm-direct" aria-live="polite">
+                  <b>
+                    {n} × {eurc(choisie!.price)} = {eur(vise)}
+                  </b>
+                  {encaisse > 0 && `${eur(encaisse)} sont déjà rentrés ce mois-là. `}
+                  {plan.cible > 0 && (reste > 0 ? `Il resterait ${eur(reste)} à couvrir sur tes ${eur(plan.cible)}.` : `Tes ${eur(plan.cible)} seraient couverts.`)}
+                </p>
+              )}
             </>
           )
         ) : (
