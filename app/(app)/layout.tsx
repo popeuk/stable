@@ -8,6 +8,7 @@ import { NuageSync } from "@/components/bs/nuage-sync";
 import { AideCarte, TitreEcran } from "@/components/bs/nav";
 import { RetourOrdinateur } from "@/components/bs/navigation";
 import { AnalyseOnglets, SuiviOnglets, VitrineOnglets } from "@/components/bs/analyse-onglets-differe";
+import { Passage } from "@/components/da/passage";
 import { Secours } from "@/components/bs/secours-garde";
 import { LimiteCoque } from "@/components/bs/ecran-erreur-differe";
 
@@ -30,6 +31,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           Aller au contenu
         </a>
         <OnboardingGate />
+        <Passage />
         <Autopilot />
         <RappelDuMatin />
         <SessionSync />

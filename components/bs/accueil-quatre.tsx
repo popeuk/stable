@@ -16,6 +16,8 @@ import { usePeriodStore } from "@/stores/period-store";
 import { monthBreakdown } from "@/lib/domain/ticket";
 import { currentPeriod, periodKey } from "@/lib/utils/period";
 import { usePresence } from "@/components/bs/presence";
+import { Voyage } from "@/components/da/voyage";
+import { Moment } from "@/components/da/moment";
 import { PhraseDuJour } from "@/components/da/phrase-du-jour";
 import { AValiderCarte } from "@/components/da/a-valider";
 import { useGrille } from "@/components/da/grille-audit";
@@ -33,48 +35,80 @@ export function AccueilQuatre() {
   const prenom = gerant.trim().split(/\s+/)[0];
   const bonjour = prenom ? `Bonjour ${prenom}.` : "Bonjour.";
 
-  if (etat === "inconnu")
-    return (
-      <div className="pr-hello rise">
-        <h1>{bonjour}</h1>
-        <p>On ouvre ta fiche…</p>
-      </div>
-    );
-  if (etat === "erreur")
-    return (
-      <div className="pr-hello rise">
-        <h1>{bonjour}</h1>
-        <p>bestable.fr ne répond pas pour le moment. Vérifie ta connexion internet, puis reviens.</p>
-      </div>
-    );
-  if (etat === "aucune" || !fiche || !etapes)
-    return (
-      <>
-        <div className="pr-hello rise">
-          <h1>
-            {bonjour} Ton écurie n’a pas encore sa <span className="pr-hl">fiche</span>.
-          </h1>
-          <p>Cherche ton écurie sur bestable.fr et mets-la à ton nom. Si elle n’y est pas, ajoute-la. C’est gratuit, sans commission.</p>
-        </div>
-        <div className="pr-pad rise" style={{ animationDelay: ".1s" }}>
-          <Link href="/compte/inscription?retrouver=1" className="btn full">
-            Trouver mon écurie
-            <Ic n="arrow" className="" />
-          </Link>
-        </div>
-        <Recaps />
-      </>
-    );
+  const chevaux = useDataStore((s) => s.horses.filter((h) => !h.isArchived).length);
+  const clients = useDataStore((s) => (s.people ?? []).length);
+  const pret = useDataStore((s) => s.hydrated);
+  const argent = estOuverte(useBriques().etat.argent);
+  const vide = pret && chevaux + clients === 0;
+
+  const sansFiche = etat !== "inconnu" && etat !== "erreur" && (etat === "aucune" || !fiche || !etapes);
+  // On ouvre sur le lieu et ceux qu'il abrite (30 novembre 2026), avant tout chiffre d'argent.
+  const chezToi = [chevaux && `${chevaux} ${chevaux > 1 ? "chevaux" : "cheval"}`, clients && `${clients} client${clients > 1 ? "s" : ""}`].filter(Boolean).join(" et ");
+  const trouver = (
+    <section className="q5-carte rise" style={{ animationDelay: ".1s" }}>
+      <h2>Ton écurie n’a pas encore sa fiche</h2>
+      <p className="q5-vide">Cherche-la sur bestable.fr et mets-la à ton nom. Si elle n’y est pas, ajoute-la. C’est gratuit, sans commission.</p>
+      <Link href="/compte/inscription?retrouver=1" className="btn full">
+        Trouver mon écurie
+        <Ic n="arrow" className="" />
+      </Link>
+    </section>
+  );
 
   return (
     <>
-      <div className="pr-hello rise">
-        <h1>{bonjour}</h1>
-        {fiche.en_attente ? <p>On vérifie que c’est bien ton écurie. Ce que tu remplis est gardé en attendant.</p> : <PhraseDuJour />}
+      <div className="voy-seuil">
+        <div className="pr-hello rise">
+          <h1>{bonjour}</h1>
+          {etat === "inconnu" ? (
+            <p>On ouvre ta fiche…</p>
+          ) : etat === "erreur" ? (
+            <p>bestable.fr ne répond pas pour le moment. Vérifie ta connexion internet, puis reviens.</p>
+          ) : fiche?.en_attente ? (
+            <p>On vérifie que c’est bien ton écurie. Ce que tu remplis est gardé en attendant.</p>
+          ) : chezToi ? (
+            <p>{chezToi} chez toi.</p>
+          ) : (
+            <p>Ton écurie commence ici.</p>
+          )}
+        </div>
+        <Voyage accueil />
       </div>
-
-      <Recaps />
+      {etat !== "inconnu" && etat !== "erreur" && (
+        <>
+          {vide && argent && (
+            <Moment image="accueil" titre="Ici, c’est chez toi." href="/saisie/cheval" lien="Ajouter mon premier cheval">
+              Le pré attend tes chevaux.
+            </Moment>
+          )}
+          {sansFiche && vide && trouver}
+          <MoisTenu />
+          <Recaps />
+          {sansFiche && !vide && trouver}
+          <div className="voy-mot">
+            <PhraseDuJour />
+          </div>
+        </>
+      )}
+      <div className="end" />
     </>
+  );
+}
+
+/** Le chiffre visé est atteint : la scène du mois tenu, à fermer d'un geste. */
+function MoisTenu() {
+  const ouverte = estOuverte(useBriques().etat.argent);
+  const data = useDataStore();
+  const objectiveCa = useSettingsStore((s) => s.objectiveCa);
+  const mois = periodKey(currentPeriod());
+  const fait = useMemo(() => (ouverte && data.hydrated ? Math.round(monthBreakdown(data, currentPeriod()).revenue) : 0), [data, ouverte]);
+  const cible = caViseDuMois(data, mois, objectiveCa);
+  if (!ouverte || !(cible > 0) || fait < cible) return null;
+  const nom = nomDuMois(mois);
+  return (
+    <Moment image="tenu" titre={`${nom.charAt(0).toUpperCase()}${nom.slice(1)} est tenu.`} cle={`tenu-${mois}-${cible}`}>
+      {eur(fait)} encaissés sur {eur(cible)} visés.
+    </Moment>
   );
 }
 
@@ -86,7 +120,6 @@ function Recaps() {
       <AValiderCarte />
       <RendezVous />
       <Visibilite />
-      <div className="end" />
     </>
   );
 }

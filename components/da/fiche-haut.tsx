@@ -86,6 +86,7 @@ export function FicheHaut({
           ))}
         </div>
       </div>
+      <i className="voy-fin" aria-hidden="true" />
     </header>
   );
 }

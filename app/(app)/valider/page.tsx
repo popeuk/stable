@@ -7,6 +7,8 @@ import { useDesk } from "@/components/bs/desk-hook";
 import { Hello, Ill, Ic, Money, Sec, sg, type IllName } from "@/components/carnet/ui";
 import { LigneComptee, useMaintenant } from "@/components/bs/compte";
 import { PlanningTete } from "@/components/bs/planning-tete";
+import { Moment } from "@/components/da/moment";
+import { QUATRE_PARTIES } from "@/lib/fonctions";
 import { useDataStore } from "@/stores/data-store";
 import { useUiStore } from "@/stores/ui-store";
 import { aValider, ceQuiACompte } from "@/lib/domain/compte-auto";
@@ -141,7 +143,12 @@ function AValider() {
             </Sec>
           );
         })}
-        {n === 0 && (
+        {n === 0 && QUATRE_PARTIES && (
+          <Moment image="boucle" titre="La journée est bouclée.">
+            Rien n’attend. Le décompte du mois est à jour.
+          </Moment>
+        )}
+        {n === 0 && !QUATRE_PARTIES && (
           <div className="empty rise" style={{ animationDelay: ".14s" }}>
             <Ill n="dodo" className="e-dodo" />
             <p style={{ margin: 0 }}>

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Voyage } from "@/components/da/voyage";
 
 /**
  * L'en-tête vert des pages d'onglet (DA de l'app du Clos, 27 novembre 2026) :
@@ -17,7 +18,13 @@ export function TeteVerte({ titre, sous, action, children }: { titre: string; so
         </div>
         {action}
       </div>
-      {children}
+      <Voyage />
+      {children && (
+        <div className="voy-suite">
+          {children}
+          <i className="voy-fin" aria-hidden="true" />
+        </div>
+      )}
     </header>
   );
 }

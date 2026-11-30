@@ -135,11 +135,12 @@ export function VoletDetail({ k, lignes, id }: { k: VoletKey; lignes: Ligne[]; i
   const v = VOLETS.find((x) => x.key === k)!;
   const l = lignes.filter((x) => x.volet === k);
   const n = noteDe(l);
+  // On ouvre sur ce qui tient (replié, comme ce qui reste à mesurer) ; ce qui demande un geste est déplié.
   const groupes = [
+    { t: "Ça tient", c: "ok", l: l.filter((x) => x.r.points === 2) },
     { t: "À corriger", c: "ko", l: l.filter((x) => x.r.points === 0) },
     { t: "À revoir", c: "mid", l: l.filter((x) => x.r.points === 1) },
     { t: "À mesurer", c: "na", l: l.filter((x) => x.r.points == null) },
-    { t: "Ça tient", c: "ok", l: l.filter((x) => x.r.points === 2) },
   ].filter((g) => g.l.length);
   return (
     <section className="au-volet" aria-label={v.titre} id={id}>
@@ -163,15 +164,20 @@ export function VoletDetail({ k, lignes, id }: { k: VoletKey; lignes: Ligne[]; i
         </div>
       </header>
       {groupes.map((g) => (
-        <div key={g.t} className="au-groupe">
-          <h3 className={g.c}>
-            <i />
-            {g.t} <span>{g.l.length}</span>
-          </h3>
-          {g.l.map((x) => (
-            <CritereLigne key={x.id} l={x} />
-          ))}
-        </div>
+        <details key={g.t} className="au-groupe" open={g.c === "ko" || g.c === "mid" || groupes.length === 1}>
+          <summary>
+            <h3 className={g.c}>
+              <i />
+              {g.t} <span>{g.l.length}</span>
+            </h3>
+            <Ic n="chev" className="" />
+          </summary>
+          <div>
+            {g.l.map((x) => (
+              <CritereLigne key={x.id} l={x} />
+            ))}
+          </div>
+        </details>
       ))}
       <div className="au-nesait">
         <b>Ce que ce volet ne voit pas</b>

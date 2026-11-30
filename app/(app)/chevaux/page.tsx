@@ -32,6 +32,7 @@ import { echeance } from "@/lib/utils/heure";
 import { adresseClient } from "@/lib/adresse-client";
 import { FACTURATION, QUATRE_PARTIES } from "@/lib/fonctions";
 import { CavaliersEnPetit } from "@/components/bs/fiche-cheval-liens";
+import { Moment } from "@/components/da/moment";
 import { EcurieTete } from "@/components/bs/ecurie-tete";
 import { Chiffres } from "@/components/da/tete-verte";
 import "@/app/carnet/client.css";
@@ -517,6 +518,11 @@ function Clients({ bascule, versChevaux }: { bascule: React.ReactNode; versCheva
   return (
     <Ecran className={QUATRE_PARTIES ? "da-ec" : ""}>
       {tete}
+      {QUATRE_PARTIES && rows.length === 1 && (
+        <Moment image="client" titre="Ton premier client." cle="premier-client">
+          Ce que ce client te rapporte se compte ici.
+        </Moment>
+      )}
       {FACTURATION && <FinDuMois today={today} />}
       <div className={`cl-ttl rise${QUATRE_PARTIES ? " da-cache-titre" : ""}`}>
         <p className="k">Tes clients</p>

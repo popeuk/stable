@@ -1,0 +1,105 @@
+/*
+ * Le chemin (30 novembre 2026, choix de Samuel) : un paysage de papier
+ * traverse l'app (components/da/voyage.tsx), les grandes scènes sont gardées
+ * pour les moments (components/da/moment.tsx). Tout est sous
+ * html[data-voyage], posé avec les cinq onglets : la production d'avant ne
+ * change pas. Mêmes couleurs, mêmes arrondis (12 et 10), même typo ; les
+ * champs ne sont pas touchés.
+ */
+html[data-voyage] {
+  .carnet { --da-ombre-carte: 0 1px 1px color-mix(in srgb, var(--vert-deep) 5%, transparent), 0 10px 26px -14px color-mix(in srgb, var(--vert-deep) 24%, transparent); }
+  /* Le papier prend la main : plus de filets, une ombre verte et douce sous chaque feuille. */
+  .carnet :is(.q5-carte, .da-carte, .card, .ce-case, .tl-carte, .cn-card) { box-shadow: var(--da-ombre-carte); }
+  .carnet .q5-carte { padding: 18px; }
+  .carnet .pr-hello h1 { font-size: 34px; }
+  .carnet .oe { box-shadow: 0 18px 34px -22px color-mix(in srgb, var(--ink) 80%, transparent); }
+  .carnet .da-onglets { background: color-mix(in srgb, var(--vert) 7%, var(--paper)); }
+  .carnet .da-onglets button { transition: background .28s var(--da-ease), box-shadow .28s var(--da-ease); }
+  .carnet .da-onglets button[aria-selected="true"] { box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--vert-deep) 40%, transparent); color: var(--vert-deep); }
+  .carnet .da-chiffres > :not(.chaud) { background: color-mix(in srgb, #fff 11%, transparent); }
+  .carnet .da-tete { padding-bottom: 0; }
+  .carnet .da-tete-h > div:only-child p { max-width: 290px; text-wrap: balance; }
+  .carnet .da-tete > :not(.voy-cadre) { z-index: 2; }
+  .carnet .tb a svg { transition: transform .35s var(--da-ease); }
+  .carnet .tb a[aria-current="page"] svg { transform: translateY(-2px) scale(1.08); }
+}
+
+/* ---- Le paysage ---- */
+.voy-cadre { position: relative; overflow: hidden; height: 166px; margin: -38px calc(var(--gut) * -1) 0; pointer-events: none; }
+.carnet .da-tete > .voy-cadre { z-index: 0; }
+.voy-pays { position: absolute; left: 0; bottom: 0; height: 100%; aspect-ratio: 4 / 1; }
+.voy-pays img { position: absolute; display: block; max-width: none; }
+.voy-pays .voy-fond { inset: 0; width: 100%; height: 100%; }
+.voy-cheval, .voy-elle { width: auto; transform-origin: 50% 100%; }
+.voy-elle { height: 27%; filter: drop-shadow(0 3px 3px rgb(11 51 37 / .35)); }
+html[data-moment="nuit"] .voy-elle { filter: brightness(.62) saturate(.85) drop-shadow(0 3px 3px rgb(11 51 37 / .5)); }
+.voy-astre { position: absolute; right: 12%; top: 4px; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, #E9C46A 34%, transparent), transparent); }
+html[data-moment="nuit"] .voy-astre { background: radial-gradient(closest-side, color-mix(in srgb, #fff 16%, transparent), transparent); }
+.voy-bord { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 22px; display: block; filter: drop-shadow(0 -2px 3px rgb(11 51 37 / .22)); }
+.voy-bord path { fill: var(--paper); }
+/* Sous le paysage, des chiffres : la colline du devant devient le vert de l'en-tête, qui finit en papier découpé. */
+.da-tete:has(.voy-suite) > .voy-cadre { margin-bottom: -16px; }
+.da-tete:has(.voy-suite) .voy-cadre::after { content: ""; position: absolute; inset: auto 0 0; height: 26%; background: linear-gradient(transparent, var(--vert-deep) 92%); }
+.da-tete:has(.voy-suite) .voy-bord { display: none; }
+html[data-voyage] .carnet .da-tete > .voy-suite { position: relative; padding-bottom: 32px; }
+html[data-voyage] .carnet .da-tete > .voy-suite > .da-chiffres:first-child { margin-top: 0; }
+.voy-fin { display: none; }
+html[data-voyage] .carnet .voy-fin { display: block; position: absolute; z-index: 1; left: 0; right: 0; bottom: -1px; height: 20px; background: no-repeat bottom / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 30' preserveAspectRatio='none'%3E%3Cpath fill='%23FCFBF9' d='M0 14C60 2 120 4 190 14S330 26 390 8V30H0Z'/%3E%3C/svg%3E"); }
+html[data-voyage] .carnet .voy-suite .voy-fin { left: calc(var(--gut) * -1); right: calc(var(--gut) * -1); }
+html[data-voyage] .carnet .da-fh { padding-bottom: 38px; }
+
+/* ---- Le seuil de l'Accueil : le matin sur le papier, le vert la nuit ---- */
+html[data-voyage] { --voy-ciel: #FDF5E6; }
+html[data-voyage][data-moment="nuit"] { --voy-ciel: var(--vert-deep, #0B3325); }
+.voy-seuil { position: relative; margin-top: -1px; overflow: hidden; background: linear-gradient(#FDF5E6, color-mix(in srgb, #E9C46A 30%, #FDF5E6)); }
+.voy-seuil .pr-hello { position: relative; z-index: 2; padding-bottom: 4px; }
+.voy-seuil .voy-cadre { height: 210px; margin: -18px 0 0; }
+html[data-moment="nuit"] .voy-seuil { background: linear-gradient(var(--vert-deep), color-mix(in srgb, var(--vert) 85%, var(--ink))); }
+html[data-moment="nuit"] .carnet .voy-seuil :is(h1, p) { color: #fff; }
+html[data-voyage] .carnet:has(.voy-seuil) .hd.hd2 { background: #FDF5E6; border-bottom: 0; box-shadow: none; }
+html[data-voyage] .carnet:has(.voy-seuil) .hd.hd2:is(*)::before, html[data-voyage] .carnet:has(.voy-seuil) .hd.hd2:is(*)::after { background: #FDF5E6; }
+html[data-voyage][data-moment="nuit"] .carnet:has(.voy-seuil) .hd.hd2, html[data-voyage][data-moment="nuit"] .carnet:has(.voy-seuil) .hd.hd2:is(*)::before, html[data-voyage][data-moment="nuit"] .carnet:has(.voy-seuil) .hd.hd2:is(*)::after { background: var(--vert-deep); }
+html[data-moment="nuit"] .carnet:has(.voy-seuil) .hd.hd2 .wm { color: #fff; }
+html[data-voyage][data-moment="nuit"] .carnet:has(.voy-seuil) .hd.hd2 .hd2-gear { background: color-mix(in srgb, #fff 10%, transparent); box-shadow: none; color: #fff; }
+.voy-mot { margin: 30px var(--gut) 0; text-align: center; }
+.carnet .voy-mot .da-mot { text-wrap: balance; }
+
+/* ---- Les moments ---- */
+.voy-moment { position: relative; margin: 16px var(--gut) 0; border-radius: 12px; overflow: hidden; background: #0B3325; color: #fff; animation: cn-rise .8s cubic-bezier(.22, 1, .36, 1) backwards; }
+.voy-moment-t { position: relative; z-index: 1; padding: 20px 56px 0 18px; }
+.carnet .voy-moment h2 { margin: 0; font-size: 28px; font-weight: 780; letter-spacing: -.035em; font-variation-settings: "wdth" 86; line-height: 1; color: #fff; text-wrap: balance; }
+.carnet .voy-moment p { margin: 8px 0 0; font-size: 16px; line-height: 1.4; color: var(--on-vert); }
+.carnet .voy-moment-l { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; padding: 0 16px; border-radius: var(--ctl-r); background: var(--rose); color: var(--vert-deep); font-size: 15px; font-weight: 720; text-decoration: none; }
+.voy-moment-l svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.voy-moment-x { position: absolute; z-index: 2; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; border-radius: var(--ctl-r); display: grid; place-items: center; background: none; color: #fff; cursor: pointer; }
+.voy-moment-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.voy-moment > img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 5; object-fit: cover; margin-top: -26px; -webkit-mask: linear-gradient(transparent, #000 34%); mask: linear-gradient(transparent, #000 34%); }
+
+/* ---- Le bas du Suivi et de l'Analyse ---- */
+html[data-voyage] .carnet .bm-chapitre { margin: 22px 2px -2px; font-size: 26px; font-weight: 780; letter-spacing: -.035em; font-variation-settings: "wdth" 86; line-height: 1; color: var(--vert-deep); }
+.carnet .bm-suite { width: 100%; min-height: 44px; margin-top: 12px; border: 0; border-radius: var(--ctl-r); background: color-mix(in srgb, var(--vert) 7%, var(--paper)); font: inherit; font-size: 14.5px; font-weight: 700; color: var(--vert); cursor: pointer; }
+html[data-voyage] .carnet .bm-cheval { background: var(--paper); box-shadow: var(--da-ombre-carte); }
+.carnet details.au-groupe { display: block; }
+.carnet details.au-groupe > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; list-style: none; }
+.carnet details.au-groupe > summary::-webkit-details-marker { display: none; }
+.carnet details.au-groupe > summary h3 { margin: 0; font-size: 16px; }
+.carnet details.au-groupe > summary svg { width: 18px; height: 18px; fill: none; stroke: var(--ink3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s cubic-bezier(.22, 1, .36, 1); }
+.carnet details.au-groupe[open] > summary svg { transform: rotate(90deg); }
+.carnet details.au-groupe > div { display: grid; gap: 8px; padding-bottom: 6px; }
+
+/* ---- Le portrait qui grandit jusqu'à la fiche ---- */
+html[data-voyage] .carnet .da-fh-visuel { view-transition-name: portrait; }
+::view-transition-group(portrait) { animation-duration: .42s; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .24s; }
+
+@media (prefers-reduced-motion: reduce) { .voy-moment { animation: none; } html[data-voyage] .carnet .tb a svg { transition: none; } }
+/* Sur ordinateur, les en-têtes sont des cartes : le paysage s'élargit, le bord papier s'en va. */
+@media (min-width: 1024px) {
+  .voy-cadre, .voy-seuil .voy-cadre { height: 230px; }
+  .voy-pays { height: auto; width: max(100%, 960px); }
+  .voy-seuil { border-radius: 12px; margin-bottom: 16px; }
+  html[data-voyage] .carnet .voy-fin { display: none; }
+  html[data-voyage] .carnet .da-tete > .voy-suite { padding-bottom: 20px; }
+  .voy-bord { display: none; }
+  .voy-moment { max-width: 620px; }
+}

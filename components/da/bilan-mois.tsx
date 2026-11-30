@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Face, eur } from "@/components/carnet/ui";
 import { useDataStore } from "@/stores/data-store";
 import { usePeriodStore } from "@/stores/period-store";
@@ -30,6 +30,8 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
   const ceMois = samePeriod(active, currentPeriod());
   const today = localToday();
   const prevu = useMemo(() => (ceMois ? plannedRest(data, today) : 0), [data, today, ceMois]);
+  const [tousClients, setTousClients] = useState(false);
+  const [tousChevaux, setTousChevaux] = useState(false);
   const b = useMemo(() => bilanDuMois(data, active, prevu), [data, active, prevu]);
   const nom = new Date(active.year, active.month - 1, 15).toLocaleDateString("fr-FR", { month: "long" });
 
@@ -46,6 +48,8 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
   const rentables = enPension.filter((c) => c.reste >= 0).length;
   const aCharge = b.chevaux.length - enPension.length;
   const maxCheval = Math.max(1, ...b.chevaux.map((c) => Math.max(c.rapporte, c.coute)));
+  // Ceux qui rapportent le plus et ceux qui coûtent : le reste se déplie.
+  const extremes = b.chevaux.length > 6 ? [...b.chevaux.slice(0, 2), ...b.chevaux.slice(-2)] : b.chevaux;
   const echelle = Math.max(1, b.finDeMois, b.reste);
 
   return (
@@ -113,6 +117,8 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
         </section>
       )}
 
+      <h2 className="bm-chapitre">D’où vient l’argent</h2>
+
       {/* 3. D'où vient l'argent */}
       {b.sources.length > 0 && (
         <section className="bm-carte" aria-label="D’où vient l’argent">
@@ -144,7 +150,7 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
         <section className="bm-carte" aria-label="Les clients">
           <h3 className="bm-phrase">{b.clients.length > 3 ? `Tes 3 meilleurs clients rapportent ${b.partTop3} % de ce que rapportent tous tes clients.` : `${b.clients.length} client${b.clients.length > 1 ? "s" : ""} ${enMois(periodKey(active))}.`}</h3>
           <ul className="bm-clients">
-            {b.clients.map((c, i) => (
+            {(tousClients ? b.clients : b.clients.slice(0, 5)).map((c, i) => (
               <li key={c.nom} className={i < 3 ? "top" : undefined}>
                 <Link href={adresseClient(c.nom)}>
                   <TeteClient nom={c.nom} />
@@ -162,6 +168,7 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
               </li>
             ))}
           </ul>
+          {b.clients.length > 5 && <Suite ouvert={tousClients} ouvrir={setTousClients} tous={`Voir les ${b.clients.length} clients`} />}
         </section>
       )}
 
@@ -174,7 +181,7 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
               : `${rentables} cheva${rentables > 1 ? "ux" : "l"} en pension sur ${enPension.length} rapporte${rentables > 1 ? "nt" : ""} plus qu’${rentables > 1 ? "ils ne coûtent" : "il ne coûte"}${aCharge ? ` ; ${aCharge} ${aCharge > 1 ? "sont" : "est"} à ta charge` : ""}.`}
           </h3>
           <div className="bm-chevaux">
-            {b.chevaux.map((c) => {
+            {(tousChevaux ? b.chevaux : extremes).map((c) => {
               const h = data.horses.find((x) => x.id === c.id);
               return (
                 <Link key={c.id} href={`/ticket?id=${c.id}`} className={`bm-cheval ${c.aTaCharge ? "charge" : c.reste >= 0 ? "pos" : "neg"}`}>
@@ -204,12 +211,23 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
               <i className="part" /> ce qu’il coûte
             </span>
           </div>
+          {b.chevaux.length > extremes.length && <Suite ouvert={tousChevaux} ouvrir={setTousChevaux} tous={`Voir les ${b.chevaux.length} chevaux`} />}
         </section>
       )}
 
+      <h2 className="bm-chapitre">La suite du mois</h2>
       <ObjectifsMois />
       {apres}
     </div>
+  );
+}
+
+/** Déplier ou replier une liste longue. */
+function Suite({ ouvert, ouvrir, tous }: { ouvert: boolean; ouvrir: (v: boolean) => void; tous: string }) {
+  return (
+    <button type="button" className="bm-suite" aria-expanded={ouvert} onClick={() => ouvrir(!ouvert)}>
+      {ouvert ? "Replier" : tous}
+    </button>
   );
 }
 

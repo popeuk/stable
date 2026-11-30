@@ -4,6 +4,7 @@ import { QUATRE_PARTIES } from "@/lib/fonctions";
 import { TeteVerte } from "@/components/da/tete-verte";
 
 import Link from "next/link";
+import { Moment } from "@/components/da/moment";
 import { useEffect, useState } from "react";
 import { ClientGate } from "@/components/ui/client-gate";
 import { Ic, Ill } from "@/components/carnet/ui";
@@ -132,6 +133,11 @@ function Demandes() {
         />
       ) : (
         <>
+          {QUATRE_PARTIES && demandes.length === 1 && (
+            <Moment image="demande" titre="Ta première demande." cle="premiere-demande">
+              Un cavalier t’a écrit. Réponds-lui ici.
+            </Moment>
+          )}
           <div className="dm-seg" role="tablist" aria-label="Demandes">
             <button
               type="button"

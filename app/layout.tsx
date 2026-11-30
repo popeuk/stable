@@ -24,6 +24,8 @@ import "./carnet/livret.css";
 import "./carnet/liens.css";
 // La DA de l'app du Clos, en dernier : elle l'emporte sur le carnet (27 novembre 2026).
 import "./da.css";
+import "./voyage.css";
+import { QUATRE_PARTIES } from "@/lib/fonctions";
 import { UnSeulOnglet } from "@/components/bs/un-seul-onglet";
 import { SuiviErreurs } from "@/components/bs/suivi-erreurs";
 
@@ -79,6 +81,8 @@ export default function RootLayout({
   return (
     <html
       lang="fr"
+      // Le chemin (components/da/voyage.tsx) vient avec les cinq onglets ; la production d’avant ne change pas.
+      data-voyage={QUATRE_PARTIES ? "oui" : undefined}
       className={`${bricolage.variable} ${plex.variable} antialiased`}
       // Le gros texte se pose sur <html> avant React (data-taille) : pas d'alerte au réveil.
       suppressHydrationWarning
