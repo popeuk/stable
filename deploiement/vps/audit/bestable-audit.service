@@ -8,6 +8,8 @@ EnvironmentFile=/etc/bestable-audit.env
 # Les clés (Anthropic, DataForSEO) : fichier root en 600, lu par systemd seulement.
 EnvironmentFile=-/etc/bestable-audit.secrets
 ExecStart=/opt/bestable-audit/venv/bin/python -I /opt/bestable-audit/bestable-audit.py
+# Même utilisateur jetable pour le service et la relance : ils partagent la base.
+User=bestable-audit
 DynamicUser=yes
 StateDirectory=bestable-audit
 Restart=on-failure

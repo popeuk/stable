@@ -21,6 +21,10 @@ FICHES = {
     3968: {"id": 3968, "title": "Écuries du Clos de la Motte", "commune": "Huillé-Lézigné", "code_postal": "49430", "departement": "49",
            "site": "https://closdelamotte.com", "telephone": "06 00 00 00 00", "url": "https://bestable.fr/directory/clos/"},
 }
+PAGE_FICHE = """<ul class="pc-bref-l">
+<li class="pc-bref-i"><svg></svg><span><span class="pc-bref-f">Pension dès 390 € par mois</span><span class="pc-bref-d">Prix médian des 8 pensions à moins de 20 km qui affichent le leur : 275 €</span></span></li>
+<li class="pc-bref-i is-rare"><span><span class="pc-bref-f">Écurie active</span><span class="pc-bref-d">Aucun des 8 lieux voisins renseignés à moins de 15 km n&#039;en propose</span></span></li>
+<li class="pc-bref-i"><span><span class="pc-bref-f">7 installations</span></span></li></ul>"""
 JETONS = {"jeton-clos": 3968}
 
 
@@ -89,7 +93,7 @@ class FauxClaude:
 
     @staticmethod
     def res(i):
-        return {"id": i, "points": "2" if i.startswith("t-") else "a_verifier", "constat": f"Vu pour {i}.", "vu": [{"ou": "Ton site", "valeur": "ok", "mauvais": False}], "geste_titre": "", "geste_qui": "", "geste_effort": "", "sources": ["https://closdelamotte.com"]}
+        return {"texte_pret": "", "id": i, "points": "2" if i.startswith("t-") else "a_verifier", "constat": f"Vu pour {i}.", "vu": [{"ou": "Ton site", "valeur": "ok", "mauvais": False}], "geste_titre": "", "geste_qui": "", "geste_effort": "", "sources": ["https://closdelamotte.com"]}
 
 
 def fausse_dataforseo(chemin, taches):
@@ -120,7 +124,7 @@ class Essais(unittest.TestCase):
         base = os.path.join(self.tmp, f"a{time.time_ns()}.db")
         self.m = charger(f"http://127.0.0.1:{self.api.server_port}", base)
         self.claude = FauxClaude(self.m.IDS)
-        self.m.FAUX.update({"claude": self.claude, "dataforseo": fausse_dataforseo})
+        self.m.FAUX.update({"claude": self.claude, "dataforseo": fausse_dataforseo, "site": lambda url: PAGE_FICHE})
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0), self.m.Gestion)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
 
@@ -211,6 +215,95 @@ class Essais(unittest.TestCase):
         ok, err = self.m.verifier({"resume": "x", "resultats": [{"id": "z-faux", "points": "2", "constat": "x"}]})
         self.assertIsNone(ok)
         self.assertIn("mal formé", err)
+
+    def test_la_base_est_refermee_apres_usage(self):
+        with self.m.base() as c:
+            c.execute("SELECT 1")
+        with self.assertRaises(self.m.sqlite3.ProgrammingError):
+            c.execute("SELECT 1")
+
+    def releve_avec(self, items):
+        def faux(chemin, taches):
+            if chemin.startswith("business_data"):
+                return fausse_dataforseo(chemin, taches)
+            return {"tasks": [{"result": [{"items": items}]}]}
+        self.m.FAUX["dataforseo"] = faux
+        return self.m.releve(self.m.cible_de(FICHES[3968]))["recherche"]
+
+    def test_un_lien_de_redirection_google_est_lu_par_son_fil_d_ariane(self):
+        goto = "https://google.com/goto?url=CAES"
+        r = self.releve_avec([
+            {"type": "organic", "rank_group": 1, "url": goto, "domain": "google.com", "title": "Mappy", "breadcrumb": "https://fr.mappy.com › poi"},
+            {"type": "organic", "rank_group": 3, "url": goto, "domain": "google.com", "title": "Le Clos", "breadcrumb": "https://www.closdelamotte.com › pension"},
+        ])
+        self.assertEqual(r["place_du_site"], 3)
+        self.assertEqual([x["domaine"] for x in r["dix_premiers"]], ["fr.mappy.com", "closdelamotte.com"])
+        self.assertNotIn("place_non_mesuree", r)
+
+    def test_un_resultat_illisible_ne_fait_pas_dire_absent(self):
+        r = self.releve_avec([{"type": "organic", "rank_group": 1, "url": "https://google.com/goto?url=CAES", "title": "x", "breadcrumb": "Mappy"}])
+        self.assertIsNone(r["place_du_site"])
+        self.assertIn("place_non_mesuree", r)
+        self.assertEqual(r["dix_premiers"][0]["domaine"], "")
+
+    def test_un_resultat_illisible_devant_ne_cache_pas_la_place_trouvee(self):
+        r = self.releve_avec([
+            {"type": "organic", "rank_group": 1, "url": "https://google.com/goto?url=CAES", "title": "x"},
+            {"type": "organic", "rank_group": 2, "url": "https://closdelamotte.com/", "title": "Le Clos"},
+        ])
+        self.assertEqual(r["place_du_site"], 2)
+        self.assertNotIn("place_non_mesuree", r)
+
+    def test_aucun_resultat_classique_n_est_pas_une_absence(self):
+        r = self.releve_avec([])
+        self.assertIn("place_non_mesuree", r)
+
+    def test_la_carte_google_et_ses_places(self):
+        carte = "https://www.google.com/searchviewer/10?svid=x"
+        r = self.releve_avec([
+            {"type": "local_pack", "rank_group": 1, "url": carte, "title": "Les écuries d'Elwing"},
+            {"type": "local_pack", "rank_group": 2, "url": carte, "title": "Ecuries du Clos de la Motte"},
+            # Un carrousel d'annuaire rangé par DataForSEO avec la carte : pas une place.
+            {"type": "local_pack", "rank_group": 3, "url": "https://google.com/goto?url=CAES", "title": "Écuries d'ailleurs"},
+        ])
+        self.assertEqual(r["carte_google"], {"place": 2, "fiches": ["Les écuries d'Elwing", "Ecuries du Clos de la Motte"]})
+        r = self.releve_avec([])
+        self.assertEqual(r["carte_google"], {"place": None, "fiches": []})
+
+    def test_les_voisins_se_lisent_sur_la_fiche_publique(self):
+        vues = []
+        self.m.FAUX["site"] = lambda url: vues.append(url) or PAGE_FICHE
+        v = self.m.voisinage("https://preprod.example/directory/clos/")
+        self.assertEqual(vues, ["https://bestable.fr/directory/clos/"])
+        self.assertEqual(v["prix"], {"mediane": 275, "voisins": 8, "km": 20, "le_tien": 390})
+        self.assertEqual(v["seuls"], [{"fait": "Écurie active", "voisins": 8, "km": 15}])
+        self.assertIsNone(self.m.lire_voisinage("<p>rien</p>", "x"))
+        self.assertIsNone(self.m.voisinage("https://ailleurs.example/autre/"))
+
+    def test_la_grande_ville_proche(self):
+        self.assertEqual(self.m.grande_ville([47.6386, -0.2812], "Huillé-Lézigné"), {"nom": "Angers", "km": 27})
+        self.assertEqual(self.m.grande_ville([47.46, -2.0], "Sainte-Anne-sur-Brivet")["nom"], "Nantes")
+        self.assertIsNone(self.m.grande_ville([44.56, 6.08], "Gap"))
+        self.assertIsNone(self.m.grande_ville(None, "Gap"))
+
+    def test_le_releve_mesure_aussi_la_ville(self):
+        f = {**FICHES[3968], "position": {"lat": 47.6386, "lng": -0.2812}}
+        r = self.m.releve(self.m.cible_de(f))
+        self.assertEqual(r["recherche_ville"]["mots"], "pension cheval Angers")
+        self.assertEqual(r["recherche_ville"]["km"], 27)
+        self.assertEqual(r["voisinage"]["prix"]["mediane"], 275)
+
+    def test_un_desaccord_a_deux_valeurs_ou_une_annonce_ancienne(self):
+        v = lambda x, u="https://a.fr": {"valeur": x, "ou": "a", "url": u}  # noqa: E731
+        d = self.m.propres([
+            {"sujet": "Pension travail", "question": "Combien ?", "valeurs": [v("490 €"), v("690 €", "javascript:alert(1)")]},
+            {"sujet": "Nom", "question": "Lequel ?", "valeurs": [v("Écurie du Clos"), v("ecurie du clos")]},
+            {"sujet": "Annonce ancienne", "question": "Encore bonne ?", "valeurs": [v("17 mai 2023")]},
+            {"sujet": "x"}, "y",
+        ])
+        self.assertEqual([x["sujet"] for x in d], ["Pension travail", "Annonce ancienne"])
+        self.assertEqual(d[0]["valeurs"][1]["url"], "")
+        self.assertEqual(self.m.propres(None), [])
 
 
 if __name__ == "__main__":

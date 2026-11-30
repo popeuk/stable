@@ -9,7 +9,8 @@ de la même grille (grille.json, gardée identique à l'app par un essai) :
 
   1. DataForSEO, pour les chiffres sûrs : la fiche Google de l'écurie (note,
      nombre d'avis, catégorie, site, horaires) et sa place sur « pension
-     cheval » suivi de sa commune ;
+     cheval » suivi de sa commune, puis de la grande ville proche ; et la
+     fiche publique bestable.fr, pour ce que les voisins proposent ;
   2. Claude (Anthropic), avec la recherche web et la lecture de pages, qui
      regarde l'écurie comme un cavalier (site, Facebook, Instagram, annonces,
      annuaires), applique la grille et rend son résultat par un outil strict.
@@ -26,6 +27,7 @@ API (sur BS_AUDIT_DOMAINE) :
 
 Réglages (variables d'environnement, fichier /etc/bestable-audit.env) :
   BS_AUDIT_API       API du site (ex. https://bestable.fr/wp-json/bestable/v1)
+  BS_AUDIT_SITE      site public où lire la fiche et ses voisins (défaut https://bestable.fr)
   BS_AUDIT_ORIGINES  origines de l'app autorisées, séparées par des virgules
   BS_AUDIT_BASE      fichier SQLite (défaut /var/lib/bestable-audit/audit.db)
   BS_AUDIT_PORT      port local (défaut 8802)
@@ -39,20 +41,26 @@ from __future__ import annotations
 
 import base64
 import calendar
+import html
 import json
+import math
 import os
+import re
 import sqlite3
 import sys
 import threading
 import time
 import traceback
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from contextlib import contextmanager
 from pathlib import Path
 
+SITE = os.environ.get("BS_AUDIT_SITE", "https://bestable.fr").rstrip("/")
 API = os.environ.get("BS_AUDIT_API", "https://bestable.fr/wp-json/bestable/v1").rstrip("/")
 ORIGINES = {o.strip().rstrip("/") for o in os.environ.get("BS_AUDIT_ORIGINES", "").split(",") if o.strip()}
 BASE = os.environ.get("BS_AUDIT_BASE", "/var/lib/bestable-audit/audit.db")
@@ -66,6 +74,7 @@ CRITERES = [c for c in GRILLE_JSON["grille"] if c["volet"] != "vivre" and c["id"
 IDS = [c["id"] for c in CRITERES]
 
 MODELE = "claude-opus-5-5"
+VILLES = json.loads(Path(__file__).with_name("villes.json").read_text(encoding="utf-8"))
 TOURS_MAX = 16
 # Pour les essais : un faux client Anthropic et une fausse DataForSEO peuvent être posés ici.
 FAUX: dict = {}
@@ -75,28 +84,34 @@ FAUX: dict = {}
 _verrou = threading.Lock()
 
 
-def base() -> sqlite3.Connection:
+@contextmanager
+def base():
+    """La base, refermée à la sortie : « with » sur une connexion sqlite3 valide mais ne ferme pas (Python 3.14 garde le fichier ouvert)."""
     Path(BASE).parent.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(BASE, timeout=10)
-    c.row_factory = sqlite3.Row
-    c.execute(
-        """CREATE TABLE IF NOT EXISTS audits (
-            id TEXT PRIMARY KEY,
-            fiche INTEGER NOT NULL,
-            statut TEXT NOT NULL,          -- en_cours, pret, erreur
-            cree TEXT NOT NULL,
-            termine TEXT,
-            cible TEXT NOT NULL,           -- ce qu'on a cherché (nom, commune, site)
-            etapes TEXT NOT NULL DEFAULT '[]',
-            mesures TEXT,                  -- le relevé DataForSEO
-            resultat TEXT,                 -- le rendu de Claude, dans la forme de la grille
-            usage TEXT,
-            erreur TEXT,
-            origine TEXT NOT NULL DEFAULT 'gerant'   -- gerant ou mensuel
-        )"""
-    )
-    c.execute("CREATE INDEX IF NOT EXISTS audits_fiche ON audits (fiche, cree)")
-    return c
+    try:
+        c.row_factory = sqlite3.Row
+        c.execute(
+            """CREATE TABLE IF NOT EXISTS audits (
+                id TEXT PRIMARY KEY,
+                fiche INTEGER NOT NULL,
+                statut TEXT NOT NULL,          -- en_cours, pret, erreur
+                cree TEXT NOT NULL,
+                termine TEXT,
+                cible TEXT NOT NULL,           -- ce qu'on a cherché (nom, commune, site)
+                etapes TEXT NOT NULL DEFAULT '[]',
+                mesures TEXT,                  -- le relevé DataForSEO
+                resultat TEXT,                 -- le rendu de Claude, dans la forme de la grille
+                usage TEXT,
+                erreur TEXT,
+                origine TEXT NOT NULL DEFAULT 'gerant'   -- gerant ou mensuel
+            )"""
+        )
+        c.execute("CREATE INDEX IF NOT EXISTS audits_fiche ON audits (fiche, cree)")
+        with c:
+            yield c
+    finally:
+        c.close()
 
 
 def maintenant() -> str:
@@ -140,6 +155,15 @@ def fiche_publique(fid: int):
     return f if isinstance(f, dict) and f.get("id") else None
 
 
+def position_de(p) -> list | None:
+    """[latitude, longitude], ou None si la fiche n'en a pas de plausible."""
+    try:
+        la, lo = float(p["lat"]), float(p["lng"])
+    except (TypeError, KeyError, ValueError):
+        return None
+    return [la, lo] if 41 < la < 52 and -6 < lo < 10 else None
+
+
 def cible_de(f: dict) -> dict:
     """Ce qu'on cherche sur internet : tout vient de la fiche, rien de l'app."""
     return {
@@ -151,6 +175,7 @@ def cible_de(f: dict) -> dict:
         "site": (f.get("site") or "").strip(),
         "telephone": (f.get("telephone") or "").strip(),
         "fiche_url": (f.get("url") or "").strip(),
+        "position": position_de(f.get("position")),
     }
 
 
@@ -186,9 +211,109 @@ def domaine(url: str) -> str:
     return h.lower().removeprefix("www.")
 
 
+def domaine_resultat(x: dict) -> str:
+    """Le domaine d'un résultat Google. Google rend parfois un lien de redirection (google.com/goto, /url) : le vrai domaine est alors dans le fil d'Ariane. Vide si on ne sait pas le lire."""
+    d = domaine(x.get("url") or "")
+    if d and not (d.startswith("google.") and urllib.parse.urlparse(x.get("url") or "").path in ("/goto", "/url")):
+        return d
+    debut = (x.get("breadcrumb") or "").split("›")[0].strip()
+    fil = domaine(debut) if debut and " " not in debut else ""
+    return fil if "." in fil else ""
+
+
+def simple(nom: str) -> str:
+    """Un nom sans accents, majuscules ni ponctuation, pour comparer deux écritures."""
+    n = unicodedata.normalize("NFD", (nom or "").casefold().replace("œ", "oe"))
+    return "".join(ch for ch in n if ch.isalnum())
+
+
+def km(a: list, b: list) -> float:
+    """Distance à vol d'oiseau."""
+    p = math.pi / 180
+    h = 0.5 - math.cos((b[0] - a[0]) * p) / 2 + math.cos(a[0] * p) * math.cos(b[0] * p) * (1 - math.cos((b[1] - a[1]) * p)) / 2
+    return 12742 * math.asin(math.sqrt(h))
+
+
+def grande_ville(position: list | None, commune: str) -> dict | None:
+    """La ville que tape un cavalier du coin : la plus grosse à portée (habitants divisés par la distance au carré, 60 km au plus). Rien si l'écurie y est déjà."""
+    if not position:
+        return None
+    choix = []
+    for nom, hab, la, lo in VILLES:
+        d = km(position, [la, lo])
+        if d <= 60:
+            choix.append((hab / max(d, 8) ** 2, nom, round(d)))
+    if not choix:
+        return None
+    _, nom, d = max(choix)
+    return None if simple(nom) == simple(commune) else {"nom": nom, "km": d}
+
+
+def recherche(lieu: str, site: str, noms: set) -> dict:
+    """La place du site et de la fiche Google sur « pension cheval <lieu> »."""
+    mots = f"pension cheval {lieu}"
+    tout = _items(dataforseo("serp/google/organic/live/advanced", [{"keyword": mots, "location_name": "France", "language_code": "fr", "depth": 20}]))
+    it = [x for x in tout if x.get("type") == "organic"]
+    mien = domaine(site) if site else ""
+    place = next((x.get("rank_group") for x in it if mien and domaine_resultat(x) == mien), None)
+    # La carte : les vraies fiches Google. Les liens de redirection sont un carrousel d'annuaire, pas des places.
+    carte = [x for x in tout if x.get("type") == "local_pack" and urllib.parse.urlparse(x.get("url") or "").path not in ("/goto", "/url")]
+    rang = next((n for n, x in enumerate(carte, 1) if simple(x.get("title") or "") in noms), None)
+    r = {
+        "mots": mots,
+        "place_du_site": place,
+        "dix_premiers": [{"place": x.get("rank_group"), "domaine": domaine_resultat(x), "titre": (x.get("title") or "")[:90]} for x in it[:10]],
+        "carte_google": {"place": rang, "fiches": [(x.get("title") or "")[:90] for x in carte]},
+    }
+    if mien and place is None and (not it or any(not domaine_resultat(x) for x in it)):
+        r["place_non_mesuree"] = "Aucun résultat lisible." if not it else "Des résultats n'ont pas pu être identifiés : le site est peut-être parmi eux."
+    return r
+
+
+def lire_page(url: str) -> str:
+    if "site" in FAUX:
+        return FAUX["site"](url)
+    req = urllib.request.Request(url, headers={"User-Agent": "bestable-audit/1", "Accept": "text/html"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return r.read(3_000_000).decode("utf-8", "replace")
+
+
+def voisinage(fiche_url: str) -> dict | None:
+    """Ce que la fiche publique bestable.fr dit des voisins (« En bref ») : ce qu'aucun ne propose, et leur prix médian."""
+    chemin = urllib.parse.urlparse(fiche_url).path
+    if not chemin.startswith("/directory/"):
+        return None
+    return lire_voisinage(lire_page(SITE + chemin), SITE + chemin)
+
+
+def lire_voisinage(page: str, url: str) -> dict | None:
+    texte = lambda t: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", t))).strip()  # noqa: E731
+    seuls, prix = [], None
+    for bloc in re.findall(r'<li class="pc-bref-i[^"]*">(.*?)</li>', page, re.S):
+        fait = re.search(r'class="pc-bref-f"[^>]*>(.*?)</span>', bloc, re.S)
+        det = re.search(r'class="pc-bref-d"[^>]*>(.*?)</span>', bloc, re.S)
+        if not fait or not det:
+            continue
+        f, d = texte(fait.group(1)), texte(det.group(1))
+        m = re.match(r"Aucun des (\d+) lieux voisins renseignés à moins de (\d+) km", d)
+        if m:
+            seuls.append({"fait": f, "voisins": int(m.group(1)), "km": int(m.group(2))})
+        m = re.match(r"Prix médian des (\d+) pensions à moins de (\d+) km qui affichent le leur : ([\d\s.,]+) €", d)
+        if m:
+            mien = re.search(r"(\d[\d\s]*) €", f)
+            prix = {"mediane": int(re.sub(r"\D", "", m.group(3))), "voisins": int(m.group(1)), "km": int(m.group(2)), "le_tien": int(re.sub(r"\D", "", mien.group(1))) if mien else None}
+    return {"seuls": seuls, "prix": prix, "url": url} if seuls or prix else None
+
+
 def releve(cible: dict) -> dict:
     """Les chiffres sûrs, avant Claude. Chaque mesure qui échoue est notée, jamais devinée."""
     out: dict = {"source": "DataForSEO", "date": maintenant()}
+    try:
+        v = voisinage(cible["fiche_url"])
+        if v:
+            out["voisinage"] = v
+    except Exception as e:  # noqa: BLE001
+        out["voisinage_erreur"] = str(e)[:200]
     if not (os.environ.get("DATAFORSEO_LOGIN") or "dataforseo" in FAUX):
         out["absent"] = "DataForSEO n'est pas configuré : Claude mesure seul."
         return out
@@ -215,20 +340,19 @@ def releve(cible: dict) -> dict:
             out["fiche_google"] = None
     except Exception as e:  # noqa: BLE001 - une mesure qui échoue ne bloque pas l'audit
         out["fiche_google_erreur"] = str(e)[:200]
-    # La place du site sur « pension cheval <commune> ».
+    # La place sur « pension cheval <commune> », puis la grande ville proche.
+    noms = {simple(cible["nom"]), simple((out.get("fiche_google") or {}).get("nom") or "")} - {""}
     if cible["commune"]:
-        recherche = f"pension cheval {cible['commune']}"
         try:
-            it = [x for x in _items(dataforseo("serp/google/organic/live/advanced", [{"keyword": recherche, "location_name": "France", "language_code": "fr", "depth": 20}])) if x.get("type") == "organic"]
-            mien = domaine(cible["site"]) if cible["site"] else ""
-            place = next((x.get("rank_group") for x in it if mien and domaine(x.get("url") or "") == mien), None)
-            out["recherche"] = {
-                "mots": recherche,
-                "place_du_site": place,
-                "dix_premiers": [{"place": x.get("rank_group"), "domaine": domaine(x.get("url") or ""), "titre": (x.get("title") or "")[:90]} for x in it[:10]],
-            }
+            out["recherche"] = recherche(cible["commune"], cible["site"], noms)
         except Exception as e:  # noqa: BLE001
             out["recherche_erreur"] = str(e)[:200]
+    ville = grande_ville(cible.get("position"), cible["commune"])
+    if ville:
+        try:
+            out["recherche_ville"] = {**recherche(ville["nom"], cible["site"], noms), "ville": ville["nom"], "km": ville["km"]}
+        except Exception as e:  # noqa: BLE001
+            out["recherche_ville_erreur"] = str(e)[:200]
     return out
 
 
@@ -256,7 +380,7 @@ Elle est la même pour toutes les écuries. Applique chaque règle exactement co
 {grille}
 
 # Les mesures déjà faites
-La demande contient un relevé DataForSEO (fiche Google, note et nombre d'avis, place du site sur « pension cheval » et la commune). Ces chiffres sont sûrs : sers-t'en pour les critères qu'ils couvrent, sans les contredire. S'il manque une mesure, cherche toi-même.
+La demande contient un relevé DataForSEO (fiche Google, note et nombre d'avis, place du site sur « pension cheval » et la commune, puis la grande ville proche dans « recherche_ville », et ce que bestable.fr sait des voisins dans « voisinage »). Ces chiffres sont sûrs : sers-t'en pour les critères qu'ils couvrent, sans les contredire. S'il manque une mesure, cherche toi-même, sans jamais donner un numéro de place sur Google que le relevé ne contient pas. Si « place_non_mesuree » est présent, la place du site n'est pas connue : ne dis pas qu'il est absent. « carte_google » est le bloc avec la carte, au-dessus des résultats : sa place ne compte pas dans la règle sur la place du site, mais cite-la dans « vu » quand l'écurie y est.
 
 # Règles de mesure
 - Ne note que ce que tu as vu. Un point ne se donne jamais par supposition.
@@ -272,6 +396,14 @@ Tu t'adresses à la gérante ou au gérant, en français, en le tutoyant. Phrase
 - vu : une à quatre lignes. « ou » est le site ou la page (« Ton site », « Fiche Google », « pension-chevaux.com »), « valeur » ce que tu y as vu, en quelques mots ; « mauvais » vaut true pour la ligne qui pose problème.
 - geste : seulement pour un critère à 0 ou 1 point. Un geste concret et faisable (« Retirer l'annonce de 2023 sur Chevalannonce »), qui le fait (« Toi », « Ton webmaster », « Texte proposé, tu le poses ») et l'effort (« 10 min », « 1 h »). Laisse les trois champs vides sinon.
 - sources : les adresses des pages où tu as vu la chose.
+- texte_pret : pour un critère à 0 ou 1 point dont le geste est d'écrire ou de corriger un texte, ce texte, prêt à coller tel quel sur la page (60 mots au plus), à la première personne de l'écurie, au ton de son site. N'y mets que ce que tu as lu sur ses propres pages ; ce que tu ne sais pas s'écrit [à compléter]. Laisse vide si le geste n'est pas un texte, ou si deux valeurs se contredisent.
+
+# Les désaccords
+desaccords : chaque information de l'écurie qui a deux valeurs différentes selon la page (prix d'une même formule, capacité, places libres, adresse, téléphone, nom), et chaque annonce de plus d'un an encore en ligne. Une entrée par information, la plus gênante pour un cavalier d'abord, six au plus.
+- sujet : l'information, en trois mots (« Pension travail »).
+- question : posée au gérant, pour qu'il touche la bonne réponse (« Ta pension travail commence à combien ? »).
+- valeurs : deux à quatre valeurs différentes, courtes (« 490 € »), chacune avec la page où tu l'as lue et son adresse. Une valeur lue sur plusieurs pages s'écrit une fois par page. Pour une annonce ancienne : une seule entrée, sujet « Annonce ancienne », question « Cette annonce du 17 mai 2023 est-elle encore bonne ? », et une seule valeur, sa date.
+- N'y mets pas deux formules différentes, ni une différence de majuscules ou d'abréviation. Liste vide si tout est d'accord.
 
 # Pour finir
 Quand tu as mesuré tous les critères, appelle une seule fois l'outil rendre_audit avec les {len(CRITERES)} critères dans l'ordre de la grille, et une phrase de résumé qui commence par ce qui marche."""
@@ -322,13 +454,35 @@ OUTIL_RENDU = {
                         "geste_qui": {"type": "string"},
                         "geste_effort": {"type": "string"},
                         "sources": {"type": "array", "items": {"type": "string"}},
+                        "texte_pret": {"type": "string"},
                     },
-                    "required": ["id", "points", "constat", "vu", "geste_titre", "geste_qui", "geste_effort", "sources"],
+                    "required": ["id", "points", "constat", "vu", "geste_titre", "geste_qui", "geste_effort", "sources", "texte_pret"],
+                    "additionalProperties": False,
+                },
+            },
+            "desaccords": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "sujet": {"type": "string"},
+                        "question": {"type": "string"},
+                        "valeurs": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {"valeur": {"type": "string"}, "ou": {"type": "string"}, "url": {"type": "string"}},
+                                "required": ["valeur", "ou", "url"],
+                                "additionalProperties": False,
+                            },
+                        },
+                    },
+                    "required": ["sujet", "question", "valeurs"],
                     "additionalProperties": False,
                 },
             },
         },
-        "required": ["resume", "resultats"],
+        "required": ["resume", "resultats", "desaccords"],
         "additionalProperties": False,
     },
 }
@@ -346,7 +500,21 @@ def verifier(entree) -> tuple[dict | None, str | None]:
     manquent = [i for i in IDS if i not in vus]
     if manquent:
         return None, f"Il manque ces critères : {', '.join(manquent)}. Rends l'audit complet."
-    return {"resume": entree["resume"], "resultats": [vus[i] for i in IDS]}, None
+    return {"resume": entree["resume"], "resultats": [vus[i] for i in IDS], "desaccords": propres(entree.get("desaccords"))}, None
+
+
+def propres(liste) -> list:
+    """Les désaccords qui en sont : deux valeurs différentes au moins, ou une annonce ancienne. Six au plus."""
+    out = []
+    for d in liste if isinstance(liste, list) else []:
+        if not isinstance(d, dict) or not isinstance(d.get("question"), str) or not isinstance(d.get("valeurs"), list):
+            continue
+        valeurs = [{"valeur": v["valeur"].strip(), "ou": str(v.get("ou") or "").strip(), "url": str(v.get("url") or "") if str(v.get("url") or "").startswith("https://") or str(v.get("url") or "").startswith("http://") else ""} for v in d["valeurs"] if isinstance(v, dict) and isinstance(v.get("valeur"), str) and v["valeur"].strip()]
+        sujet = str(d.get("sujet") or "").strip()
+        ancienne = simple(sujet).startswith("annonceancienne") and len(valeurs) == 1
+        if ancienne or len({simple(v["valeur"]) for v in valeurs}) >= 2:
+            out.append({"sujet": sujet, "question": d["question"].strip(), "valeurs": valeurs[:6]})
+    return out[:6]
 
 
 def client_claude():
@@ -583,7 +751,8 @@ class Gestion(BaseHTTPRequestHandler):
 def main():
     if "--mensuel" in sys.argv:
         return mensuel()
-    base().close()
+    with base():
+        pass
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Gestion)
     print(f"bestable-audit 1 sur 127.0.0.1:{PORT}, API {API}, Claude {'oui' if os.environ.get('ANTHROPIC_API_KEY') else 'NON'}, DataForSEO {'oui' if os.environ.get('DATAFORSEO_LOGIN') else 'non'}", flush=True)
     srv.serve_forever()

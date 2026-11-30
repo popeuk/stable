@@ -23,6 +23,29 @@ export interface ResultatEnLigne {
   geste_qui: string;
   geste_effort: string;
   sources: string[];
+  /** Le texte prêt à coller (depuis le 1er décembre 2026). */
+  texte_pret?: string;
+}
+/** Une information de l'écurie qui a deux valeurs selon la page. */
+export interface Desaccord {
+  sujet: string;
+  question: string;
+  valeurs: { valeur: string; ou: string; url: string }[];
+}
+export interface RechercheMesuree {
+  mots: string;
+  place_du_site: number | null;
+  place_non_mesuree?: string;
+  carte_google?: { place: number | null; fiches: string[] };
+  ville?: string;
+  km?: number;
+}
+/** Le relevé d'avant Claude : ce qui manque n'a pas été mesuré. */
+export interface Mesures {
+  fiche_google?: { note?: number | null; nombre_avis?: number | null } | null;
+  recherche?: RechercheMesuree;
+  recherche_ville?: RechercheMesuree;
+  voisinage?: { seuls: { fait: string; voisins: number; km: number }[]; prix: { mediane: number; voisins: number; km: number; le_tien: number | null } | null; url: string };
 }
 export interface AuditEnLigne {
   id: string;
@@ -30,7 +53,8 @@ export interface AuditEnLigne {
   cree: string;
   termine: string | null;
   etapes: string[];
-  resultat: { resume: string; resultats: ResultatEnLigne[]; modele?: string } | null;
+  mesures?: Mesures | null;
+  resultat: { resume: string; resultats: ResultatEnLigne[]; desaccords?: Desaccord[]; modele?: string } | null;
   erreur: string | null;
 }
 export interface EtatAudit {
@@ -51,6 +75,7 @@ export function enResultats(a: AuditEnLigne | null | undefined): Record<string, 
       geste: points != null && points < 2 && x.geste_titre.trim() ? { titre: x.geste_titre, qui: x.geste_qui || "Toi", effort: x.geste_effort || "" } : undefined,
       question: points == null ? "Pas pu le vérifier en ligne : à regarder toi-même." : undefined,
       sources: x.sources,
+      texte: x.texte_pret?.trim() || undefined,
     };
   }
   return out;

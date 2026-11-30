@@ -24,10 +24,10 @@ echo "1/6 Essais locaux du service"
 
 echo "2/6 Copie du service, de la grille et des réglages"
 $SSH 'sudo mkdir -p /opt/bestable-audit'
-rsync -e "ssh -i $K" --rsync-path="sudo rsync" bestable-audit.py grille.json requirements.txt "$H:/opt/bestable-audit/"
+rsync -e "ssh -i $K" --rsync-path="sudo rsync" bestable-audit.py grille.json villes.json requirements.txt "$H:/opt/bestable-audit/"
 rsync -e "ssh -i $K" --rsync-path="sudo rsync" bestable-audit.env "$H:/etc/bestable-audit.env"
 rsync -e "ssh -i $K" --rsync-path="sudo rsync" bestable-audit.service bestable-audit-mensuel.service bestable-audit-mensuel.timer "$H:/etc/systemd/system/"
-$SSH 'sudo chmod 644 /opt/bestable-audit/* /etc/bestable-audit.env'
+$SSH 'sudo chmod 644 /opt/bestable-audit/bestable-audit.py /opt/bestable-audit/grille.json /opt/bestable-audit/villes.json /opt/bestable-audit/requirements.txt /etc/bestable-audit.env'
 $SSH 'test -f /etc/bestable-audit.secrets || { printf "# Clés du service d audit. Ne jamais copier ce fichier ailleurs.\nANTHROPIC_API_KEY=\nDATAFORSEO_LOGIN=\nDATAFORSEO_PASSWORD=\n" | sudo tee /etc/bestable-audit.secrets >/dev/null; sudo chown root:root /etc/bestable-audit.secrets; sudo chmod 600 /etc/bestable-audit.secrets; echo "   /etc/bestable-audit.secrets créé, vide"; }'
 
 echo "3/6 Environnement Python (SDK Anthropic figé)"

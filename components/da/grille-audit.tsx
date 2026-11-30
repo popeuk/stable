@@ -338,7 +338,7 @@ export function AuditEnLigneCarte() {
         <>
           {d?.statut === "pret" && d.resultat?.resume && <p className="au-enligne-resume">{d.resultat.resume}</p>}
           {d?.statut === "erreur" && <p className="au-enligne-err">Le dernier audit n’a pas abouti : {d.erreur}</p>}
-          {!d && <p>Il lit ce qu’un cavalier trouve de toi : ta fiche Google et ses avis, ta place sur « pension cheval », tes annonces, ton site et tes réseaux. Les critères « à mesurer » se remplissent.</p>}
+          {!d && <p>On suit un cavalier qui cherche une pension près de chez toi : ce qu’il voit, ce qu’il compare, où il hésite. Tu repars avec trois leviers au plus, dans l’ordre. Compte 3 à 6 minutes.</p>}
           {!recent && (
             <button type="button" className="btn" onClick={() => void lancer()} disabled={etat === "charge"}>
               {d ? "Relancer l’audit en ligne" : "Lancer l’audit en ligne"}

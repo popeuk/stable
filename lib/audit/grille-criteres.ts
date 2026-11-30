@@ -34,6 +34,8 @@ export interface Resultat {
   geste?: Geste;
   question?: string; // pour un critère à mesurer : ce qu'on te demande
   sources?: string[]; // les pages lues par l’audit en ligne
+  /** Le texte prêt à coller, quand le geste est d'écrire. */
+  texte?: string;
 }
 
 export interface Volet {

@@ -1,0 +1,88 @@
+/* Le parcours de l'audit (components/da/audit-parcours.tsx) et sa carte dans Visibilité. Le cadre vient de programme.css. */
+.carnet .apa .pg-tete { background: var(--vert-deep); color: #fff; }
+.carnet .apa .pg-tete .pg-tb { background: color-mix(in srgb, #fff 14%, transparent); color: #fff; }
+.carnet .apa-vert { padding: 10px var(--gut) 22px; background: var(--vert-deep); color: #fff; }
+.carnet .apa-vert h1 { color: #fff; }
+.carnet .apa-vert p { margin: 8px 0 0; font-size: 16px; line-height: 1.4; color: var(--on-vert); }
+.carnet .apa-scene { display: block; width: 100%; height: clamp(150px, 27dvh, 240px); object-fit: cover; }
+.carnet .apa-pas { display: flex; gap: 5px; padding: 12px var(--gut) 0; }
+.carnet .apa-pas i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.carnet .apa-pas i.on { background: var(--vert); }
+.carnet .apa .apa-h { margin: 24px 0 8px; font-size: 18px; letter-spacing: -.02em; }
+.carnet .apa .apa-h:first-child { margin-top: 0; }
+.carnet .apa-sens { margin: 0; font-size: 16px; line-height: 1.45; text-wrap: pretty; }
+.carnet .apa-note { margin: 14px 0 0; font-size: 13.5px; line-height: 1.4; color: var(--ink3); text-wrap: pretty; }
+
+.carnet .apa-faits { list-style: none; margin: 14px 0 0; padding: 0; }
+.carnet .apa-h + .apa-faits { margin-top: 0; }
+.carnet .apa-faits li { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 15.5px; line-height: 1.35; }
+.carnet .apa-faits li:last-child { border-bottom: 0; }
+.carnet .apa-faits span { min-width: 0; color: var(--ink2); }
+.carnet .apa-faits b { flex: 0 1 auto; max-width: 62%; font-weight: 700; text-align: right; }
+.carnet .apa-faits .ko b { color: var(--out); }
+
+.carnet .apa-prix { list-style: none; display: grid; gap: 10px; margin: 16px 0 0; padding: 0; }
+.carnet .apa-h + .apa-prix { margin-top: 0; }
+.carnet .apa-prix li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; font-size: 14.5px; line-height: 1.3; }
+.carnet .apa-prix b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.carnet .apa-prix i { grid-column: 1 / -1; height: 16px; border-radius: 4px; background: color-mix(in srgb, var(--vert) 22%, var(--paper)); }
+.carnet .apa-prix .moi span { font-weight: 700; }
+.carnet .apa-prix .moi i { background: var(--vert); }
+
+.carnet .apa-s { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--out); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.carnet .apa-s.ok { stroke: var(--vert); }
+.carnet .apa-verdict { display: flex; gap: 10px; margin: 18px 0 0; padding: 14px; border-radius: var(--bloc-r); background: var(--mist); font-size: 16px; line-height: 1.4; font-weight: 600; }
+.carnet .apa-bilan { list-style: none; display: grid; gap: 16px; margin: 0; padding: 0; }
+.carnet .apa-bilan li { display: flex; gap: 10px; font-size: 15.5px; line-height: 1.4; }
+
+.carnet .apa-leviers { list-style: none; display: grid; gap: 10px; margin: 0; padding: 0; }
+.carnet .apa-leviers a { display: flex; align-items: center; gap: 12px; padding: 15px; border-radius: var(--bloc-r); background: var(--sheet); box-shadow: var(--da-ombre-carte, var(--shadow-card)); color: inherit; text-decoration: none; }
+.carnet .apa-leviers a > span { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.carnet .apa-leviers small { font-size: 13.5px; font-weight: 650; color: var(--vert); }
+.carnet .apa-leviers b { font-size: 18.5px; line-height: 1.18; font-weight: 760; letter-spacing: -.02em; text-wrap: balance; }
+.carnet .apa-leviers em { font-style: normal; font-size: 14.5px; line-height: 1.38; color: var(--ink2); }
+.carnet .apa-leviers .fait { background: var(--mist); box-shadow: none; }
+.carnet .apa-leviers .fait b { font-weight: 650; color: var(--ink2); }
+.carnet .apa :is(.apa-leviers, .apa-plus) svg:not(.apa-s) { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.carnet .apa-plus { margin-top: 14px; border-top: 1px solid var(--line); }
+.carnet .apa-plus summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; font-size: 15.5px; font-weight: 680; cursor: pointer; list-style: none; }
+.carnet .apa-plus summary::-webkit-details-marker { display: none; }
+.carnet .apa-plus[open] > summary svg { transform: rotate(90deg); }
+.carnet .apa-plus ul { list-style: none; margin: 0; padding: 0; }
+.carnet .apa-plus li a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-size: 15.5px; color: inherit; text-decoration: none; }
+.carnet .apa-bouge { display: grid; gap: 8px; margin-bottom: 16px; font-size: 15px; line-height: 1.35; }
+.carnet .apa-bouge p { display: flex; gap: 10px; margin: 0; }
+
+.carnet .apa-geste { display: grid; gap: 4px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.carnet .apa-geste > b { font-size: 16px; line-height: 1.3; font-weight: 720; }
+.carnet .apa-geste > small { font-size: 14px; color: var(--ink2); }
+.carnet .apa-geste > a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14.5px; font-weight: 650; color: var(--vert); overflow-wrap: anywhere; }
+.carnet .apa-texte { margin-top: 8px; padding: 13px 14px 4px; border-radius: var(--bloc-r); background: var(--cream); }
+.carnet .apa-texte p { margin: 0; font-size: 15px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.carnet .apa-texte button { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 700; color: var(--vert); cursor: pointer; }
+
+.carnet .apa-q { margin: 0 0 22px; padding: 0; border: 0; min-width: 0; }
+.carnet .apa-q legend { padding: 0; margin-bottom: 9px; font-size: 16.5px; line-height: 1.3; font-weight: 720; }
+.carnet .apa-q > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.carnet .apa-q > div button { display: grid; align-content: start; gap: 2px; min-height: 66px; padding: 10px 12px; border: 0; border-radius: var(--ctl-r); background: var(--sheet); box-shadow: inset 0 0 0 1px var(--line); font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.carnet .apa-q > div button[aria-pressed="true"] { background: color-mix(in srgb, var(--vert) 7%, var(--sheet)); box-shadow: inset 0 0 0 2.5px var(--vert); }
+.carnet .apa-q b { font-size: 18px; line-height: 1.15; font-weight: 750; overflow-wrap: anywhere; }
+.carnet .apa-q small { font-size: 13px; line-height: 1.3; color: var(--ink2); overflow-wrap: anywhere; }
+.carnet .apa-autre { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-size: 14.5px; font-weight: 650; color: var(--vert); cursor: pointer; }
+.carnet .apa-q .field { margin-top: 8px; }
+
+/* Dans Visibilité : la porte du parcours, et le détail rangé. */
+.carnet .apa-porte { overflow: hidden; margin-bottom: 16px; border-radius: var(--bloc-r); background: var(--sheet); box-shadow: var(--da-ombre-carte, var(--shadow-card)); }
+.carnet .apa-porte > img { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; }
+.carnet .apa-porte > div { padding: 16px; }
+.carnet .apa-porte h2 { margin: 0; font-size: 25px; font-weight: 780; letter-spacing: -.03em; line-height: 1.05; font-variation-settings: "wdth" 86; text-wrap: balance; }
+.carnet .apa-porte p { margin: 8px 0 14px; font-size: 15.5px; line-height: 1.42; color: var(--ink2); }
+.carnet .apa-porte ol { display: grid; gap: 8px; margin: 0 0 16px; padding: 0 0 0 20px; font-size: 15.5px; line-height: 1.35; font-weight: 650; }
+.carnet .apa-porte ol .fait { color: var(--ink3); font-weight: 500; }
+.carnet .apa-porte .pg-lien { min-height: 44px; }
+.carnet .apa-detail { margin-top: 4px; border-top: 1px solid var(--line); }
+.carnet .apa-detail > summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; font-size: 16px; font-weight: 700; cursor: pointer; list-style: none; }
+.carnet .apa-detail > summary::-webkit-details-marker { display: none; }
+.carnet .apa-detail > summary svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; transition: transform .2s var(--ease); }
+.carnet .apa-detail[open] > summary svg { transform: rotate(90deg); }
+.carnet .apa-detail .au-vue { margin-top: 8px; }

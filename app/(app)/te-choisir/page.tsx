@@ -5,7 +5,8 @@ import { Ic, Page } from "@/components/carnet/ui";
 import { ClientGate } from "@/components/ui/client-gate";
 import { Redirect } from "@/components/bs/redirect";
 import { usePresence } from "@/components/bs/presence";
-import { AuditEnLigneCarte, Gestes, VoletDetail, VueEnsemble, useGrille } from "@/components/da/grille-audit";
+import { AuditPorte } from "@/components/da/audit-porte";
+import { VoletDetail, VueEnsemble, useGrille } from "@/components/da/grille-audit";
 import { aRepondu } from "@/lib/account/demandes";
 import { QUATRE_PARTIES } from "@/lib/fonctions";
 import { OBSERVATOIRE_DATE } from "@/lib/observatoire-2026";
@@ -80,12 +81,12 @@ function TeChoisir() {
       )}
 
       <div className="au-zone">
-        <AuditEnLigneCarte />
-        <Gestes lignes={choisir} />
-        <VoletDetail k="choisir" lignes={lignes} />
-        <div style={{ marginTop: 18 }}>
-          <VueEnsemble lignes={lignes} ici="choisir" />
-        </div>
+        <AuditPorte lignes={choisir}>
+          <VoletDetail k="choisir" lignes={lignes} />
+          <div style={{ marginTop: 18 }}>
+            <VueEnsemble lignes={lignes} ici="choisir" />
+          </div>
+        </AuditPorte>
       </div>
       <div className="end" />
     </Page>

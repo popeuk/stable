@@ -34,8 +34,8 @@ export function PorteBrique({ children }: { children: ReactNode }) {
   if (!pret && (under(path, ARGENT) || under(path, PLANNING))) return null;
   if (under(path, ARGENT) && !estOuverte(etat.argent)) return QUATRE_PARTIES ? <VenteBeStable partie="vivre" etat={etat.argent} /> : <Verrou brique="argent" etat={etat.argent} />;
   // Les quatre parties : Te trouver et Te choisir sont payants (décision de Samuel, 26 novembre 2026).
-  if (QUATRE_PARTIES && !pret && under(path, ["/te-trouver", "/te-choisir"])) return null;
-  if (QUATRE_PARTIES && under(path, ["/te-trouver"]) && !estOuverte(etat.trouver)) return <VenteBeStable partie="trouver" etat={etat.trouver} />;
+  if (QUATRE_PARTIES && !pret && under(path, ["/te-trouver", "/te-choisir", "/ton-audit"])) return null;
+  if (QUATRE_PARTIES && under(path, ["/te-trouver", "/ton-audit"]) && !estOuverte(etat.trouver)) return <VenteBeStable partie="trouver" etat={etat.trouver} />;
   if (QUATRE_PARTIES && under(path, ["/te-choisir"]) && !estOuverte(etat.choisir)) return <VenteBeStable partie="choisir" etat={etat.choisir} />;
   if (under(path, PLANNING) && !estOuverte(etat.planning)) return <Verrou brique="planning" etat={etat.planning} />;
   return <>{children}</>;
