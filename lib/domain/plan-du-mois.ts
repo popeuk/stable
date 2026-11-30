@@ -7,9 +7,8 @@
  * (séances, forfaits) est dans sa ligne, pas dans « autres ».
  */
 import type { StableData } from "@/lib/domain/types";
-import { ensurePensions } from "@/lib/domain/autopilot";
-import { ensurePensionsContrats } from "@/lib/domain/pensions-contrats";
 import { objectifsDuMois } from "@/lib/domain/objectifs";
+import { estPension, formulesDuMois, libelleFormule } from "@/lib/domain/pensions-objectif";
 import { r2 } from "@/lib/utils/arrondi";
 
 export interface LignePlan {
@@ -17,15 +16,18 @@ export interface LignePlan {
   libelle: string;
   quantite: number;
   prix: number;
-  /** quantité × prix. */
+  /** quantité × prix ; pensions : celles qui courent, plus les manquantes × prix. */
   vise: number;
   /** Ce que la prestation a déjà rapporté ce mois-là. */
   encaisse: number;
   /** Ce qu'elle apporte au plan : le visé, ou l'encaissé s'il le dépasse. */
   apport: number;
+  /** Pensions : combien courent déjà (absent pour une prestation). */
+  dejaLa?: number;
 }
 
 export interface PlanDuMois {
+  /** Les pensions du mois qui ne sont pas visées. */
   pensions: number;
   autres: number;
   ventes: LignePlan[];
@@ -58,23 +60,25 @@ export function encaisseParPrestation(data: Pick<StableData, "revenues" | "seanc
 export function planDuMois(e: { data: Donnees; mois: string; ceMois: string; fait: number; cible: number; retirees?: string[] }): PlanDuMois {
   const { data, mois, ceMois } = e;
   const prests = new Map((data.prestations ?? []).map((p) => [p.id, p]));
+  const formules = formulesDuMois({ ...data, autopilotDismissed: e.retirees }, mois, ceMois);
   const catPension = data.revenueCategories.find((c) => c.name.toLowerCase() === "pension")?.id;
-  const duMois = data.revenues.filter((r) => r.date.slice(0, 7) === mois);
-
-  // Les pensions déjà postées, et pour le mois en cours ou à venir celles qui le seront (la règle de l'app, jusqu'au dernier jour).
-  const postees = duMois.filter((r) => r.pensionId || (catPension !== undefined && r.categoryId === catPension)).reduce((t, r) => t + r.amount, 0);
-  let aVenir = 0;
-  if (mois >= ceMois) {
-    const [an, m] = mois.split("-").map(Number);
-    const fin = `${mois}-${String(new Date(an, m, 0).getDate()).padStart(2, "0")}`;
-    aVenir = [...ensurePensions(data, fin, e.retirees), ...ensurePensionsContrats(data, fin, e.retirees, mois)].filter((r) => r.date.slice(0, 7) === mois).reduce((t, r) => t + r.amount, 0);
-  }
+  const postees = data.revenues.filter((r) => r.date.slice(0, 7) === mois && (r.pensionId || (catPension !== undefined && r.categoryId === catPension))).reduce((t, r) => t + r.amount, 0);
 
   const parPrestation = encaisseParPrestation(data, mois);
 
   const ventes = objectifsDuMois(data, mois)
     .filter((o) => o.kind === "vente" && (o.cible ?? 0) > 0)
     .map((o): LignePlan => {
+      if (estPension(o)) {
+        // Les pensions déjà là comptent à leur vrai prix ; seules celles en plus, au prix choisi.
+        const f = formules.find((x) => x.id === o.prestationId);
+        const quantite = o.cible ?? 0;
+        const prix = Math.max(0, o.prix ?? f?.prix ?? 0);
+        const dejaLa = f?.n ?? 0;
+        const montant = f?.montant ?? 0;
+        const vise = r2(montant + Math.max(0, quantite - dejaLa) * prix);
+        return { id: o.id, libelle: libelleFormule(o.prestationId!), quantite, prix, vise, encaisse: montant, apport: vise, dejaLa };
+      }
       const p = o.prestationId ? prests.get(o.prestationId) : undefined;
       const prix = p?.active && Number.isFinite(p.price) ? Math.max(0, p.price) : 0;
       const quantite = o.cible ?? 0;
@@ -83,8 +87,9 @@ export function planDuMois(e: { data: Donnees; mois: string; ceMois: string; fai
       return { id: o.id, libelle: p?.active ? p.label : "Prestation retirée", quantite, prix, vise, encaisse, apport: Math.max(vise, encaisse) };
     });
 
-  const encaisseVise = ventes.reduce((t, v) => t + v.encaisse, 0);
-  const pensions = r2(postees + aVenir);
+  const encaisseVise = ventes.filter((v) => v.dejaLa === undefined).reduce((t, v) => t + v.encaisse, 0);
+  const visees = ventes.filter((v) => v.dejaLa !== undefined).reduce((t, v) => t + v.encaisse, 0);
+  const pensions = r2(formules.reduce((t, f) => t + f.montant, 0) - visees);
   const autres = Math.max(0, r2(e.fait - postees - encaisseVise));
   const sousObjectifs = r2(ventes.reduce((t, v) => t + v.apport, 0));
   const total = r2(pensions + autres + sousObjectifs);

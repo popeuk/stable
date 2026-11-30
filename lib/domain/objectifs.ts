@@ -70,7 +70,7 @@ export function objectifsDuMois(data: Pick<StableData, "objectifs">, mois: strin
   return out;
 }
 
-/** Tenu : une vente dont le réalisé atteint la cible, une tâche cochée. */
+/** Tenu (les pensions se lisent avec pensionsDe, hors du paquet de l'Accueil) : une vente dont le réalisé atteint la cible, une tâche cochée. */
 export function objectifFait(o: Objectif, data: Pick<StableData, "seances">): boolean {
   if (o.kind === "vente") return !!o.prestationId && typeof o.cible === "number" && ventesDuMois(data, o.mois, o.prestationId).done >= o.cible;
   if (o.kind === "tache") return !!o.doneAt;
@@ -112,11 +112,11 @@ export function poserCa(list: Objectif[], mois: string, cible: number | null, no
 }
 
 /** Une vente visée ; si la prestation en a déjà une ce mois, sa cible change. Moins de 1 : refusé (même liste). */
-export function ajouterVente(list: Objectif[], mois: string, prestationId: string, cible: number, nouvelId: () => string = idParDefaut): Objectif[] {
+export function ajouterVente(list: Objectif[], mois: string, prestationId: string, cible: number, nouvelId: () => string = idParDefaut, prix?: number): Objectif[] {
   if (!Number.isFinite(cible) || cible < 1) return list;
   const deja = list.filter((o) => o.mois === mois && o.kind === "vente" && o.prestationId === prestationId).sort(parOrdre)[0];
   if (deja) return changerCible(list, deja.id, cible);
-  return [...list, { id: nouvelId(), mois, kind: "vente", prestationId, cible: Math.round(cible), sort: rangSuivant(list, mois) }];
+  return [...list, { id: nouvelId(), mois, kind: "vente", prestationId, cible: Math.round(cible), ...(prix ? { prix } : {}), sort: rangSuivant(list, mois) }];
 }
 
 /** Une tâche importante du mois ; un texte vide est refusé (même liste). */
@@ -176,7 +176,8 @@ export function recopier(list: Objectif[], de: string, vers: string, actives: It
   for (const o of list.filter((x) => x.mois === de && x.kind !== "tache" && aCible(x)).sort(parOrdre)) {
     if (pris.has(cle(o))) continue;
     pris.add(cle(o));
-    if (o.kind === "vente" && !ok.has(o.prestationId ?? "")) {
+    // Une formule de pension (« pension:… ») n'est pas une prestation : elle se reprend toujours.
+    if (o.kind === "vente" && !o.prestationId?.startsWith("pension:") && !ok.has(o.prestationId ?? "")) {
       retirees++;
       continue;
     }
@@ -190,6 +191,7 @@ export function recopier(list: Objectif[], de: string, vers: string, actives: It
     const copie: Objectif = { id: nouvelId(), mois: vers, kind: o.kind, sort: o.sort };
     if (o.prestationId !== undefined) copie.prestationId = o.prestationId;
     if (o.cible !== undefined) copie.cible = o.cible;
+    if (o.prix !== undefined) copie.prix = o.prix;
     neufs.push(copie);
   }
   const base = caVide ? list.map((o) => (o.id === caVide ? { ...o, cible: caRepris } : o)) : list;

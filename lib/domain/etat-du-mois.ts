@@ -9,6 +9,7 @@
  * Règles des objectifs : lib/domain/objectifs.ts.
  */
 import type { Objectif, StableData } from "@/lib/domain/types";
+import { estPension, libelleFormule, pensionsDe, type DonneesPensions } from "@/lib/domain/pensions-objectif";
 import { caViseDuMois, objectifsDuMois, ventesDuMois } from "@/lib/domain/objectifs";
 
 export type Statut = "atteint" | "avance" | "rythme" | "retard" | "manque" | "avenir" | "fait" | "afaire";
@@ -58,7 +59,7 @@ function statutChiffre(fait: number, cible: number, quand: EtatDuMois["quand"], 
 }
 
 export function etatDuMois(e: {
-  data: Pick<StableData, "objectifs" | "seances" | "prestations">;
+  data: Pick<StableData, "objectifs" | "seances" | "prestations"> & DonneesPensions;
   mois: string;
   /** Le chiffre d'affaires visé par défaut (réglage). */
   depart: number;
@@ -123,6 +124,24 @@ export function etatDuMois(e: {
   for (const v of liste.filter((o) => o.kind === "vente")) {
     const c = v.cible ?? 0;
     if (!(c > 0)) continue;
+    if (estPension(v)) {
+      const f = pensionsDe(data, v, ceMois);
+      const manque = c - f.n;
+      const prix = v.prix ?? f.prix;
+      lignes.push({
+        id: v.id,
+        kind: "vente",
+        libelle: libelleFormule(v.prestationId!),
+        fait: String(f.n),
+        sur: String(c),
+        pct: plafond((f.n / c) * 100),
+        // Une pension commence quand un cheval arrive : pas de rythme au jour près.
+        attendu: null,
+        statut: manque <= 0 ? "atteint" : quand === "passe" ? "manque" : "afaire",
+        detail: manque < 0 ? `${-manque} de plus` : manque === 0 ? "pile l’objectif" : quand === "passe" ? `il en a manqué ${manque}` : `encore ${manque}${prix > 0 ? `, soit ${eur(manque * prix)} par mois` : ""}`,
+      });
+      continue;
+    }
     const p = v.prestationId ? prests.get(v.prestationId) : undefined;
     const { done, planned } = ventesDuMois(data, mois, v.prestationId ?? "");
     const statut = statutChiffre(done, c, quand, attendu);

@@ -9,7 +9,7 @@ import { eur } from "@/components/carnet/ui";
 import { useDataStore } from "@/stores/data-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { caViseDuMois } from "@/lib/domain/objectifs";
-import { encaisseParPrestation, planDuMois, type PlanDuMois } from "@/lib/domain/plan-du-mois";
+import { encaisseParPrestation, planDuMois, type LignePlan, type PlanDuMois } from "@/lib/domain/plan-du-mois";
 import { monthBreakdown } from "@/lib/domain/ticket";
 import { currentPeriod, periodKey } from "@/lib/utils/period";
 import "@/app/carnet/plan-du-mois.css";
@@ -29,14 +29,17 @@ export function useEncaisse(mois: string, prestationId?: string): number {
   return useMemo(() => (prestationId ? (encaisseParPrestation(data, mois).get(prestationId) ?? 0) : 0), [data, mois, prestationId]);
 }
 
+/** « 9 en cours », « 9 en cours + 2 × 490 € ». */
+export const detailPension = (v: LignePlan) => `${v.dejaLa} en cours${v.quantite > (v.dejaLa ?? 0) && v.prix > 0 ? ` + ${v.quantite - (v.dejaLa ?? 0)} × ${eur(v.prix)}` : ""}`;
+
 const COUL = ["v0", "v1", "v2", "v3"];
 
 /** La barre qui se remplit, puis chaque apport, puis ce qu'il reste à couvrir. */
 export function PlanMois({ p }: { p: PlanDuMois }) {
   const parts = [
-    { id: "pensions", l: "Pensions du mois", n: p.pensions, d: "", c: "pe" },
+    { id: "pensions", l: p.ventes.some((v) => v.dejaLa !== undefined) ? "Autres pensions" : "Pensions du mois", n: p.pensions, d: "", c: "pe" },
     { id: "autres", l: "Autres rentrées déjà là", n: p.autres, d: "", c: "au" },
-    ...p.ventes.map((v, i) => ({ id: v.id, l: v.libelle, n: v.apport, d: v.prix > 0 ? `${v.quantite} × ${eur(v.prix)}${v.encaisse > v.vise ? ", dépassé" : ""}` : "", c: COUL[i % COUL.length] })),
+    ...p.ventes.map((v, i) => ({ id: v.id, l: v.libelle, n: v.apport, d: v.dejaLa !== undefined ? detailPension(v) : v.prix > 0 ? `${v.quantite} × ${eur(v.prix)}${v.encaisse > v.vise ? ", dépassé" : ""}` : "", c: COUL[i % COUL.length] })),
   ].filter((x) => x.n > 0);
   const echelle = Math.max(p.cible, p.total, 1);
   return (

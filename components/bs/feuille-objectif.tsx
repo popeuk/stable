@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { FeuilleBas } from "@/components/bs/feuille-bas";
 import { Ic, Seg, Stepper, eur, eurc } from "@/components/carnet/ui";
+import { currentPeriod, periodKey } from "@/lib/utils/period";
+import { lireMontant, montantEnTexte, saisieMontant } from "@/lib/utils/montant";
+import { formulesDuMois, idFormule, type Formule } from "@/lib/domain/pensions-objectif";
 import { useEncaisse, usePlanDuMois } from "@/components/da/plan-du-mois";
 import { useDataStore } from "@/stores/data-store";
 import { ajouterTache, ajouterVente, enMois } from "@/lib/domain/objectifs";
@@ -16,15 +19,28 @@ import { ajouterTache, ajouterVente, enMois } from "@/lib/domain/objectifs";
 export function FeuilleObjectif({ mois, onClose }: { mois: string; onClose: () => void }) {
   const prestations = useDataStore((s) => s.prestations);
   const objectifs = useDataStore((s) => s.objectifs);
-  const [kind, setKind] = useState<"vente" | "tache">("vente");
+  const [kind, setKind] = useState<"vente" | "pension" | "tache">("vente");
   const [pid, setPid] = useState("");
   const [n, setN] = useState(10);
   const [title, setTitle] = useState("");
 
+  // Les pensions : la formule, combien en tout, le prix d'une de plus (celui de la formule tant qu'on n'y touche pas).
+  const data = useDataStore();
+  const [fid, setFid] = useState("");
+  const [nPension, setNPension] = useState<number | null>(null);
+  const [prixTexte, setPrixTexte] = useState<string | null>(null);
+
   const pris = new Set((objectifs ?? []).filter((o) => o.mois === mois && o.kind === "vente").map((o) => o.prestationId));
   const libres = (prestations ?? []).filter((p) => p.active && !pris.has(p.id));
   const choisie = libres.find((p) => p.id === pid) ?? libres[0];
-  const ok = kind === "vente" ? !!choisie : !!title.trim();
+  const toutes = formulesDuMois(data, mois, periodKey(currentPeriod()));
+  const vide: Formule = { id: idFormule("Pension"), nom: "Pension", n: 0, montant: 0, prix: data.tariffs?.pension ?? 0 };
+  const formules = (toutes.length ? toutes : [vide]).filter((f) => !pris.has(f.id));
+  const formule = formules.find((f) => f.id === fid) ?? formules[0];
+  const nP = nPension ?? (formule?.n ?? 0) + 1;
+  const prixP = prixTexte === null ? (formule?.prix ?? 0) : (lireMontant(prixTexte) ?? 0);
+  const enPlus = Math.max(0, nP - (formule?.n ?? 0));
+  const ok = kind === "vente" ? !!choisie : kind === "pension" ? !!formule && (enPlus === 0 || prixP > 0) : !!title.trim();
 
   // En direct : ce que ce sous-objectif apporte, et ce qu'il resterait à couvrir. L'argent déjà rentré de la prestation est dans « autres » tant qu'elle n'est pas visée : on ne le compte pas deux fois.
   const plan = usePlanDuMois(mois);
@@ -34,23 +50,65 @@ export function FeuilleObjectif({ mois, onClose }: { mois: string; onClose: () =
 
   const ajouter = () => {
     if (!ok) return;
-    useDataStore.setState((s) => ({ objectifs: kind === "vente" ? ajouterVente(s.objectifs ?? [], mois, choisie!.id, n) : ajouterTache(s.objectifs ?? [], mois, title) }));
+    useDataStore.setState((s) => ({ objectifs: kind === "vente" ? ajouterVente(s.objectifs ?? [], mois, choisie!.id, n) : kind === "pension" ? ajouterVente(s.objectifs ?? [], mois, formule!.id, nP, undefined, prixP) : ajouterTache(s.objectifs ?? [], mois, title) }));
     onClose();
   };
 
   return (
     <FeuilleBas titre="Nouvel objectif" onClose={onClose}>
       <div className="pad sc-form">
-        <Seg<"vente" | "tache">
+        <Seg<"vente" | "pension" | "tache">
           label="Type d’objectif"
           value={kind}
           onChange={setKind}
           options={[
-            ["vente", "Ventes"],
-            ["tache", "Tâche importante"],
+            ["vente", "Prestation"],
+            ["pension", "Pension"],
+            ["tache", "Tâche"],
           ]}
         />
-        {kind === "vente" ? (
+        {kind === "pension" ? (
+          !formule ? (
+            <p className="cl-hint">Chaque formule de pension a déjà son objectif {enMois(mois)}.</p>
+          ) : (
+            <>
+              <label className="field">
+                <span>Formule</span>
+                <select
+                  className="input"
+                  value={formule.id}
+                  onChange={(e) => {
+                    setFid(e.target.value);
+                    setNPension(null);
+                    setPrixTexte(null);
+                  }}
+                >
+                  {formules.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.nom}
+                      {f.n ? ` · ${f.n} en cours` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="field">
+                <span>Pensions en tout</span>
+                <Stepper value={nP} onChange={setNPension} min={1} max={999} />
+              </div>
+              <label className="field">
+                <span>Prix d’une pension de plus</span>
+                <span className="input">
+                  <input inputMode="decimal" autoComplete="off" value={prixTexte ?? montantEnTexte(prixP)} placeholder="0" onChange={(e) => setPrixTexte(saisieMontant(e.target.value))} />
+                  <span className="u">€</span>
+                </span>
+              </label>
+              <p className="pm-direct" aria-live="polite">
+                <b>{enPlus > 0 ? `${enPlus} de plus × ${eurc(prixP)} = ${eur(enPlus * prixP)}` : `${formule.n} en cours, déjà là`}</b>
+                {plan.cible > 0 && (plan.cible - plan.total - enPlus * prixP > 0 ? `Il resterait ${eur(plan.cible - plan.total - enPlus * prixP)} à couvrir sur tes ${eur(plan.cible)}.` : `Tes ${eur(plan.cible)} seraient couverts.`)}
+              </p>
+            </>
+          )
+        ) : kind === "vente" ? (
           libres.length === 0 ? (
             <p className="cl-hint">Chaque prestation a déjà son objectif {enMois(mois)}.</p>
           ) : (

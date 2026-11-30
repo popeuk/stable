@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Ic, eur, eurc } from "@/components/carnet/ui";
 import { FeuilleObjectif } from "@/components/bs/feuille-objectif";
 import { esc } from "@/components/bs/ui";
-import { PlanMois, usePlanDuMois } from "@/components/da/plan-du-mois";
+import { PlanMois, detailPension, usePlanDuMois } from "@/components/da/plan-du-mois";
+import { estPension, libelleFormule, pensionsDe } from "@/lib/domain/pensions-objectif";
 import type { LignePlan } from "@/lib/domain/plan-du-mois";
 import { useDataStore } from "@/stores/data-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -67,10 +68,11 @@ export function ObjectifsMois() {
   const taches = liste.filter((o) => o.kind === "tache");
   const prests = new Map((data.prestations ?? []).map((p) => [p.id, p]));
   const libelle = (o: Objectif) => {
+    if (estPension(o)) return libelleFormule(o.prestationId!);
     const p = o.prestationId ? prests.get(o.prestationId) : undefined;
     return p && p.active ? p.label : "Prestation retirée";
   };
-  const atteintes = ventes.filter((v) => objectifFait(v, data)).length;
+  const atteintes = ventes.filter((v) => (estPension(v) ? pensionsDe(data, v, periodKey(currentPeriod())).n >= (v.cible ?? 0) : objectifFait(v, data))).length;
 
   const tout = data.objectifs ?? [];
   // Un « pas de chiffre » posé (ligne ca sans cible) ne remplit pas le mois.
@@ -79,7 +81,7 @@ export function ObjectifsMois() {
   const actives = new Set((data.prestations ?? []).filter((p) => p.active).map((p) => p.id));
   const caAvant = tout.some((o) => o.mois === avant && o.kind === "ca" && aCible(o)) ? 1 : 0;
   // Comme la tête : le chiffre ne compte pas parmi les objectifs, il est dit à part.
-  const nAvant = objectifsDuMois(data, avant).filter((o) => o.kind === "vente" && aCible(o) && actives.has(o.prestationId ?? "")).length;
+  const nAvant = objectifsDuMois(data, avant).filter((o) => o.kind === "vente" && aCible(o) && (estPension(o) || actives.has(o.prestationId ?? ""))).length;
 
   const retirerAvecRetour = (o: Objectif, quoi: string) => {
     const partis = aRetirer(useDataStore.getState().objectifs ?? [], o.id);
@@ -99,13 +101,13 @@ export function ObjectifsMois() {
   return (
     <section className="bm-carte da-obj" aria-label={`Objectifs ${deMois}`} id="objectifs">
       <h3 className="bm-phrase">Objectifs {deMois}</h3>
-      <p className="bm-aide">Ton chiffre du mois, les prestations qui le remplissent, tes tâches importantes</p>
+      <p className="bm-aide">Ton chiffre du mois, les prestations et les pensions qui le remplissent, tes tâches importantes</p>
 
       <ChiffreDuMois key={mois} mois={mois} fait={fait} cible={cible} />
 
       <div className="da-obj-sec">
         <div className="da-obj-h">
-          <h4>Sous-objectifs, par prestation</h4>
+          <h4>Sous-objectifs</h4>
           {ventes.length > 0 && (
             <span>
               {atteintes} sur {ventes.length} atteint{atteintes > 1 ? "s" : ""}
@@ -113,7 +115,7 @@ export function ObjectifsMois() {
           )}
         </div>
         {ventes.length === 0 ? (
-          <p className="da-obj-vide">Aucun objectif de vente pour ce mois. Ajoute-en un plus bas : « telle prestation, tant par mois ».</p>
+          <p className="da-obj-vide">Aucun sous-objectif pour ce mois. Ajoute-en un plus bas : tant de cours, tant de pensions.</p>
         ) : (
           ventes.map((v) => <LigneVente key={v.id} v={v} plan={plan.ventes.find((x) => x.id === v.id)} mois={mois} libelle={libelle(v)} onRetirer={() => retirerAvecRetour(v, libelle(v))} />)
         )}
@@ -252,7 +254,7 @@ function ChiffreDuMois({ mois, fait, cible }: { mois: string; fait: number; cibl
 
 function LigneVente({ v, plan, mois, libelle, onRetirer }: { v: Objectif; plan?: LignePlan; mois: string; libelle: string; onRetirer: () => void }) {
   const data = useDataStore();
-  const { done, planned } = ventesDuMois(data, mois, v.prestationId ?? "");
+  const { done, planned } = estPension(v) ? { done: pensionsDe(data, v, periodKey(currentPeriod())).n, planned: 0 } : ventesDuMois(data, mois, v.prestationId ?? "");
   const cible = v.cible ?? 0;
   const reste = Math.max(0, cible - done);
   return (
@@ -274,7 +276,7 @@ function LigneVente({ v, plan, mois, libelle, onRetirer }: { v: Objectif; plan?:
       </div>
       {plan && plan.prix > 0 && (
         <p className="da-obj-euros">
-          {cible} × {eurc(plan.prix)} = <b>{eur(plan.vise)}</b>
+          {plan.dejaLa !== undefined ? detailPension(plan) : `${cible} × ${eurc(plan.prix)}`} = <b>{eur(plan.vise)}</b>
         </p>
       )}
       <div className="da-obj-vbarre">

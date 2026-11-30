@@ -201,7 +201,7 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     await monter();
     await clic(bouton(lignesVente()[0], /^Retirer l'objectif Cours particulier$/));
     expect(objectifs()).toEqual([]);
-    expect(texte()).toContain("Aucun objectif de vente pour ce mois. Ajoute-en un plus bas : « telle prestation, tant par mois ».");
+    expect(texte()).toContain("Aucun sous-objectif pour ce mois. Ajoute-en un plus bas : tant de cours, tant de pensions.");
     const toast = useUiStore.getState().toast!;
     expect(net(toast.html)).toContain("Cours particulier");
     await act(async () => toast.undo!());
@@ -343,7 +343,7 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     await clic(bouton(carte(), /^Nouvel objectif$/));
     const f = feuille()!;
     expect(f.getAttribute("aria-label")).toBe("Nouvel objectif");
-    expect([...f.querySelectorAll('[role="radio"]')].map((r) => net(r.textContent))).toEqual(["Ventes", "Tâche importante"]);
+    expect([...f.querySelectorAll('[role="radio"]')].map((r) => net(r.textContent))).toEqual(["Prestation", "Pension", "Tâche"]);
     const sel = f.querySelector<HTMLSelectElement>("select")!;
     expect([...sel.options].map((o) => net(o.textContent))).toEqual(["Balade · 25,50 €"]);
     expect(net(f.querySelector(".stepper b")?.textContent)).toBe("10");
@@ -364,10 +364,33 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     expect(bouton(f, /^Ajouter l'objectif$/).disabled).toBe(true);
   });
 
+  it("la feuille : des pensions visées, au prix de la formule ou à un autre, puis la ligne dans la liste", async () => {
+    useDataStore.setState({ horses: [horse({ pension: 450, pensionType: "pension travail" })] });
+    await monter();
+    await clic(bouton(carte(), /^Nouvel objectif$/));
+    await clic(bouton(feuille()!, /^Pension$/));
+    const f = feuille()!;
+    expect([...f.querySelector("select")!.options].map((o) => net(o.textContent))).toEqual(["Pension travail · 1 en cours"]);
+    expect(net(f.querySelector(".stepper b")?.textContent)).toBe("2");
+    expect(f.querySelector("input")!.value).toBe("450");
+    expect(net(f.querySelector(".pm-direct")?.textContent)).toContain("1 de plus × 450 € = 450 €");
+    await taper(f.querySelector("input")!, "");
+    expect(bouton(f, /^Ajouter l'objectif$/).disabled).toBe(true);
+    await taper(f.querySelector("input")!, "500");
+    await clic(bouton(f, /^Plus$/));
+    expect(net(f.querySelector(".pm-direct")?.textContent)).toContain("2 de plus × 500 € = 1 000 €");
+    await clic(bouton(f, /^Ajouter l'objectif$/));
+    expect(objectifs()).toEqual([expect.objectContaining({ kind: "vente", prestationId: "pension:Pension travail", cible: 3, prix: 500, mois: "2026-11" })]);
+    const l = net(lignesVente()[0].textContent);
+    expect(l).toContain("Pension travail");
+    expect(l).toContain("1 en cours + 2 × 500 € = 1 450 €");
+    expect(l).toContain("encore 2");
+  });
+
   it("la feuille : une tâche importante, inactive sans titre, Entrée valide", async () => {
     await monter();
     await clic(bouton(carte(), /^Nouvel objectif$/));
-    await clic(bouton(feuille()!, /^Tâche importante$/));
+    await clic(bouton(feuille()!, /^Tâche$/));
     const f = feuille()!;
     const champ = f.querySelector<HTMLInputElement>("input")!;
     expect(champ.placeholder).toBe("ex. Répondre aux avis Google");

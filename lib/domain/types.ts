@@ -708,8 +708,10 @@ export interface Objectif {
   /** Le mois, AAAA-MM en heure locale. */
   mois: string;
   kind: ObjectifKind;
-  /** Vente : la prestation visée. */
+  /** Vente : la prestation visée, ou « pension:<formule> » (lib/domain/pensions-objectif). */
   prestationId?: string;
+  /** Pensions visées : le prix par mois d'une pension de plus. */
+  prix?: number;
   /** Euros pour `ca`, nombre entier (au moins 1) pour `vente`. */
   cible?: number;
   /** Tâche : ce qu'il y a à faire. */
