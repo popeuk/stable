@@ -71,7 +71,7 @@ export function SuiviTete() {
           peutFixer={mois >= moisEnCours}
           reference={mois > moisEnCours ? Math.max(0, Math.round(faitCeMois)) : f}
           tenus={tenus(data, mois)}
-          sansTitreDuMois
+          suivi
         />
       </div>
       {ceMois && <AValiderCarte dansLeVert />}

@@ -58,9 +58,11 @@ function Regle({ fait, cible, marques }: { fait: number; cible: number; marques:
  * droite (« encore 2 jours », « mois terminé ») ; `peutFixer` : le mois en cours
  * ou à venir (un mois passé ne propose pas de montants) ; `reference` : ce sur
  * quoi s'appuient les montants proposés (le mois en cours pour un mois à venir) ;
- * `sansTitreDuMois` : le Suivi dit déjà le mois au-dessus, avec ses flèches.
+ * `suivi` : en tête du Suivi, le mois est déjà dit au-dessus (flèches) et l'objectif
+ * se lit toujours en euros, « 5 475 € sur 7 000 € », jamais en nombre d'objectifs
+ * tenus (demande de Samuel, 30 novembre 2026 ; le détail est dans etat-du-mois.tsx).
  */
-export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, reference, tenus, className = "", sansTitreDuMois = false }: { t: TeteDuMois; fait: number; cible: number; nom: string; mois: string; quand: string; peutFixer: boolean; reference: number; tenus: { tenus: number; total: number }; className?: string; sansTitreDuMois?: boolean }) {
+export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, reference, tenus, className = "", suivi = false }: { t: TeteDuMois; fait: number; cible: number; nom: string; mois: string; quand: string; peutFixer: boolean; reference: number; tenus: { tenus: number; total: number }; className?: string; suivi?: boolean }) {
   const say = useUiStore((s) => s.say);
   const pct = cible ? Math.round((fait / cible) * 100) : 0;
   const manque = Math.max(0, cible - fait);
@@ -72,8 +74,10 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, re
     say(`Objectif ${esc(deMois(nom))} : <strong>${esc(eur(p))}</strong>.`, () => useDataStore.setState({ objectifs: avant }));
   };
 
+  // Depuis l'Accueil, on ramène le Suivi au mois en cours ; dans le Suivi, on reste sur le mois choisi.
+  const auClic = suivi ? undefined : versObjectifs;
   const lien = (
-    <Link href="/argent#objectifs" className="oe-lien" onClick={versObjectifs}>
+    <Link href="/argent#objectifs" className="oe-lien" onClick={auClic}>
       Mes objectifs <Ic n="chev" className="" />
     </Link>
   );
@@ -81,14 +85,18 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, re
   return (
     <section className={`oe ${className}`} aria-label={t.titre}>
       <div className="oe-haut">
-        {cible ? <h2>{`Pour tes ${eur(cible)} ${deMois(nom)}`}</h2> : sansTitreDuMois ? <span /> : <h2>{t.titre}</h2>}
+        {suivi ? <span>{cible > 0 ? (manque ? `plus que ${eur(manque)}` : fait > cible ? `c’est fait, +${eur(fait - cible)}` : "c’est fait") : ""}</span> : <h2>{cible ? `Pour tes ${eur(cible)} ${deMois(nom)}` : t.titre}</h2>}
         <span>{quand}</span>
       </div>
 
       {cible > 0 ? (
         <>
           <p className="oe-grand">
-            {manque ? (
+            {suivi ? (
+              <>
+                <b>{eur(fait)}</b> sur {eur(cible)}
+              </>
+            ) : manque ? (
               <>
                 plus que <b>{eur(manque)}</b>
               </>
@@ -103,12 +111,18 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, re
           </div>
           <div className="oe-bas">
             <span>
-              <b>{eur(fait)}</b> réalisés · {pct} %{tenus.total ? ` · ${tenus.tenus} sur ${tenus.total} tenus` : ""}
+              {suivi ? (
+                `${pct} % de l’objectif`
+              ) : (
+                <>
+                  <b>{eur(fait)}</b> réalisés · {pct} %{tenus.total ? ` · ${tenus.tenus} sur ${tenus.total} tenus` : ""}
+                </>
+              )}
             </span>
             {lien}
           </div>
         </>
-      ) : tenus.total > 0 ? (
+      ) : tenus.total > 0 && !suivi ? (
         <>
           <p className="oe-grand">
             <b>
@@ -133,7 +147,7 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, re
           </p>
           <Regle fait={fait} cible={0} marques={[]} />
           <div className="oe-bas">
-            <span>Pas d’objectif ce mois-là</span>
+            <span>{tenus.total ? "Pas de chiffre visé ce mois-là" : "Pas d’objectif ce mois-là"}</span>
             {lien}
           </div>
         </>
@@ -152,7 +166,7 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, re
           </div>
           <p className="oe-q">
             Touche le chiffre que tu vises {mois === periodKey(currentPeriod()) ? "ce mois-ci" : `en ${nom}`}.{" "}
-            <Link href="/argent#objectifs" onClick={versObjectifs}>
+            <Link href="/argent#objectifs" onClick={auClic}>
               Un autre chiffre
             </Link>
           </p>
