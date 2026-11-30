@@ -24,7 +24,7 @@ export interface NoterPrefill {
   prestationId?: string;
   /** Corriger une ligne d'argent : la feuille s'ouvre remplie, avec « Enregistrer ». */
   edit?: LigneArgent;
-  /** Le + : « Plus de détails » ouvre le brouillon en cours dans la feuille complète. */
+  /** Le + : une phrase dictée et confirmée, à noter tout de suite. */
   draft?: Draft;
   /** Le + : le micro ouvre la feuille à l'écoute. */
   dicter?: boolean;

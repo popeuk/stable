@@ -71,7 +71,22 @@
 .carnet .pl-tot b { color: var(--vert); }
 .carnet .pl-coche { display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 16px; font-weight: 620; cursor: pointer; }
 .carnet .pl-coche input { flex: none; width: 24px; height: 24px; accent-color: var(--vert); }
-.carnet .pl-detail { justify-self: start; min-height: 44px; }
+/* « Plus de détails », au pied de la carte ; puis une ligne par réglage. */
+.carnet .pl-plus, .carnet .pl-lignes button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 12px 10px 16px; border: 0; background: var(--sheet); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.carnet .pl-plus { margin-top: 6px; border-radius: var(--bloc-r); box-shadow: inset 0 0 0 1px var(--line); }
+.carnet .pl-plus span { flex: 1; min-width: 0; }
+.carnet .pl-plus b { display: block; font-size: 16.5px; font-weight: 700; line-height: 1.25; }
+.carnet .pl-plus small { display: block; font-size: 14px; line-height: 1.3; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carnet .pl-plus svg, .carnet .pl-lignes svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--ink3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.carnet .pl-lignes { border-radius: var(--bloc-r); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: var(--sheet); }
+.carnet .pl-lignes button { background: none; border-bottom: 1px solid var(--line2); }
+.carnet .pl-lignes button:last-child { border-bottom: 0; }
+.carnet .pl-lignes button:active { background: var(--mist); }
+.carnet .pl-lignes span { flex: none; max-width: 48%; font-size: 16px; font-weight: 600; color: var(--ink2); line-height: 1.25; }
+.carnet .pl-lignes b { flex: 1; min-width: 0; font-size: 16.5px; font-weight: 700; line-height: 1.25; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carnet .pl-lignes b.rien { font-weight: 500; color: var(--ink3); }
+.carnet .pl-notes { width: 100%; font-size: 17px; }
+.carnet .pl-hr span.v { display: grid; place-items: center; border-radius: var(--bloc-r); }
 .carnet .pl-prec span { display: grid; line-height: 1.2; }
 .carnet .pl-prec small { font-size: 13.5px; font-weight: 500; color: var(--on-vert); }
 .carnet .pl-fait { display: flex; align-items: center; gap: 12px; padding-top: 4px; }

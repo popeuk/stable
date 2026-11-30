@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Ic, Face, eurc } from "@/components/carnet/ui";
+import { LABELS } from "@/components/bs/task-form";
 import { Keypad, hh, jourLabel } from "@/components/bs/seance-form";
 import { ChoixFois } from "@/components/bs/montant-connu";
 import { useDesk } from "@/components/bs/desk-hook";
@@ -36,8 +37,8 @@ import { useUiStore } from "@/stores/ui-store";
  * écran. La dernière réponse enregistre. Ensuite la carte « C'est noté » :
  * l'heure se change, on dit qui est concerné et, en dernier, si ça revient ;
  * rien n'y est obligatoire. Ce qui est proposé vient de ce que la personne a
- * créé ou noté (lib/domain/plus.ts). « Plus de détails » ouvre la feuille
- * complète (noter-sheet). Une heure déjà passée n'est jamais proposée.
+ * créé ou noté (lib/domain/plus.ts). « Plus de détails » est sur la carte : une
+ * ligne par réglage, et un réglage par écran. Une heure déjà passée n'est jamais proposée.
  * Styles : app/plus.css (pl-).
  */
 type Choix = "seance" | "rdv" | "soin" | "argent" | "client" | "cheval";
@@ -51,7 +52,7 @@ const CHOIX: { id: Choix; l: string; s: string; i: string }[] = [
 ];
 const NOM: Record<Choix, string> = { seance: "Prestation", rdv: "Rendez-vous", soin: "Soin", argent: "Argent", client: "Nouveau client", cheval: "Nouveau cheval" };
 
-type Ecran = "choix" | "offre" | "presta" | "nouvelle" | "quand" | "jours" | "fin" | "heures" | "soin" | "chevaux" | "nom" | "poste" | "combien" | "titre" | "personne" | "dedans" | "fait";
+type Ecran = "attente" | "choix" | "offre" | "presta" | "nouvelle" | "quand" | "jours" | "fin" | "heures" | "soin" | "chevaux" | "nom" | "poste" | "combien" | "titre" | "personne" | "dedans" | "fait" | "details" | "d-jour" | "d-fin" | "d-duree" | "d-prix" | "d-places" | "d-lieu" | "d-chevaux" | "d-equipe" | "d-etiquettes" | "d-heurefin" | "d-rappel" | "d-liste" | "d-notes" | "d-montant" | "d-quoi";
 
 const maintenant = () => {
   const d = new Date();
@@ -106,11 +107,19 @@ export function Plus() {
   const [fait, setFait] = useState<{ titre: string; sous: string; lien?: { href: string; l: string } } | null>(null);
   const [grille, setGrille] = useState(false);
   const [saisie, setSaisie] = useState("");
+  const [texte, setTexte] = useState("");
+  const [tape, setTape] = useState(0);
   const pose = useRef<Pose>({});
+  // Le prix gardé pour la prestation depuis les détails, pour pouvoir revenir dessus.
+  const prixAvant = useRef<{ id: string; price: number } | null>(null);
+  // Un réglage quitté par la flèche ne change rien.
+  const avantDetail = useRef<Draft | null>(null);
+  const [garder, setGarder] = useState(true);
 
   /* ---------- Ouvrir ---------- */
   function choixDe(): Choix {
     const p = prefill;
+    if (p.draft) return p.draft.type;
     if (p.mode === "soin") return "soin";
     if (p.mode === "tache") return "rdv";
     if (p.mode === "depense" || p.kind === "recette" || p.kind === "depense" || p.kind === "commune") return "argent";
@@ -122,6 +131,7 @@ export function Plus() {
     return !Object.keys(prefill).some((k) => k !== "horseIds" && prefill[k as keyof typeof prefill] !== undefined);
   }
   function debut(): Draft {
+    if (prefill.draft) return prefill.draft;
     const c = choixDe();
     const type = c === "client" || c === "cheval" ? "seance" : c;
     const nd = draftFor(type, vu.h, today, { date: prefill.date, start: prefill.start, horseIds: prefill.horseIds, prestationId: prefill.prestationId, amount: prefill.amount });
@@ -135,6 +145,7 @@ export function Plus() {
     return nd;
   }
   function premier(): Ecran {
+    if (prefill.draft) return "attente";
     if (vide()) return "choix";
     const c = choixDe();
     if (c === "argent") return "poste";
@@ -171,6 +182,7 @@ export function Plus() {
   const retour = () => {
     setTente(false);
     setAttente(false);
+    if (ecran.startsWith("d-") && avantDetail.current) setD(avantDetail.current);
     if (pile.length > 1) setPile((p) => p.slice(0, -1));
     else openNoter(prefill.horseIds ? { horseIds: prefill.horseIds } : {});
   };
@@ -260,7 +272,16 @@ export function Plus() {
     if (minuterie.current) clearTimeout(minuterie.current);
     minuterie.current = setTimeout(() => viderRef.current(), 450);
   }
+  // Dicté (noter-sheet) : la phrase confirmée est notée, et la carte s'ouvre ici comme pour le reste.
+  const dicte = useRef(false);
+  useEffect(() => {
+    if (!prefill.draft || dicte.current) return;
+    dicte.current = true;
+    noter(prefill.draft);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une fois, à l'ouverture
+  }, []);
   function annuler() {
+    if (prixAvant.current) useDataStore.getState().updatePrestation(prixAvant.current.id, { price: prixAvant.current.price });
     if (minuterie.current) clearTimeout(minuterie.current);
     minuterie.current = null;
     aRefaire.current = null;
@@ -333,14 +354,9 @@ export function Plus() {
       </div>
     );
   };
-  const detail = choix === "client" || choix === "cheval" ? null : (
-    <button type="button" className="lnk pl-detail" onClick={() => openNoter({ draft: d })}>
-      Plus de détails
-    </button>
-  );
-  const champ = (id: string, v: string, on: (t: string) => void, ph: string, label: string, valider: () => void, extra?: ReactNode) => (
+  const champ = (id: string, v: string, on: (t: string) => void, ph: string, label: string, valider: () => void, extra?: ReactNode, auto = true) => (
     <span className="input pl-champ">
-      <input id={id} value={v} placeholder={ph} aria-label={label} autoComplete="off" enterKeyHint="done" autoFocus={!desk} onChange={(e) => on(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), valider())} />
+      <input id={id} value={v} placeholder={ph} aria-label={label} autoComplete="off" enterKeyHint="done" autoFocus={auto && !desk} onChange={(e) => on(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), valider())} />
       {extra}
     </span>
   );
@@ -349,6 +365,8 @@ export function Plus() {
       {l}
     </button>
   );
+
+  const team = nomsPourQui(prenom, gerant, (data.team ?? []).filter((m) => m.role === "employe").map((m) => m.name));
 
   /* ---------- Les écrans ---------- */
   let titre = NOM[choix];
@@ -405,7 +423,6 @@ export function Plus() {
           {montrees.length < prestas.length && tuile("toutes", `Voir toutes (${prestas.length})`, "", () => setToutes(true), { gris: true })}
           {tuile("nouvelle", "Nouvelle prestation", "", () => (setNom(""), setPrix(""), setDuree("heures"), aller("nouvelle")), { gris: true })}
         </div>
-        {detail}
       </>
     );
   } else if (ecran === "nouvelle") {
@@ -452,7 +469,6 @@ export function Plus() {
         )}
         <h3 className="pl-q">{choix === "seance" && duree === "jours" ? "Le premier jour ?" : "Quel jour ?"}</h3>
         {jours()}
-        {detail}
       </>
     );
   } else if (ecran === "jours" || ecran === "fin") {
@@ -510,7 +526,6 @@ export function Plus() {
           )}
           {tuile("autre", "Autre soin", "", () => (setNom(""), aller("nom")), { gris: true })}
         </div>
-        {detail}
       </>
     );
   } else if (ecran === "nom") {
@@ -590,7 +605,6 @@ export function Plus() {
           )}
           {tuile("autre", "Autre", "", () => (setNom(""), aller("nom")), { gris: true })}
         </div>
-        {detail}
       </>
     );
   } else if (ecran === "combien") {
@@ -607,7 +621,6 @@ export function Plus() {
         ) : null}
         <Keypad value={d.amount} sens={d.sens} onChange={(amount) => set({ amount })} />
         {ok("C’est bon", () => noter(d), !(d.amount > 0))}
-        {detail}
       </>
     );
   } else if (ecran === "titre") {
@@ -641,7 +654,6 @@ export function Plus() {
             Dis d’abord ce que c’est.
           </p>
         )}
-        {detail}
       </>
     );
   } else if (ecran === "personne") {
@@ -699,6 +711,255 @@ export function Plus() {
     );
   } else if (ecran === "fait" && fait) {
     corps = carte();
+  } else if (ecran === "details") {
+    titre = "Les détails";
+    corps = (
+      <>
+        <div className="pl-lignes">
+          {lignes().map((l) => (
+            <button key={l.e} type="button" onClick={() => ouvrir(l.e)}>
+              <span>{l.l}</span>
+              <b className={l.v ? "" : "rien"}>{l.v || l.vide}</b>
+              <Ic n="chev" className="" />
+            </button>
+          ))}
+        </div>
+        <div className="pl-pied">{ok("C’est bon", retour)}</div>
+      </>
+    );
+  } else if (ecran.startsWith("d-")) {
+    const l = lignes().find((x) => x.e === ecran);
+    titre = l?.l ?? "Les détails";
+    corps = reglagesDe(ecran);
+  }
+
+  /* ---------- Les détails : une ligne par réglage, un réglage par écran ---------- */
+  function dureeDite(n: number) {
+    const hres = Math.floor(n / 60);
+    const m = n % 60;
+    return hres ? `${hres} h${m ? ` ${String(m).padStart(2, "0")}` : ""}` : `${m} min`;
+  }
+  function lignes(): { e: Ecran; l: string; v: string; vide: string }[] {
+    const L = (e: Ecran, l: string, v: string, vide = "à dire") => ({ e, l, v, vide });
+    const jour = L("d-jour", d.dateFin ? "Premier jour" : "Jour", nomJour(d.date, today));
+    const notes = L("d-notes", "Notes", d.notes.trim(), "aucune");
+    const chevaux = horses.length ? [L("d-chevaux", "Chevaux", nomsChevaux, "aucun")] : [];
+    if (choix === "seance")
+      return [
+        jour,
+        ...(d.dateFin ? [L("d-fin", "Dernier jour", nomJour(d.dateFin, today))] : d.journee ? [] : [L("d-duree", "Durée", dureeDite(d.dur))]),
+        L("d-prix", "Prix par personne", d.price ? eurc(d.price) : ""),
+        L("d-places", "Places", d.places ? String(d.places) : "", "sans limite"),
+        L("d-lieu", "Lieu", d.lieu),
+        ...chevaux,
+        ...(team.length ? [L("d-equipe", "Qui s’en occupe", d.qui.join(", "), "personne de précis")] : []),
+        notes,
+      ];
+    if (choix === "soin") return [jour, ...chevaux, L("d-prix", "Prix par cheval", d.price ? eurc(d.price) : "", "sans prix"), notes];
+    if (choix === "rdv") {
+      const rdv = d.start != null;
+      const listes = data.taskLists ?? [];
+      return [
+        jour,
+        ...(rdv ? [L("d-heurefin", "Jusqu’à quelle heure", d.end ? hh(d.end) : "", "pas de fin")] : []),
+        L("d-lieu", "Où, ou avec qui", d.lieu),
+        L("d-prix", "Ce que ça coûte", d.price ? eurc(d.price) : "", "rien"),
+        ...(rdv ? [L("d-rappel", "Rappel", d.rappel && d.rappel !== "Pas de rappel" ? d.rappel : "", "pas de rappel")] : []),
+        ...(!rdv && listes.length > 1 ? [L("d-liste", "Où en est-elle", listes.find((x) => x.id === (d.listId ?? listes[0].id))?.title ?? "")] : []),
+        L("d-etiquettes", "Étiquettes", d.labels.join(", "), "aucune"),
+        notes,
+      ];
+    }
+    return [L("d-montant", "Montant", eurc(d.amount)), L("d-quoi", "C’est quoi", d.label), notes];
+  }
+  /** Les détails déjà remplis, en une ligne. */
+  function resume() {
+    return (choix === "seance" ? [d.journee ? "" : dureeDite(d.dur), d.price ? eurc(d.price) : "", d.places ? `${d.places} place${d.places > 1 ? "s" : ""}` : "", d.lieu] : choix === "soin" ? [d.price ? eurc(d.price) : "", d.notes.trim()] : choix === "rdv" ? [d.lieu, d.price ? eurc(d.price) : "", d.labels.join(", ")] : [d.notes.trim()])
+      .filter(Boolean)
+      .join(" · ");
+  }
+  function ouvrir(e: Ecran) {
+    setTexte(e === "d-lieu" ? (choix === "seance" ? "" : d.lieu) : e === "d-notes" ? d.notes : e === "d-quoi" ? d.label : e === "d-heurefin" ? d.end : "");
+    setTape(0);
+    avantDetail.current = d;
+    aller(e);
+  }
+  function poserDetail(p: Partial<Draft>) {
+    avantDetail.current = null;
+    changer(p);
+    retour();
+  }
+  function garderBtn(l: string, onClick: () => void) {
+    return (
+    <button type="button" className="btn full pl-prec" onClick={onClick}>
+      <span>
+        Garder {l}
+        <small>ou tape un autre montant</small>
+      </span>
+    </button>
+    );
+  }
+  function reglagesDe(e: Ecran): ReactNode {
+    const finir = (p: Partial<Draft>) => ok("C’est bon", () => poserDetail(p));
+    if (e === "d-jour" || e === "d-fin") {
+      const fin = e === "d-fin";
+      const d0 = fin ? addDays(d.date, 1) : today;
+      const prendre = (t: string) => {
+        if (fin) return poserDetail({ dateFin: t });
+        // Déplacé, un stage garde sa durée ; la fin d'une série suit.
+        const n = d.dateFin ? joursSeance({ date: d.date, dateFin: d.dateFin }) - 1 : 0;
+        poserDetail({ date: t, ...(n ? { dateFin: addDays(t, n) } : {}), ...(d.rep === "once" ? { until: addDays(t, 84) } : d.until <= t ? { until: addDays(t, 84) } : {}) });
+      };
+      const actuel = fin ? d.dateFin : d.date;
+      return (
+        <>
+          <div className="pl-g t">{Array.from({ length: 12 }, (_, i) => addDays(d0, i)).map((t) => tuile(t, nomJour(t, today), "", () => prendre(t), { on: t === actuel, presse: t === actuel }))}</div>
+          <label className="input pl-champ pl-date">
+            <span>Une autre date</span>
+            <input type="date" min={fin ? d0 : undefined} value={actuel ?? ""} onChange={(ev) => /^20\d\d-/.test(ev.target.value) && (!fin || ev.target.value >= d0) && prendre(ev.target.value)} aria-label="Une autre date" />
+          </label>
+        </>
+      );
+    }
+    if (e === "d-duree")
+      return (
+        <div className="pl-g t">
+          {[30, 45, 60, 75, 90, 120, 150, 180, 240].map((n) => tuile(String(n), dureeDite(n), "", () => poserDetail({ dur: n }), { on: d.dur === n, presse: d.dur === n }))}
+          <button type="button" className="pl-t toute gris" onClick={() => poserDetail({ journee: true })}>
+            <b>Toute la journée</b>
+          </button>
+        </div>
+      );
+    if (e === "d-prix") {
+      const p = (data.prestations ?? []).find((x) => x.id === h.cours.find((c) => c.key === d.coursKey)?.prestationId);
+      const sansPrix = choix === "seance" && !!p && !p.price;
+      return (
+        <>
+          {d.price && !tape ? garderBtn(eurc(d.price), retour) : null}
+          <Keypad value={tape} onChange={setTape} />
+          {sansPrix && (
+            <label className="pl-coche">
+              <input type="checkbox" checked={garder} onChange={(ev) => setGarder(ev.target.checked)} />
+              Garder ce prix pour les prochaines fois
+            </label>
+          )}
+          {choix === "seance" && !sansPrix && !d.custom.trim() && <p className="pl-exp">Ce prix vaut pour cette fois. Celui de la prestation se change dans Mon écurie.</p>}
+          {ok("C’est bon", () => {
+            if (sansPrix && garder && tape) {
+              prixAvant.current = prixAvant.current ?? { id: p.id, price: p.price };
+              useDataStore.getState().updatePrestation(p.id, { price: tape });
+            }
+            poserDetail({ price: tape });
+          }, !(tape > 0))}
+          {d.price && !tape ? (
+            <button type="button" className="btn line full" onClick={() => poserDetail({ price: null })}>
+              Sans prix
+            </button>
+          ) : null}
+        </>
+      );
+    }
+    if (e === "d-places")
+      return (
+        <>
+          <div className="pl-hr">
+            <button type="button" onClick={() => set({ places: Math.max(1, (d.places ?? 2) - 1) })} disabled={!d.places || d.places < 2} aria-label="Une place de moins">
+              −
+            </button>
+            <span className="v">
+              <b>{d.places ? `${d.places} place${d.places > 1 ? "s" : ""}` : "Sans limite"}</b>
+            </span>
+            <button type="button" onClick={() => set({ places: Math.min(40, (d.places ?? 0) + 1) })} aria-label="Une place de plus">
+              +
+            </button>
+          </div>
+          <div className="pl-g t">
+            {[4, 6, 8, 10, 12].map((n) => tuile(String(n), `${n} places`, "", () => poserDetail({ places: n }), { on: d.places === n, presse: d.places === n }))}
+            {tuile("sans", "Sans limite", "", () => poserDetail({ places: null }), { gris: true })}
+          </div>
+          {finir({ places: d.places })}
+        </>
+      );
+    if (e === "d-lieu") {
+      const vus = choix === "seance" ? [...new Set([...(data.seances ?? []).map((x) => x.lieu).filter((x): x is string => !!x).reverse(), "Carrière", "Manège", "Extérieur"])].slice(0, 6) : [];
+      return (
+        <>
+          {vus.length > 0 && <div className="pl-g d">{vus.map((x) => tuile(x, x, "", () => poserDetail({ lieu: d.lieu === x ? "" : x }), { on: d.lieu === x, presse: d.lieu === x }))}</div>}
+          {champ("pl-lieu", texte, setTexte, choix === "seance" ? "Un autre lieu" : "Ex. : Dr Martin, à la sellerie", titre, () => poserDetail({ lieu: choix === "seance" ? texte.trim() || d.lieu : texte.trim() }), undefined, choix !== "seance")}
+          {finir({ lieu: choix === "seance" ? texte.trim() || d.lieu : texte.trim() })}
+        </>
+      );
+    }
+    if (e === "d-chevaux")
+      return (
+        <>
+          <div className="pl-g t">
+            {horses.map((x) => {
+              const on = d.horseIds.includes(x.id);
+              return (
+                <button key={x.id} type="button" className={`pl-t pl-ch${on ? " on" : ""}`} aria-pressed={on} onClick={() => set({ horseIds: on ? d.horseIds.filter((y) => y !== x.id) : [...d.horseIds, x.id] })}>
+                  <Face horse={x} size={36} />
+                  <b>{x.name}</b>
+                </button>
+              );
+            })}
+          </div>
+          <div className="pl-pied">{finir({ horseIds: d.horseIds })}</div>
+        </>
+      );
+    if (e === "d-equipe" || e === "d-etiquettes") {
+      const eq = e === "d-equipe";
+      const xs = eq ? d.qui : d.labels;
+      const tous = [...new Set([...(eq ? team : LABELS), ...xs])];
+      return (
+        <>
+          <div className="pl-g d">
+            {tous.map((x) => {
+              const on = xs.includes(x);
+              const n = on ? xs.filter((y) => y !== x) : [...xs, x];
+              return tuile(x, x, "", () => set(eq ? { qui: n } : { labels: n }), { on, presse: on });
+            })}
+          </div>
+          {finir(eq ? { qui: d.qui } : { labels: d.labels })}
+        </>
+      );
+    }
+    if (e === "d-heurefin")
+      return (
+        <div className="pl-g q">
+          <button type="button" className={`pl-t toute${d.end ? "" : " on"}`} onClick={() => poserDetail({ end: "" })}>
+            <b>Pas de fin</b>
+          </button>
+          {DEMIES.filter((t) => !d.start || t > d.start).map((t) => (
+            <button key={t} type="button" className={`pl-t${t === d.end ? " on" : ""}`} onClick={() => poserDetail({ end: t })}>
+              <b>{hh(t)}</b>
+            </button>
+          ))}
+        </div>
+      );
+    if (e === "d-rappel") return <div className="pl-g">{["La veille", "1 h avant", "Pas de rappel"].map((x) => tuile(x, x, "", () => poserDetail({ rappel: x }), { on: d.rappel === x, presse: d.rappel === x }))}</div>;
+    if (e === "d-liste") return <div className="pl-g d">{(data.taskLists ?? []).map((x, i) => tuile(x.id, x.title, "", () => poserDetail({ listId: x.id }), { on: d.listId ? d.listId === x.id : i === 0 }))}</div>;
+    if (e === "d-montant")
+      return (
+        <>
+          {!tape && garderBtn(eurc(d.amount), retour)}
+          <Keypad value={tape} sens={d.sens} onChange={setTape} />
+          {ok("C’est bon", () => poserDetail({ amount: tape }), !(tape > 0))}
+        </>
+      );
+    if (e === "d-quoi")
+      return (
+        <>
+          {champ("pl-quoi", texte, setTexte, "C’est quoi ?", "C’est quoi ?", () => texte.trim() && poserDetail({ label: texte.trim() }))}
+          {ok("C’est bon", () => poserDetail({ label: texte.trim() }), !texte.trim())}
+        </>
+      );
+    return (
+      <>
+        <textarea className="input ta pl-notes" rows={4} placeholder="Ex. : Prévoir les longes" aria-label="Notes" value={texte} onChange={(ev) => setTexte(ev.target.value)} />
+        {finir({ notes: texte })}
+      </>
+    );
   }
 
   /* ---------- « C'est noté » ---------- */
@@ -727,7 +988,7 @@ export function Plus() {
         </>
       );
     const cours = h.cours.find((c) => c.key === d.coursKey) ?? h.cours.find((c) => norm(c.label) === norm(d.custom));
-    const gens = choix === "seance" ? gensPour(data, cours?.prestationId, d.date, d.start ?? "") : choix === "soin" ? nomsDePros(data.pros, soinsDuPlus(vu.data, today, 99).map((s) => s.provider).filter((x): x is string => !!x)) : choix === "rdv" ? nomsPourQui(prenom, gerant, (data.team ?? []).filter((m) => m.role === "employe").map((m) => m.name)) : [];
+    const gens = choix === "seance" ? gensPour(data, cours?.prestationId, d.date, d.start ?? "") : choix === "soin" ? nomsDePros(data.pros, soinsDuPlus(vu.data, today, 99).map((s) => s.provider).filter((x): x is string => !!x)) : choix === "rdv" ? team : [];
     const mis = choix === "seance" ? d.cav : choix === "soin" ? (d.provider ? [d.provider] : []) : choix === "rdv" ? d.qui : [];
     const mettre = (xs: string[]) => changer(choix === "seance" ? { cav: xs } : choix === "soin" ? { provider: xs[xs.length - 1] ?? "" } : { qui: xs });
     const ajouter = (n: string) => {
@@ -917,6 +1178,15 @@ export function Plus() {
             {choix === "argent" && d.moneyRep !== "once" ? <p className="pl-exp">Elle va dans tes frais réguliers et compte chaque mois.</p> : null}
           </>
         )}
+        {!personne && (
+          <button type="button" className="pl-plus" onClick={() => aller("details")}>
+            <span>
+              <b>Plus de détails</b>
+              <small>{resume() || "tout ce qui se règle en plus"}</small>
+            </span>
+            <Ic n="chev" className="" />
+          </button>
+        )}
         {fait!.lien && (
           <button
             type="button"
@@ -934,6 +1204,8 @@ export function Plus() {
       </>
     );
   }
+
+  if (ecran === "attente") return null;
 
   /* ---------- Les six choix, sous le pouce ---------- */
   if (ecran === "choix")

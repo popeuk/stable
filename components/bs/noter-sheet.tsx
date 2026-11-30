@@ -69,7 +69,7 @@ export function NoterSheet() {
   const prefill = useUiStore((s) => s.prefill);
   if (!open || typeof document === "undefined") return null;
   // Le + de l'app (30 novembre 2026) ; corriger une ligne, « Plus de détails » et la dictée gardent cette feuille.
-  const plus = QUATRE_PARTIES && !prefill.edit && !prefill.draft && !prefill.dicter;
+  const plus = QUATRE_PARTIES && !prefill.edit && !prefill.dicter;
   return createPortal(
     <div className="carnet carnet-portal">
       {plus ? <Plus key={cleOuverture(prefill)} /> : <NoterInner />}
@@ -78,11 +78,10 @@ export function NoterSheet() {
   );
 }
 
-const cleOuverture = (p: NoterPrefill) => `${p.mode ?? ""}|${p.kind ?? ""}|${p.date ?? ""}|${p.start ?? ""}|${p.prestationId ?? ""}|${(p.horseIds ?? []).join()}`;
+const cleOuverture = (p: NoterPrefill) => `${p.mode ?? ""}|${p.kind ?? ""}|${p.date ?? ""}|${p.start ?? ""}|${p.prestationId ?? ""}|${(p.horseIds ?? []).join()}|${p.draft ? "dicte" : ""}`;
 
 /** Ce que le + ouvre : la grille, ou directement les questions quand on vient d'un créneau, d'un ticket… */
 function startFrom(p: NoterPrefill, h: Habitudes, today: string): { screen: Screen; d: Draft | null } {
-  if (p.draft) return { screen: "more", d: p.draft };
   if (p.edit) {
     // Corriger : la même feuille, remplie avec la ligne.
     const l = ligneRemplie(useDataStore.getState(), p.edit);
@@ -311,6 +310,8 @@ function NoterInner() {
       people: st.people,
     };
     const undo = () => useDataStore.setState(snap);
+    // Dicté depuis le + : la carte « C'est noté » du + prend la suite, avec ses détails.
+    if (QUATRE_PARTIES && !edit) return useUiStore.getState().openNoter({ draft: d });
     if (d.type !== "argent" || !edit) {
       const r = enregistrer(d, { h, horses, prenom, dedans, dansMois });
       if (r.question) return setDedansQ(r.question);
@@ -813,9 +814,11 @@ function NoterInner() {
             <Ic n="mic" className="" />
             Le redire
           </button>
-          <button type="button" className="lnk" onClick={() => (setPrev("card"), setPick(null), setScreen("more"))}>
-            Plus de détails
-          </button>
+          {!QUATRE_PARTIES && (
+            <button type="button" className="lnk" onClick={() => (setPrev("card"), setPick(null), setScreen("more"))}>
+              Plus de détails
+            </button>
+          )}
           <button type="button" className="lnk" onClick={backToGrid}>
             Revenir
           </button>
@@ -1069,9 +1072,9 @@ function NoterInner() {
     }
     return (
       <>
-        <button type="button" className="nt-bk" onClick={() => (prefill.draft ? useUiStore.getState().openNoter({ mode: x.type === "rdv" ? "tache" : x.type === "argent" ? "depense" : x.type, ...(x.type === "argent" && x.sens === "in" ? { kind: "recette" as const } : {}) }) : (setPick(null), setScreen(prev)))}>
+        <button type="button" className="nt-bk" onClick={() => (setPick(null), setScreen(prev))}>
           <Ic n="back" className="" />
-          {prefill.draft ? "Revenir" : "Moins de détails"}
+          Moins de détails
         </button>
         {fields}
         <div className="nt-stick">
