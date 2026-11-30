@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { QUATRE_PARTIES } from "@/lib/fonctions";
 
 /**
@@ -29,7 +29,7 @@ function useOuvrirEnHaut() {
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!QUATRE_PARTIES || avant.current === path) return;
     avant.current = path;
     if (retour.current) {

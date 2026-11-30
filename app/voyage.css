@@ -11,58 +11,74 @@ html[data-voyage] {
   /* Le papier prend la main : plus de filets, une ombre verte et douce sous chaque feuille. */
   .carnet :is(.q5-carte, .da-carte, .card, .ce-case, .tl-carte, .cn-card) { box-shadow: var(--da-ombre-carte); }
   .carnet .q5-carte { padding: 18px; }
-  .carnet .pr-hello h1 { font-size: 34px; }
   .carnet .oe { box-shadow: 0 18px 34px -22px color-mix(in srgb, var(--ink) 80%, transparent); }
   .carnet .da-onglets { background: color-mix(in srgb, var(--vert) 7%, var(--paper)); }
   .carnet .da-onglets button { transition: background .28s var(--da-ease), box-shadow .28s var(--da-ease); }
   .carnet .da-onglets button[aria-selected="true"] { box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--vert-deep) 40%, transparent); color: var(--vert-deep); }
   .carnet .da-chiffres > :not(.chaud) { background: color-mix(in srgb, #fff 11%, transparent); }
-  .carnet .da-tete { padding-bottom: 0; }
   .carnet .da-tete-h > div:only-child p { max-width: 290px; text-wrap: balance; }
-  .carnet .da-tete > :not(.voy-cadre) { z-index: 2; }
   .carnet .tb a svg { transition: transform .35s var(--da-ease); }
   .carnet .tb a[aria-current="page"] svg { transform: translateY(-2px) scale(1.08); }
 }
 
-/* ---- Le paysage ---- */
-.voy-cadre { position: relative; overflow: hidden; height: 166px; margin: -38px calc(var(--gut) * -1) 0; pointer-events: none; }
-.carnet .da-tete > .voy-cadre { z-index: 0; }
-.voy-pays { position: absolute; left: 0; bottom: 0; height: 100%; aspect-ratio: 4 / 1; }
+/* ---- Le paysage : une seule scène, dans la coque, à hauteur fixe ---- */
+html[data-voyage] { --voy-titre: 84px; --voy-terre: 176px; --voy-haut: 224px; --voy-t: .3s ease-out; }
+.voy-monde { position: relative; height: 0; pointer-events: none; }
+.voy-cadre { position: absolute; z-index: 0; top: 0; left: 0; right: 0; height: var(--voy-haut); overflow: hidden; contain: strict; visibility: hidden; opacity: 0; transition: opacity .2s, visibility 0s .2s; }
+.voy-monde[data-vu] .voy-cadre { visibility: visible; opacity: 1; transition: opacity .2s; }
+.voy-ciel { position: absolute; inset: 0; transition: opacity var(--voy-t); }
+.voy-ciel.matin { background: linear-gradient(#FDF5E6, color-mix(in srgb, #E9C46A 30%, #FDF5E6)); }
+.voy-ciel.vert { background: var(--vert-deep); }
+html[data-moment="jour"] .voy-monde[data-seuil] .voy-ciel.vert, html:not([data-moment]) .voy-monde[data-seuil] .voy-ciel.vert { opacity: 0; }
+.voy-astre { position: absolute; right: 14%; bottom: 34px; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, #E9C46A 22%, transparent), transparent); }
+html[data-moment="nuit"] .voy-astre { background: radial-gradient(closest-side, color-mix(in srgb, #fff 16%, transparent), transparent); }
+.voy-pays { position: absolute; left: 0; bottom: 0; height: var(--voy-terre); aspect-ratio: 4 / 1; will-change: transform; }
 .voy-pays img { position: absolute; display: block; max-width: none; }
 .voy-pays .voy-fond { inset: 0; width: 100%; height: 100%; }
-.voy-cheval, .voy-elle { width: auto; transform-origin: 50% 100%; }
-.voy-elle { height: 27%; filter: drop-shadow(0 3px 3px rgb(11 51 37 / .35)); }
-html[data-moment="nuit"] .voy-elle { filter: brightness(.62) saturate(.85) drop-shadow(0 3px 3px rgb(11 51 37 / .5)); }
-.voy-astre { position: absolute; right: 12%; top: 4px; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, #E9C46A 34%, transparent), transparent); }
-html[data-moment="nuit"] .voy-astre { background: radial-gradient(closest-side, color-mix(in srgb, #fff 16%, transparent), transparent); }
-.voy-bord { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 22px; display: block; filter: drop-shadow(0 -2px 3px rgb(11 51 37 / .22)); }
+.voy-cheval { width: auto; transform-origin: 50% 100%; }
+.voy-elle { position: absolute; left: 0; bottom: 0; width: 0; height: 27%; will-change: transform; }
+.voy-elle img { left: 0; bottom: 0; width: auto; height: 100%; margin-left: calc(var(--voy-terre) * -.2165); transform-origin: 50% 100%; }
+html[data-moment="nuit"] .voy-elle img { filter: brightness(.62) saturate(.85); }
+.voy-bord { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 22px; display: block; transition: opacity .25s; }
 .voy-bord path { fill: var(--paper); }
-/* Sous le paysage, des chiffres : la colline du devant devient le vert de l'en-tête, qui finit en papier découpé. */
-.da-tete:has(.voy-suite) > .voy-cadre { margin-bottom: -16px; }
-.da-tete:has(.voy-suite) .voy-cadre::after { content: ""; position: absolute; inset: auto 0 0; height: 26%; background: linear-gradient(transparent, var(--vert-deep) 92%); }
-.da-tete:has(.voy-suite) .voy-bord { display: none; }
-html[data-voyage] .carnet .da-tete > .voy-suite { position: relative; padding-bottom: 32px; }
-html[data-voyage] .carnet .da-tete > .voy-suite > .da-chiffres:first-child { margin-top: 0; }
+.voy-suit { position: absolute; inset: auto 0 0; height: 64px; background: linear-gradient(transparent, var(--vert-deep) 66%); opacity: 0; transition: opacity .25s; }
+.carnet:has(.da-tete .voy-suite) .voy-suit { opacity: 1; }
+.carnet:has(.da-tete .voy-suite) .voy-bord { opacity: 0; }
+
+/* Les en-têtes se posent dessus : même hauteur de titre partout, donc rien ne bouge d'un onglet à l'autre. */
+@media (max-width: 1023px) {
+  html[data-voyage] .carnet .da-tete { z-index: 1; min-height: var(--voy-haut); padding-top: 6px; background: none; overflow: visible; overflow-x: clip; }
+  /* Très gros texte : les chiffres passent à la ligne au lieu de sortir de l'écran. */
+  html[data-voyage][data-taille="tres-grand"] .carnet .da-chiffres { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr 1fr; }
+  html[data-voyage] .carnet .da-tete::after { display: none; }
+  html[data-voyage] .carnet .da-tete-h { height: var(--voy-titre); }
+  html[data-voyage] .carnet .da-tete > .voy-suite { position: relative; margin: calc(var(--voy-haut) - 6px - var(--voy-titre) - 14px) calc(var(--gut) * -1) 0; padding: 0 var(--gut) 32px; background: var(--vert-deep); }
+  html[data-voyage] .carnet .da-tete > .voy-suite > .da-chiffres:first-child { margin-top: 0; }
+  .voy-seuil { position: relative; z-index: 1; height: var(--voy-haut); }
+  html[data-voyage] .carnet .voy-seuil .pr-hello { padding-top: 6px; }
+  html[data-voyage] .carnet .voy-seuil .pr-hello h1 { margin: 0; font-size: 32px; font-weight: 780; line-height: 1; letter-spacing: -.035em; font-variation-settings: "wdth" 86; }
+  html[data-voyage] .carnet .voy-seuil .pr-hello p { margin-top: 6px; font-size: 15px; line-height: 1.4; }
+}
 .voy-fin { display: none; }
 html[data-voyage] .carnet .voy-fin { display: block; position: absolute; z-index: 1; left: 0; right: 0; bottom: -1px; height: 20px; background: no-repeat bottom / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 30' preserveAspectRatio='none'%3E%3Cpath fill='%23FCFBF9' d='M0 14C60 2 120 4 190 14S330 26 390 8V30H0Z'/%3E%3C/svg%3E"); }
-html[data-voyage] .carnet .voy-suite .voy-fin { left: calc(var(--gut) * -1); right: calc(var(--gut) * -1); }
 html[data-voyage] .carnet .da-fh { padding-bottom: 38px; }
 
-/* ---- Le seuil de l'Accueil : le matin sur le papier, le vert la nuit ---- */
-html[data-voyage] { --voy-ciel: #FDF5E6; }
-html[data-voyage][data-moment="nuit"] { --voy-ciel: var(--vert-deep, #0B3325); }
-.voy-seuil { position: relative; margin-top: -1px; overflow: hidden; background: linear-gradient(#FDF5E6, color-mix(in srgb, #E9C46A 30%, #FDF5E6)); }
-.voy-seuil .pr-hello { position: relative; z-index: 2; padding-bottom: 4px; }
-.voy-seuil .voy-cadre { height: 210px; margin: -18px 0 0; }
-html[data-moment="nuit"] .voy-seuil { background: linear-gradient(var(--vert-deep), color-mix(in srgb, var(--vert) 85%, var(--ink))); }
+/* ---- La barre du haut prend la couleur du ciel, en fondu ---- */
+html[data-voyage] .carnet .hd.hd2, html[data-voyage] .carnet .hd.hd2:is(*)::before, html[data-voyage] .carnet .hd.hd2:is(*)::after { transition: background-color var(--voy-t); }
+html[data-voyage] .carnet .hd.hd2 :is(.wm, .hd2-gear) { transition: color .3s, background-color .3s; }
+html[data-voyage] .carnet:has(.voy-monde[data-seuil]) .hd.hd2:not(.da-vert) { background: #FDF5E6; border-bottom: 0; box-shadow: none; }
+html[data-voyage] .carnet:has(.voy-monde[data-seuil]) .hd.hd2:not(.da-vert)::before, html[data-voyage] .carnet:has(.voy-monde[data-seuil]) .hd.hd2:not(.da-vert)::after { background: #FDF5E6; }
+html[data-voyage][data-moment="nuit"] .carnet:has(.voy-monde[data-seuil]) .hd.hd2:not(.da-vert), html[data-voyage][data-moment="nuit"] .carnet:has(.voy-monde[data-seuil]) .hd.hd2:not(.da-vert)::before, html[data-voyage][data-moment="nuit"] .carnet:has(.voy-monde[data-seuil]) .hd.hd2:not(.da-vert)::after { background: var(--vert-deep); }
+html[data-voyage][data-moment="nuit"] .carnet:has(.voy-monde[data-seuil]) .hd.hd2 .wm { color: #fff; }
+html[data-voyage][data-moment="nuit"] .carnet:has(.voy-monde[data-seuil]) .hd.hd2 .hd2-gear { background: color-mix(in srgb, #fff 10%, transparent); box-shadow: none; color: #fff; }
 html[data-moment="nuit"] .carnet .voy-seuil :is(h1, p) { color: #fff; }
-html[data-voyage] .carnet:has(.voy-seuil) .hd.hd2 { background: #FDF5E6; border-bottom: 0; box-shadow: none; }
-html[data-voyage] .carnet:has(.voy-seuil) .hd.hd2:is(*)::before, html[data-voyage] .carnet:has(.voy-seuil) .hd.hd2:is(*)::after { background: #FDF5E6; }
-html[data-voyage][data-moment="nuit"] .carnet:has(.voy-seuil) .hd.hd2, html[data-voyage][data-moment="nuit"] .carnet:has(.voy-seuil) .hd.hd2:is(*)::before, html[data-voyage][data-moment="nuit"] .carnet:has(.voy-seuil) .hd.hd2:is(*)::after { background: var(--vert-deep); }
-html[data-moment="nuit"] .carnet:has(.voy-seuil) .hd.hd2 .wm { color: #fff; }
-html[data-voyage][data-moment="nuit"] .carnet:has(.voy-seuil) .hd.hd2 .hd2-gear { background: color-mix(in srgb, #fff 10%, transparent); box-shadow: none; color: #fff; }
 .voy-mot { margin: 30px var(--gut) 0; text-align: center; }
 .carnet .voy-mot .da-mot { text-wrap: balance; }
+
+/* ---- D'un écran à l'autre : un seul fondu court, plus de cascade ; le vert, lui, ne se fond pas ---- */
+html[data-voyage] .carnet .cn-main .rise { animation: voy-vient .26s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: 0s !important; }
+html[data-voyage] .carnet :is(.da-tete-h, .da-onglets, .voy-suite > :not(.voy-fin)) { animation: voy-vient .26s cubic-bezier(.22, 1, .36, 1) backwards; }
+@keyframes voy-vient { from { opacity: 0; } }
 
 /* ---- Les moments ---- */
 .voy-moment { position: relative; margin: 16px var(--gut) 0; border-radius: 12px; overflow: hidden; background: #0B3325; color: #fff; animation: cn-rise .8s cubic-bezier(.22, 1, .36, 1) backwards; }
@@ -92,14 +108,10 @@ html[data-voyage] .carnet .da-fh-visuel { view-transition-name: portrait; }
 ::view-transition-group(portrait) { animation-duration: .42s; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .24s; }
 
-@media (prefers-reduced-motion: reduce) { .voy-moment { animation: none; } html[data-voyage] .carnet .tb a svg { transition: none; } }
-/* Sur ordinateur, les en-têtes sont des cartes : le paysage s'élargit, le bord papier s'en va. */
+@media (prefers-reduced-motion: reduce) { .voy-moment, html[data-voyage] .carnet .cn-main .rise, html[data-voyage] .carnet :is(.da-tete-h, .da-onglets, .voy-suite > :not(.voy-fin)) { animation: none; } html[data-voyage] .carnet .tb a svg, .voy-ciel { transition: none; } }
+/* Sur ordinateur, les en-têtes sont des cartes de largeurs différentes : le vert et le papier, sans paysage. */
 @media (min-width: 1024px) {
-  .voy-cadre, .voy-seuil .voy-cadre { height: 230px; }
-  .voy-pays { height: auto; width: max(100%, 960px); }
-  .voy-seuil { border-radius: 12px; margin-bottom: 16px; }
-  html[data-voyage] .carnet .voy-fin { display: none; }
-  html[data-voyage] .carnet .da-tete > .voy-suite { padding-bottom: 20px; }
-  .voy-bord { display: none; }
+  .voy-monde, html[data-voyage] .carnet .voy-fin { display: none; }
+  html[data-voyage] .carnet .da-tete { padding-bottom: 20px; }
   .voy-moment { max-width: 620px; }
 }

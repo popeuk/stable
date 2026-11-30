@@ -8,6 +8,8 @@ import { NuageSync } from "@/components/bs/nuage-sync";
 import { AideCarte, TitreEcran } from "@/components/bs/nav";
 import { RetourOrdinateur } from "@/components/bs/navigation";
 import { AnalyseOnglets, SuiviOnglets, VitrineOnglets } from "@/components/bs/analyse-onglets-differe";
+import { Paysage } from "@/components/da/voyage";
+import { QUATRE_PARTIES } from "@/lib/fonctions";
 import { Passage } from "@/components/da/passage";
 import { Secours } from "@/components/bs/secours-garde";
 import { LimiteCoque } from "@/components/bs/ecran-erreur-differe";
@@ -31,7 +33,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           Aller au contenu
         </a>
         <OnboardingGate />
-        <Passage />
         <Autopilot />
         <RappelDuMatin />
         <SessionSync />
@@ -47,6 +48,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="cn-page" style={{ paddingBottom: 0, paddingTop: 0 }}>
               <RetourOrdinateur />
               <AideCarte />
+              {QUATRE_PARTIES && <Paysage />}
               <AnalyseOnglets />
               <SuiviOnglets />
               <VitrineOnglets />
@@ -60,6 +62,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </ClientGate>
           </Secours>
         </main>
+        {/* Après l’écran : son effet passe derrière le défilement de Next. */}
+        <Passage />
         <BandeauxDifferes />
         <TabBar />
         <FeuillesDifferees />

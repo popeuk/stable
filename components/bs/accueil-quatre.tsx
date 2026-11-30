@@ -16,7 +16,6 @@ import { usePeriodStore } from "@/stores/period-store";
 import { monthBreakdown } from "@/lib/domain/ticket";
 import { currentPeriod, periodKey } from "@/lib/utils/period";
 import { usePresence } from "@/components/bs/presence";
-import { Voyage } from "@/components/da/voyage";
 import { Moment } from "@/components/da/moment";
 import { PhraseDuJour } from "@/components/da/phrase-du-jour";
 import { AValiderCarte } from "@/components/da/a-valider";
@@ -72,7 +71,6 @@ export function AccueilQuatre() {
             <p>Ton écurie commence ici.</p>
           )}
         </div>
-        <Voyage accueil />
       </div>
       {etat !== "inconnu" && etat !== "erreur" && (
         <>

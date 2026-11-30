@@ -13,8 +13,11 @@ export function lieuDe(path: string): number {
   return 0;
 }
 
-/** Le milieu de la vue pour chaque lieu. */
-export const VUE = [0.15, 0.35, 0.55, 0.72, 0.9] as const;
+/** Les écrans qui ont un en-tête vert ou le seuil de l'Accueil : le paysage s'y montre. */
+export const aLePaysage = (path: string) => /^\/(accueil|planning|valider|equipe|chevaux|prestations|argent|tva|te-trouver|te-choisir|en-vivre|ma-fiche|mon-site|demandes|reglages)\/?$/.test(path);
+
+/** Où l'on en est du trajet, de 0 (le bord gauche) à 1 (le bord droit) : chaque onglet avance d'autant. */
+export const VUE = [0, 0.25, 0.5, 0.75, 1] as const;
 /** Les pieds de la gérante, sur le chemin. */
 export const PIED: readonly (readonly [number, number])[] = [
   [0.1, 0.775],

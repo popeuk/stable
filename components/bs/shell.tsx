@@ -166,18 +166,18 @@ export function TabBar() {
     return (
       <nav className="tb ac-tb bq-tb sans-plus pr-tb q4-tb" aria-label="Navigation principale">
         <div>
-          <Link href="/accueil" aria-current={on(["/accueil"])}>
+          <Link href="/accueil" scroll={false} aria-current={on(["/accueil"])}>
             <Ic n="home" />
             Accueil
           </Link>
-          <Link href="/planning" aria-current={on(TAB_PLANNING)} aria-label={`Planning${planning ? "" : " : avec l’abonnement"}`}>
+          <Link href="/planning" scroll={false} aria-current={on(TAB_PLANNING)} aria-label={`Planning${planning ? "" : " : avec l’abonnement"}`}>
             <span className="ac-ic">
               <Ic n="cal" />
               {!planning && cadenas}
             </span>
             <span aria-hidden="true">Planning</span>
           </Link>
-          <Link href="/chevaux?vue=clients" aria-current={on(TAB_ECURIE)} aria-label={`Mon écurie${count ? ` : ${count} client${count > 1 ? "s" : ""} à faire payer` : ""}`}>
+          <Link href="/chevaux?vue=clients" scroll={false} aria-current={on(TAB_ECURIE)} aria-label={`Mon écurie${count ? ` : ${count} client${count > 1 ? "s" : ""} à faire payer` : ""}`}>
             <span className="ac-ic">
               <Ic n="horse" />
               {count > 0 && (
@@ -188,14 +188,14 @@ export function TabBar() {
             </span>
             <span aria-hidden="true">Mon écurie</span>
           </Link>
-          <Link href="/argent" aria-current={on(TAB_SUIVI)} aria-label={`Suivi${argent ? "" : " : avec l’abonnement"}`}>
+          <Link href="/argent" scroll={false} aria-current={on(TAB_SUIVI)} aria-label={`Suivi${argent ? "" : " : avec l’abonnement"}`}>
             <span className="ac-ic">
               <Ic n="euro" />
               {!argent && cadenas}
             </span>
             <span aria-hidden="true">Suivi</span>
           </Link>
-          <Link href="/te-trouver" aria-current={on(TAB_ANALYSE)} aria-label={`Analyse${estOuverte(etat.trouver) ? "" : " : avec l’abonnement"}`}>
+          <Link href="/te-trouver" scroll={false} aria-current={on(TAB_ANALYSE)} aria-label={`Analyse${estOuverte(etat.trouver) ? "" : " : avec l’abonnement"}`}>
             <span className="ac-ic">
               <Ic n="chart" />
               {!estOuverte(etat.trouver) && cadenas}
