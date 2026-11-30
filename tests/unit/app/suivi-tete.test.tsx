@@ -52,7 +52,7 @@ const encart = (c: HTMLElement) => ({
 const suivi = () => ({ titre: net(boite.querySelector(".da-ob-nav span")?.textContent), ...encart(boite.querySelector<HTMLElement>(".da-ob .oe")!) });
 /** L'encart de l'Accueil. */
 const accueil = () => encart(boite.querySelector<HTMLElement>(".oe")!);
-/** Monte la tête du Suivi pour le mois en cours, puis l'Accueil : mêmes chiffres, mais le Suivi dit toujours « fait sur objectif » en euros. */
+/** Monte la tête du Suivi pour le mois en cours, puis l'Accueil : mêmes chiffres, toujours « fait sur objectif » en euros. */
 const lesDeux = async () => {
   await monterSuivi();
   const s = suivi();
@@ -61,8 +61,11 @@ const lesDeux = async () => {
   await monterAccueil();
   const a = accueil();
   expect([a.quand, a.href]).toEqual([s.quand, s.href]);
-  expect(s.h2).toBeNull();
-  expect(s.grand).toContain(fait()); // en tête du Suivi, toujours des euros
+  // Toujours des euros, les mêmes sur les deux écrans ; le Suivi dit le mois dans ses flèches.
+  expect([a.h2, s.h2]).toEqual([s.titre, null]);
+  expect([a.grand, a.paliers]).toEqual([s.grand, s.paliers]);
+  expect(a.grand).toContain(fait());
+  expect(a.grand).not.toMatch(/tenu/);
   return { ...s, a };
 };
 const revenu = () => monthBreakdown(st() as never, { year: 2026, month: 11 }).revenue;
@@ -95,7 +98,7 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     boite.remove();
   });
 
-  it("avec un chiffre visé : « Pour tes {cible} », « plus que {reste} », puis réalisés, pourcentage et objectifs tenus", async () => {
+  it("avec un chiffre visé : « {fait} sur {cible} », « plus que {reste} » et le pourcentage", async () => {
     useDataStore.setState({
       seances: [seance({})],
       objectifs: [
@@ -111,10 +114,8 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     expect(s.grand).toBe(`${fait()} sur 3 500 €`);
     expect(s.haut).toBe(`plus que ${net(eur(3500 - Math.round(revenu())))}`);
     expect(s.bas).toBe(`${pct} % de l'objectif`);
-    expect(s.a.h2).toBe("Pour tes 3 500 € de novembre");
     expect(s.quand).toBe("encore 2 jours");
-    expect(s.a.grand).toBe(`plus que ${net(eur(3500 - Math.round(revenu())))}`);
-    expect(s.a.bas).toBe(`${fait()} réalisés · ${pct} % · 1 sur 3 tenus`);
+    expect(s.a.bas).toBe(`${pct} % · plus que ${net(eur(3500 - Math.round(revenu())))}`);
     expect(s.paliers).toEqual([]);
     expect(s.href).toBe("/argent#objectifs");
   });
@@ -123,7 +124,6 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     useSettingsStore.setState({ objectiveCa: 3000, objective: 900 });
     const s = await lesDeux();
     expect(s.grand).toBe(`${fait()} sur 3 000 €`);
-    expect(s.a.h2).toBe("Pour tes 3 000 € de novembre");
   });
 
   it("objectif dépassé : « c'est fait, +{au-dessus} »", async () => {
@@ -131,23 +131,16 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     const s = await lesDeux();
     expect(s.grand).toBe(`${fait()} sur 400 €`);
     expect(s.haut).toBe(`c'est fait, +${net(eur(Math.round(revenu()) - 400))}`);
-    expect(s.a.grand).toBe(s.haut);
+    expect(s.a.bas).toContain(s.haut);
   });
 
-  it("sans chiffre mais avec des objectifs : le Suivi reste en euros et propose un montant, l'Accueil dit « {tenus} sur {total} »", async () => {
+  it("sans chiffre mais avec des objectifs : on reste en euros et on propose un montant", async () => {
     // « Pas de chiffre ce mois-ci » l'emporte sur le réglage de départ.
     useSettingsStore.setState({ objectiveCa: 8000, objective: 1500 });
     useDataStore.setState({ objectifs: [obj({ id: "ca", kind: "ca", sort: 0 }), obj({ id: "t1", title: "Commander le foin", doneAt: "2026-11-02T10:00:00" }), obj({ id: "t2", title: "Réparer la clôture", sort: 2 })] });
     const s = await lesDeux();
     expect(s.grand).toBe(`${fait()} encaissés`);
     expect(s.paliers).toHaveLength(3);
-    expect(s.a.grand).toBe("1 sur 2 objectifs tenus");
-    expect(s.a.bas).toBe(`${fait()} encaissés`);
-    act(() => racine.unmount());
-    racine = createRoot(boite);
-    useDataStore.setState({ objectifs: [obj({ id: "ca", kind: "ca", sort: 0 }), obj({ id: "t2", title: "Réparer la clôture" })] });
-    const u = await lesDeux();
-    expect(u.a.grand).toBe("0 sur 1 objectif tenu");
   });
 
   it("rien de visé : « {fait} encaissés » et trois montants ronds ; en toucher un pose le chiffre du mois", async () => {
@@ -161,7 +154,7 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     expect(boite.textContent).not.toMatch(/restent|manquent/);
     await clic(boite.querySelector<HTMLButtonElement>(".oe-paliers button")!);
     expect(st().objectifs?.find((o) => o.kind === "ca" && o.mois === "2026-11")?.cible).toBe(base);
-    expect(accueil().h2).toBe(`Pour tes ${net(eur(base))} de novembre`);
+    expect(accueil().grand).toBe(`${fait()} sur ${net(eur(base))}`);
   });
 
   it("mois passé : « mois terminé », pas de montants ; mois à venir : montants pris sur le mois en cours, « d'octobre » élidé", async () => {
@@ -209,7 +202,7 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     racine = createRoot(boite);
     usePeriodStore.setState({ active: { year: 2026, month: 10 }, preset: "month" });
     await monterAccueil();
-    expect(accueil().h2).toBe("Pour tes 3 000 € de novembre");
+    expect(accueil().grand).toBe(`${fait()} sur 3 000 €`);
   });
 
   it("l'encart de l'Accueil lit toujours le mois en cours, et son lien ramène le Suivi sur ce mois-ci", async () => {

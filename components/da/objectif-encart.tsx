@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * L'encart objectif de l'Accueil (choix de Samuel du 29 novembre 2026,
- * proposition « E · Encre ») : une carte aubergine qui tranche avec le vert,
- * le chiffre qui reste à faire en grand, et le mois comme une règle graduée
- * où l'objectif est un repère. Sans objectif, trois montants ronds à toucher
- * posent le chiffre visé du mois (poserCa), avec « Annuler ».
- * Les phrases et le pourcentage restent ceux de teteDuMois (Suivi).
+ * L'encart objectif de l'Accueil et de la tête du Suivi (choix de Samuel du
+ * 29 novembre 2026, proposition « E · Encre ») : une carte aubergine qui
+ * tranche avec le vert, et le mois comme une règle graduée où l'objectif est
+ * un repère. Toujours en euros, « 5 475 € sur 7 000 € », jamais en nombre
+ * d'objectifs tenus (30 novembre 2026 ; le détail est dans etat-du-mois.tsx).
+ * Sans chiffre visé, trois montants ronds à toucher le posent (poserCa), avec
+ * « Annuler ».
  */
 import Link from "next/link";
 import { Ic, eur } from "@/components/carnet/ui";
@@ -58,14 +59,13 @@ function Regle({ fait, cible, marques }: { fait: number; cible: number; marques:
  * droite (« encore 2 jours », « mois terminé ») ; `peutFixer` : le mois en cours
  * ou à venir (un mois passé ne propose pas de montants) ; `reference` : ce sur
  * quoi s'appuient les montants proposés (le mois en cours pour un mois à venir) ;
- * `suivi` : en tête du Suivi, le mois est déjà dit au-dessus (flèches) et l'objectif
- * se lit toujours en euros, « 5 475 € sur 7 000 € », jamais en nombre d'objectifs
- * tenus (demande de Samuel, 30 novembre 2026 ; le détail est dans etat-du-mois.tsx).
+ * `suivi` : en tête du Suivi, le mois est déjà dit au-dessus (flèches).
  */
 export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, reference, tenus, className = "", suivi = false }: { t: TeteDuMois; fait: number; cible: number; nom: string; mois: string; quand: string; peutFixer: boolean; reference: number; tenus: { tenus: number; total: number }; className?: string; suivi?: boolean }) {
   const say = useUiStore((s) => s.say);
   const pct = cible ? Math.round((fait / cible) * 100) : 0;
   const manque = Math.max(0, cible - fait);
+  const reste = manque ? `plus que ${eur(manque)}` : fait > cible ? `c’est fait, +${eur(fait - cible)}` : "c’est fait";
   const paliers = paliersDe(reference);
 
   const choisir = (p: number) => {
@@ -85,57 +85,21 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, re
   return (
     <section className={`oe ${className}`} aria-label={t.titre}>
       <div className="oe-haut">
-        {suivi ? <span>{cible > 0 ? (manque ? `plus que ${eur(manque)}` : fait > cible ? `c’est fait, +${eur(fait - cible)}` : "c’est fait") : ""}</span> : <h2>{cible ? `Pour tes ${eur(cible)} ${deMois(nom)}` : t.titre}</h2>}
+        {suivi ? <span>{cible > 0 ? reste : ""}</span> : <h2>{t.titre}</h2>}
         <span>{quand}</span>
       </div>
 
       {cible > 0 ? (
         <>
           <p className="oe-grand">
-            {suivi ? (
-              <>
-                <b>{eur(fait)}</b> sur {eur(cible)}
-              </>
-            ) : manque ? (
-              <>
-                plus que <b>{eur(manque)}</b>
-              </>
-            ) : (
-              <>
-                c’est fait, <b>+{eur(fait - cible)}</b>
-              </>
-            )}
+            <b>{eur(fait)}</b> sur {eur(cible)}
           </p>
           <div role="img" aria-label={`${eur(fait)} réalisés, ${pct} % de ton objectif`}>
             <Regle fait={fait} cible={cible} marques={[]} />
           </div>
           <div className="oe-bas">
             <span>
-              {suivi ? (
-                `${pct} % de l’objectif`
-              ) : (
-                <>
-                  <b>{eur(fait)}</b> réalisés · {pct} %{tenus.total ? ` · ${tenus.tenus} sur ${tenus.total} tenus` : ""}
-                </>
-              )}
-            </span>
-            {lien}
-          </div>
-        </>
-      ) : tenus.total > 0 && !suivi ? (
-        <>
-          <p className="oe-grand">
-            <b>
-              {tenus.tenus} sur {tenus.total}
-            </b>{" "}
-            objectif{tenus.total > 1 ? "s" : ""} tenu{tenus.total > 1 ? "s" : ""}
-          </p>
-          <div className="oe-piste seule" role="img" aria-label={`${t.barre} % de tes objectifs tenus`}>
-            <i className="oe-fait" style={{ width: `${t.barre}%` }} />
-          </div>
-          <div className="oe-bas">
-            <span>
-              <b>{eur(fait)}</b> encaissés
+              {suivi ? `${pct} % de l’objectif` : `${pct} % · ${reste}`}
             </span>
             {lien}
           </div>

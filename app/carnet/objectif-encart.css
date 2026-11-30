@@ -1,6 +1,6 @@
-/* L'encart objectif de l'Accueil (components/da/objectif-encart.tsx) : l'encre
-   aubergine de la charte pour trancher avec le vert, le rose pour ce qui reste
-   à faire, le foin pour le repère et le montant le plus proche. */
+/* L'encart objectif de l'Accueil et du Suivi (components/da/objectif-encart.tsx) : l'encre
+   aubergine de la charte pour trancher avec le vert, le rose pour ce qui
+   est encaissé, le foin pour le repère et le montant le plus proche. */
 .carnet .oe { margin: 10px 0 0; padding: 16px 16px 6px; border-radius: var(--bloc-r); background: var(--ink); color: #fff; overflow: hidden; }
 .carnet .oe.oe-accueil { margin: 14px var(--gut) 0; animation-delay: .14s; }
 .carnet .oe-haut { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
@@ -11,7 +11,6 @@
 
 .carnet .oe-regle { position: relative; margin: 18px 0 0; padding-bottom: 24px; }
 .carnet .oe-piste { position: relative; height: 18px; border-radius: 5px; background: color-mix(in srgb, #fff 14%, transparent); }
-.carnet .oe-piste.seule { margin: 16px 0 4px; height: 12px; overflow: hidden; }
 .carnet .oe-fait { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: #fff; transform-origin: left; animation: da-pousse 1.1s var(--da-ease) .15s backwards; }
 .carnet .oe-repere { position: absolute; top: -7px; bottom: -7px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--hay); }
 .carnet .oe-marque { position: absolute; top: -5px; height: 28px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--hay); }
@@ -20,7 +19,6 @@
 .carnet .oe-traits span:first-child small { left: 0; transform: none; }
 
 .carnet .oe-bas { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; font-size: 13.5px; color: #CFC6D6; font-variant-numeric: tabular-nums; }
-.carnet .oe-bas b { color: #fff; font-weight: 760; }
 .carnet .oe-lien { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 44px; font-size: 14.5px; font-weight: 720; color: #fff; text-decoration: none; }
 .carnet .oe svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
