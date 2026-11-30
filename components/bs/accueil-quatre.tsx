@@ -20,6 +20,10 @@ import { addMonths, currentPeriod, periodKey } from "@/lib/utils/period";
 import { usePresence } from "@/components/bs/presence";
 import { useEcurieVide, useVuDuGuide } from "@/components/da/guide";
 import { estMembre } from "@/lib/guide";
+import { getSession } from "@/lib/account/session";
+import type { Fiche } from "@/lib/account/api";
+import { jaugeFiche } from "@/lib/fiche-jauge";
+import { withBase } from "@/components/bs/ui";
 import { Moment } from "@/components/da/moment";
 import { PhraseDuJour } from "@/components/da/phrase-du-jour";
 import { AValiderCarte } from "@/components/da/a-valider";
@@ -37,7 +41,9 @@ const CheminCarte = dynamic(() => import("@/components/da/chemin-carte").then((m
 export function AccueilQuatre() {
   const gerant = useSettingsStore((s) => s.gerant);
   const { etat, fiche, etapes } = usePresence();
-  const prenom = gerant.trim().split(/\s+/)[0];
+  // Un compte qui vient de donner son nom : les réglages ne le connaissent pas encore.
+  const session = getSession();
+  const prenom = (gerant.trim() || (session?.kind === "compte" ? session.prenom : "") || "").split(/\s+/)[0];
   const bonjour = prenom ? `Bonjour ${prenom}.` : "Bonjour.";
 
   const chevaux = useDataStore((s) => s.horses.filter((h) => !h.isArchived).length);
@@ -76,8 +82,6 @@ export function AccueilQuatre() {
             <p>On ouvre ta fiche…</p>
           ) : etat === "erreur" ? (
             <p>bestable.fr ne répond pas pour le moment. Vérifie ta connexion internet, puis reviens.</p>
-          ) : fiche?.en_attente ? (
-            <p>On vérifie que c’est bien ton écurie. Ce que tu remplis est gardé en attendant.</p>
           ) : chezToi ? (
             <p>{chezToi} chez toi.</p>
           ) : (
@@ -87,6 +91,7 @@ export function AccueilQuatre() {
       </div>
       {etat !== "inconnu" && etat !== "erreur" && (
         <>
+          {fiche && <FicheCarte fiche={fiche} />}
           {guide && <CheminCarte question={question} />}
           {vide && <Rentabilite />}
           {vide && argent && !guide && (
@@ -106,6 +111,28 @@ export function AccueilQuatre() {
       )}
       <div className="end" />
     </>
+  );
+}
+
+/** Sa fiche bestable.fr, ce pour quoi on est souvent venu : où elle en est, ce qui lui manque. Gratuite, et dite gratuite. */
+function FicheCarte({ fiche }: { fiche: Fiche }) {
+  const j = jaugeFiche(fiche);
+  const suivant = j.manque.find((m) => !(fiche.en_attente && m.k === "photos"));
+  return (
+    <Link href="/ma-fiche" className="fi-carte rise">
+      <span className="fi-im" style={{ backgroundImage: `url(${fiche.photos[0]?.url || withBase("/img/carnet/accueil-premier.webp")})` }} />
+      <span className="fi-t">
+        <b>{fiche.title}</b>
+        <small>{fiche.en_attente ? "Ta fiche, en vérification" : "Ta fiche, en ligne"} · gratuite</small>
+        <span className="fi-j" role="img" aria-label={`${j.n} informations sur ${j.total}`}>
+          {Array.from({ length: j.total }, (_, i) => (
+            <i key={i} className={i < j.n ? "on" : undefined} />
+          ))}
+        </span>
+        <small className="fi-m">{suivant ? `À ajouter : ${suivant.t.toLowerCase()}` : "Elle est complète"}</small>
+      </span>
+      <Ic n="chev" className="" />
+    </Link>
   );
 }
 

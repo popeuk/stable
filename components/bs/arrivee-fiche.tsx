@@ -105,6 +105,7 @@ export function ArriveeFiche({ ficheId = 0, nouvelle, onRetour }: { ficheId?: nu
   const [precisions, setPrecisions] = useState("");
   const [atteste, setAtteste] = useState(false);
 
+  const [prisParAutre, setPrisParAutre] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [listing, setListing] = useState<Listing | null>(null);
@@ -247,11 +248,11 @@ export function ArriveeFiche({ ficheId = 0, nouvelle, onRetour }: { ficheId?: nu
 
   function manqueRev(): string {
     if (nom.trim().split(/\s+/).length < 2) return "Indique ton nom et ton prénom.";
-    if (!fonction.trim()) return "Indique ta fonction.";
     if (tel.replace(/\D/g, "").length < 9) return "Indique un téléphone où te joindre.";
-    if (!raison.trim()) return "Indique la raison sociale de l’écurie.";
-    if (siret.replace(/\D/g, "").length !== 14) return "Le numéro SIRET compte 14 chiffres.";
-    if (!atteste) return "Coche l’attestation pour envoyer ta demande.";
+    // Le SIRET aide à vérifier, il ne bloque plus (décision de Samuel, 30 novembre 2026) ; commencé, il doit être entier.
+    const s = siret.replace(/\D/g, "").length;
+    if (s && s !== 14) return "Le numéro SIRET compte 14 chiffres. Tu peux aussi le laisser vide.";
+    if (!atteste) return "Coche l’attestation pour continuer.";
     return "";
   }
 
@@ -264,6 +265,7 @@ export function ArriveeFiche({ ficheId = 0, nouvelle, onRetour }: { ficheId?: nu
     try {
       const [prenom, ...reste] = nom.trim().split(/\s+/);
       await api.majMoi({ prenom, nom: reste.join(" "), telephone: tel.trim() }).catch(() => undefined);
+      updateAccount({ prenom, nom: reste.join(" ") });
       const demande = { fonction: fonction.trim(), telephone: tel.trim(), raison: raison.trim(), siret: siret.replace(/\D/g, ""), message: precisions.trim() };
       const r = nouvelle
         ? await api.creer({ ...demande, univers: nouvelle.univers, fiche: { ...saisie, title: nouvelle.title, code_postal: nouvelle.code_postal, commune: nouvelle.commune } })
@@ -281,6 +283,8 @@ export function ArriveeFiche({ ficheId = 0, nouvelle, onRetour }: { ficheId?: nu
       }
       // Ajoutée alors qu'elle est déjà dans l'annuaire : on ouvre sa fiche.
       if (e?.code === "doublon" && e.data.fiche) return window.location.assign(withBase(`/compte/inscription?fiche=${(e.data.fiche as { id: number }).id}`));
+      // Quelqu'un d'autre a déjà demandé cette fiche : à Be Stable de trancher, l'app s'ouvre quand même.
+      if (e?.code === "revendication_en_cours" || e?.code === "deja_revendiquee") setPrisParAutre(true);
       setErr(dire(x, "La demande n’est pas partie. Réessaie dans un instant."));
     } finally {
       setBusy(false);
@@ -401,13 +405,13 @@ export function ArriveeFiche({ ficheId = 0, nouvelle, onRetour }: { ficheId?: nu
     return (
       <div className="bq-arr bq-win">
         <section className="bq-win-hero" style={{ backgroundImage: `linear-gradient(90deg,var(--vert-deep) 52%,rgba(11,51,37,.6) 66%,rgba(11,51,37,0) 86%),url(${ILL("sereine")})` }}>
-          <h1>{validee ? "Ta fiche est à ton nom." : "Ta demande est envoyée."}</h1>
+          <h1>{validee ? "Ta fiche est à ton nom." : "Ton compte est ouvert."}</h1>
           <p>
             {validee
               ? `Ton adresse e-mail est celle de la fiche : pas besoin d’attendre. Voici ${nomDe(fiche.title)} telle que les cavaliers la voient.`
               : nouvelle
-                ? `Après vérification, la fiche ${nomDe(fiche.title)} sera publiée à ton nom. Voici ta fiche telle que les cavaliers la verront.`
-                : `Après vérification, ${nomDe(fiche.title)} sera à ton nom. Voici ta fiche telle que les cavaliers la verront.`}
+                ? `Tu peux te servir de l’app dès maintenant. La fiche ${nomDe(fiche.title)} sera publiée après une petite vérification.`
+                : `Tu peux te servir de l’app dès maintenant. Tes changements sur ${nomDe(fiche.title)} seront publics après une petite vérification.`}
           </p>
         </section>
         <article className="bq-win-card" aria-label="Ta fiche sur bestable.fr">
@@ -495,15 +499,15 @@ export function ArriveeFiche({ ficheId = 0, nouvelle, onRetour }: { ficheId?: nu
                     <Ic n="ck" className="" />
                   </span>
                   <div>
-                    <b>Demande envoyée</b>
-                    <small>{prixAffiche && placesAffiche ? "Aujourd’hui, avec tes prix et tes places." : "Aujourd’hui, avec tes réponses."}</small>
+                    <b>Ton compte est ouvert</b>
+                    <small>{prixAffiche && placesAffiche ? "Tes prix et tes places sont gardés." : "Tes réponses sont gardées."}</small>
                   </div>
                 </li>
                 <li className="now">
                   <span className="d" />
                   <div>
-                    <b>Nous contrôlons ton SIRET</b>
-                    <small>Compte deux jours ouvrés. En cas de doute, nous t’appelons.</small>
+                    <b>Une petite vérification, de notre côté</b>
+                    <small>Juste pour être sûrs que c’est bien ton écurie. Tu n’as rien à faire.</small>
                   </div>
                 </li>
                 <li>
@@ -520,12 +524,12 @@ export function ArriveeFiche({ ficheId = 0, nouvelle, onRetour }: { ficheId?: nu
         </section>
         <div className="bq-win-cta">
           <button type="button" className="btn full" onClick={() => compte && entrer(compte)}>
-            Découvrir mon app
+            Entrer dans l’app
             <Ic n="arrow" className="" />
           </button>
           {!validee && (
-            <button type="button" className="lnk" onClick={() => compte && (enter(compte, "/ma-fiche#vt-photos"), undefined)}>
-              Préparer mes photos en attendant
+            <button type="button" className="lnk" onClick={() => compte && (enter(compte, "/ma-fiche"), undefined)}>
+              Continuer ma fiche
             </button>
           )}
         </div>
@@ -684,7 +688,7 @@ export function ArriveeFiche({ ficheId = 0, nouvelle, onRetour }: { ficheId?: nu
       </button>
     ) : null;
   } else if (etape === "rev") {
-    titre = "Confirmer que tu diriges cette écurie";
+    titre = "Dis-nous qui tu es";
     sous = "Ces informations servent à la vérification et ne sont pas publiées. C’est gratuit, sans commission sur tes pensions.";
     const siretN = siret.replace(/\D/g, "").length;
     corps = (
@@ -696,7 +700,9 @@ export function ArriveeFiche({ ficheId = 0, nouvelle, onRetour }: { ficheId?: nu
             <input autoComplete="name" value={nom} onChange={(e) => setNom(e.target.value)} />
           </label>
           <label className="bq-q-f">
-            <span>Fonction</span>
+            <span>
+              Fonction <em>facultatif</em>
+            </span>
             <input value={fonction} onChange={(e) => setFonction(e.target.value)} placeholder="Gérante, propriétaire, responsable…" />
           </label>
           <label className="bq-q-f">
@@ -709,35 +715,48 @@ export function ArriveeFiche({ ficheId = 0, nouvelle, onRetour }: { ficheId?: nu
             {email.trim()}, vérifié par le code
           </p>
         </fieldset>
-        <fieldset className="bq-q-g">
-          <legend>L’écurie</legend>
-          <label className="bq-q-f">
-            <span>Raison sociale</span>
-            <input autoComplete="organization" value={raison} onChange={(e) => setRaison(e.target.value)} />
-          </label>
-          <label className="bq-q-f">
-            <span>Numéro SIRET</span>
-            <input inputMode="numeric" value={siret} onChange={(e) => setSiret(e.target.value.replace(/[^\d ]/g, "").slice(0, 20))} placeholder="14 chiffres" />
-            <small className={siretN === 14 ? "ok" : undefined}>
-              {siretN === 14 && <Ic n="ck" className="" />}
-              14 chiffres. Nous vérifions qu’il correspond à l’écurie.
-            </small>
-          </label>
-          <label className="bq-q-f">
-            <span>
-              Précisions <em>facultatif</em>
-            </span>
-            <textarea rows={2} value={precisions} onChange={(e) => setPrecisions(e.target.value)} placeholder="Ajoute ce qui peut nous aider à faire le lien avec l’écurie." />
-          </label>
-        </fieldset>
+        <details className="bq-q-alt">
+          <summary>Aider à vérifier plus vite (SIRET, facultatif)</summary>
+          <fieldset className="bq-q-g">
+            <legend>L’écurie</legend>
+            <label className="bq-q-f">
+              <span>
+                Raison sociale <em>facultatif</em>
+              </span>
+              <input autoComplete="organization" value={raison} onChange={(e) => setRaison(e.target.value)} />
+            </label>
+            <label className="bq-q-f">
+              <span>
+                Numéro SIRET <em>facultatif</em>
+              </span>
+              <input inputMode="numeric" value={siret} onChange={(e) => setSiret(e.target.value.replace(/[^\d ]/g, "").slice(0, 20))} placeholder="14 chiffres" />
+              <small className={siretN === 14 ? "ok" : undefined}>
+                {siretN === 14 && <Ic n="ck" className="" />}
+                14 chiffres. Il nous aide à vérifier plus vite.
+              </small>
+            </label>
+            <label className="bq-q-f">
+              <span>
+                Précisions <em>facultatif</em>
+              </span>
+              <textarea rows={2} value={precisions} onChange={(e) => setPrecisions(e.target.value)} placeholder="Ajoute ce qui peut nous aider à faire le lien avec l’écurie." />
+            </label>
+          </fieldset>
+        </details>
         <button type="button" className={`bq-att${atteste ? " on" : ""}`} aria-pressed={atteste} onClick={() => (setAtteste(!atteste), setErr(""))}>
           <span className="b">{atteste && <Ic n="ck" className="" />}</span>
           <span>J’atteste sur l’honneur diriger cette écurie ou être habilité à la représenter.</span>
         </button>
       </>
     );
-    cta = busy ? "Envoi…" : "Envoyer ma demande";
+    cta = busy ? "Envoi…" : "Ouvrir mon compte";
     suite = envoyer;
+    if (prisParAutre)
+      alt = (
+        <button type="button" className="lnk" onClick={() => compte && entrer(compte)}>
+          Entrer dans l’app sans attendre
+        </button>
+      );
   }
 
   return (

@@ -589,8 +589,8 @@ export function Rejoindre({ ficheId = 0, creer = false, retrouver = false, depui
             <Ill n="rosette" alt="La gérante brandit une rosette." />
           </div>
           <div className="q rise" style={{ animationDelay: ".08s" }}>
-            <h1>{listing?.status === "validee" ? "Ta fiche est à toi." : "Demande envoyée."}</h1>
-            <p>{listing?.status === "validee" ? "Tout est prêt dans Be Stable." : "On vérifie à la main, en général sous deux jours ouvrés. Tu reçois un e-mail dès que la fiche est à toi."}</p>
+            <h1>{listing?.status === "validee" ? "Ta fiche est à toi." : "Ton compte est ouvert."}</h1>
+            <p>{listing?.status === "validee" ? "Tout est prêt dans Be Stable." : "Tu peux te servir de l’app dès maintenant. Une petite vérification de notre côté, et tu reçois un e-mail dès que la fiche est à toi."}</p>
           </div>
           <div className="foot">
             <button type="button" className="btn full" onClick={() => compte && entrer(compte, "/accueil")}>

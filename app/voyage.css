@@ -118,3 +118,16 @@ html[data-voyage] .carnet .da-fh-visuel { view-transition-name: portrait; }
 
 .carnet .voy-moment p .voy-moment-l { display: flex; width: max-content; border: 0; font: inherit; font-size: 15px; font-weight: 720; cursor: pointer; }
 .carnet .voy-moment p:has(.voy-moment-l) ~ .voy-moment-l { background: none; color: #fff; padding: 0 4px; margin-top: 2px; }
+
+/* ---- Sa fiche, en tête de l'Accueil ---- */
+.carnet .fi-carte { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 14px; margin: 14px var(--gut) 0; padding-right: 14px; border-radius: 12px; overflow: hidden; background: var(--sheet); box-shadow: var(--da-ombre-carte); color: var(--ink); text-decoration: none; }
+.carnet .fi-im { align-self: stretch; min-height: 104px; background: #DCE7E1 center / cover; }
+.carnet .fi-t { display: grid; gap: 4px; padding: 12px 0; min-width: 0; }
+.carnet .fi-t b { font-size: 17px; font-weight: 760; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.carnet .fi-t small { font-size: 13.5px; line-height: 1.3; color: var(--ink2); }
+.carnet .fi-j { display: flex; gap: 3px; margin: 3px 0 1px; }
+.carnet .fi-j i { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--vert) 14%, var(--paper)); }
+.carnet .fi-j i.on { background: var(--vert); }
+.carnet .fi-t .fi-m { font-weight: 650; color: var(--vert); }
+.carnet .fi-carte > svg { width: 18px; height: 18px; fill: none; stroke: var(--ink3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.carnet .dm-vide .btn { margin-top: 14px; }

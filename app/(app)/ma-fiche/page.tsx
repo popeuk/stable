@@ -273,7 +273,7 @@ function MaFiche() {
         <Ic n="clock" className="" />
       </span>
       <span>
-        <b>On vérifie que c’est bien ton écurie.</b> Ce que tu remplis ici est gardé, et ira sur ta fiche dès qu’elle sera validée.
+        <b>Continue, tout est gardé.</b> Ce que tu remplis ira sur ta fiche publique après une petite vérification, de notre côté.
       </span>
     </div>
   ) : (

@@ -11,6 +11,7 @@ import { Ic, Ill } from "@/components/carnet/ui";
 import { initiales, prenomDe } from "@/components/bs/accueil-briques";
 import { aRepondu, quandDemande, useDemandes } from "@/lib/account/demandes";
 import { api, ApiError, type DemandeCavalier } from "@/lib/account/api";
+import { useMaFiche } from "@/lib/account/ma-fiche";
 import { getSession } from "@/lib/account/session";
 import { useSettingsStore } from "@/stores/settings-store";
 import "@/app/carnet/briques.css";
@@ -37,6 +38,8 @@ function Demandes() {
   const fiche = useDemandes((s) => s.fiche);
   const demandes = useDemandes((s) => s.demandes);
   const charger = useDemandes((s) => s.charger);
+  const maFiche = useMaFiche((s) => s.fiche);
+  const chargerFiche = useMaFiche((s) => s.charger);
   const toutVoir = useDemandes((s) => s.toutVoir);
   const repondues = useSettingsStore((s) => s.repondues);
   const [vue, setVue] = useState<"a" | "r">("a");
@@ -57,12 +60,13 @@ function Demandes() {
       return;
     }
     void charger();
+    void chargerFiche();
     const d = Number(q.get("d"));
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (d) setOuverte(d);
     const t = setTimeout(() => setPatience(false), 1500);
     return () => clearTimeout(t);
-  }, [charger]);
+  }, [charger, chargerFiche]);
   useEffect(() => {
     if (etat !== "pret" || nouvelles) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -118,7 +122,13 @@ function Demandes() {
           <p>Les cavaliers qui t’ont écrit depuis ta fiche.</p>
         </header>
       )}
-      {etat === "inconnu" && patience ? null : etat !== "pret" || !fiche ? (
+      {etat === "inconnu" && patience ? null : (etat !== "pret" || !fiche) && maFiche?.en_attente ? (
+        <Vide
+          titre="Tes demandes t’attendent ici"
+          texte="Tu pourras lire et répondre aux cavaliers dès que ta fiche sera vérifiée. Tu n’as rien à faire, on t’écrit."
+          bouton="Continuer ma fiche"
+        />
+      ) : etat !== "pret" || !fiche ? (
         <Vide
           titre="Les demandes des cavaliers arriveront ici"
           texte="Quand un cavalier t’écrit depuis ta fiche, sa demande arrive ici, sur l’accueil et par e-mail. Il faut pour cela que ta fiche soit à ton nom."
