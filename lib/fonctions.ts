@@ -51,3 +51,12 @@ export const APPRENDRE_VISIBLE: boolean = process.env.NEXT_PUBLIC_APPRENDRE === 
  */
 export const QUATRE_PARTIES: boolean = process.env.NEXT_PUBLIC_QUATRE === "1";
 
+/**
+ * AUDIT_VISIBLE : l'audit (l'onglet Analyse, son parcours, sa carte sur
+ * l'Accueil, son pas du chemin) se montre-t-il ? Masqué le 1er décembre 2026
+ * (décision de Samuel : il ne plaît pas encore, il ne doit pas retarder la
+ * sortie). Le + prend sa place, au milieu de la barre. Le code, les données et
+ * le service restent ; on le rallume en posant NEXT_PUBLIC_AUDIT=1 à la
+ * construction. Sans les quatre parties (production), rien ne change.
+ */
+export const AUDIT_VISIBLE: boolean = !QUATRE_PARTIES || process.env.NEXT_PUBLIC_AUDIT === "1";

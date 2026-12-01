@@ -3,11 +3,11 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useBriques } from "@/components/bs/briques";
-import { ARGENT, PLANNING } from "@/components/bs/navigation";
+import { ARGENT, PLANNING, TAB_ANALYSE } from "@/components/bs/navigation";
 import { under } from "@/components/bs/nav";
 import { Ic, Ill, type IllName } from "@/components/carnet/ui";
 import { PRIX_MOIS, estOuverte, type AlerteId, type EtatBrique } from "@/lib/briques";
-import { APPRENDRE_VISIBLE, ARGENT_VISIBLE, PAYANT_VISIBLE, QUATRE_PARTIES } from "@/lib/fonctions";
+import { AUDIT_VISIBLE, APPRENDRE_VISIBLE, ARGENT_VISIBLE, PAYANT_VISIBLE, QUATRE_PARTIES } from "@/lib/fonctions";
 import { Redirect } from "@/components/bs/redirect";
 import "@/app/carnet/briques.css";
 import { VenteBeStable } from "@/components/bs/vente-be-stable";
@@ -30,6 +30,8 @@ export function PorteBrique({ children }: { children: ReactNode }) {
   // Mon écurie (prix privés, frais, équipe, pros, registre) va avec la partie argent.
   // Les cinq onglets : Mon écurie est un onglet, il reste ouvert.
   if (!ARGENT_VISIBLE && !QUATRE_PARTIES && under(path, ["/ecurie", "/contacts", "/registre"])) return <Redirect to="/reglages" />;
+  // L'audit masqué (lib/fonctions.ts) : ses écrans ramènent à l'accueil.
+  if (!AUDIT_VISIBLE && under(path, [...TAB_ANALYSE, "/ton-audit"])) return <Redirect to="/accueil" />;
   // Tant que le compte n'est pas lu, on n'affiche rien plutôt qu'un écran qui passerait ensuite sous cadenas.
   if (!pret && (under(path, ARGENT) || under(path, PLANNING))) return null;
   if (under(path, ARGENT) && !estOuverte(etat.argent)) return QUATRE_PARTIES ? <VenteBeStable partie="vivre" etat={etat.argent} /> : <Verrou brique="argent" etat={etat.argent} />;

@@ -13,7 +13,7 @@ import { FACTURATION } from "@/lib/fonctions";
  * qu'on y note. Toucher le + ouvre la feuille et termine le didacticiel ;
  * « Plus tard » ou Échap le ferment. Un seul geste à apprendre : le +.
  */
-const CIBLES = [".pl-fab", ".tb .plus", ".cn-side .add"];
+const CIBLES = [".pl-fab", ".tb .pl-milieu i", ".tb .plus", ".cn-side .add"];
 const cible = (): HTMLElement | null => {
   for (const sel of CIBLES) {
     const el = document.querySelector<HTMLElement>(sel);

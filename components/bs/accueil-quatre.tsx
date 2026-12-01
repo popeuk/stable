@@ -1,5 +1,6 @@
 "use client";
 
+import { AUDIT_VISIBLE } from "@/lib/fonctions";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, type ReactNode } from "react";
@@ -190,7 +191,7 @@ function Recaps({ vide }: { vide: boolean }) {
       {!vide && <Rentabilite />}
       <AValiderCarte />
       <RendezVous />
-      <Visibilite />
+      {AUDIT_VISIBLE && <Visibilite />}
     </>
   );
 }

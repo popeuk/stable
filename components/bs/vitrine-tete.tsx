@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { Fiche } from "@/lib/account/api";
 import { Ic, Ill } from "@/components/carnet/ui";
 import { infosFiche, jaugeFiche, type InfoFiche } from "@/lib/fiche-jauge";
-import { ARGENT_VISIBLE, PAYANT_VISIBLE } from "@/lib/fonctions";
+import { AUDIT_VISIBLE, ARGENT_VISIBLE, PAYANT_VISIBLE } from "@/lib/fonctions";
 import "@/app/carnet/briques.css";
 import "@/app/carnet/presence.css";
 
@@ -158,7 +158,7 @@ export function VitrineTete({
           <h2 className="vt-h2">Ce qu’un cavalier voit de toi</h2>
           <div className="vt-audit rise">
             <p className="vt-audit-i">
-              Le mini audit de ta visibilité. On ne compte que ce qu’on sait
+              {AUDIT_VISIBLE ? "Le mini audit de ta visibilité. " : ""}On ne compte que ce qu’on sait
               mesurer.
             </p>
             <Point

@@ -106,3 +106,19 @@
   .carnet:has(> .pl-fab) .cn-main { padding-bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .carnet .pl-ch6 { animation: none; } .carnet .pl-fab, .carnet .pl-fab svg { transition: none; } }
+
+/* Le + au milieu de la barre (1er décembre 2026, l'audit masqué) : même forme, même rose, posé à cheval sur le bord. */
+.carnet .tb.q4-tb .pl-milieu { position: relative; min-height: 48px; padding: 0; overflow: visible; }
+.carnet .pl-milieu i { position: absolute; left: 50%; bottom: 12px; width: 60px; height: 60px; margin-left: -30px; border-radius: var(--bloc-r); display: grid; place-items: center; background: var(--rose); color: var(--vert-deep); box-shadow: 0 0 0 4px var(--paper), 0 8px 20px color-mix(in srgb, var(--vert-deep) 22%, transparent); transition: transform .2s var(--ease); }
+.carnet .pl-milieu:active i { transform: scale(.94); }
+.carnet .tb .pl-milieu svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.carnet .pl-milieu:focus-visible { outline: 0; }
+.carnet .pl-milieu:focus-visible i { outline: 2px solid var(--ink); outline-offset: 3px; }
+/* Les six choix : au-dessus du +, qui tourne pour fermer sans changer de place. */
+@media (max-width: 1023px) {
+  .carnet .pl-ev.milieu { width: min(300px, calc(100vw - 32px)); left: 50%; right: auto; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-height: calc(100dvh - 30px); }
+  .carnet .pl-ev.milieu .pl-bas { display: grid; grid-template-columns: minmax(0, 1fr) 60px minmax(0, 1fr); gap: 8px; }
+  .carnet .pl-ev.milieu .pl-dicter { justify-self: start; gap: 6px; padding: 0 10px; }
+  .carnet .pl-ev.milieu .pl-fab { grid-column: 2; }
+}
+@media (prefers-reduced-motion: reduce) { .carnet .pl-milieu i { transition: none; } }

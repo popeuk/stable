@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { TeteVerte } from "@/components/da/tete-verte";
 import { Onglets } from "@/components/da/onglets";
-import { QUATRE_PARTIES } from "@/lib/fonctions";
+import { AUDIT_VISIBLE, QUATRE_PARTIES } from "@/lib/fonctions";
 import { SuiviTete } from "@/components/da/suivi-tete";
 import { ANALYSE_ONGLETS } from "@/components/bs/navigation";
 
@@ -23,7 +23,7 @@ const ONGLETS: [string, string, string][] = [
 export function AnalyseOnglets() {
   const router = useRouter();
   const path = (usePathname() ?? "").replace(/(.)\/$/, "$1");
-  if (!QUATRE_PARTIES || !ANALYSE_ONGLETS.includes(path)) return null;
+  if (!QUATRE_PARTIES || !AUDIT_VISIBLE || !ANALYSE_ONGLETS.includes(path)) return null;
   const ici = ONGLETS.find(([href]) => href === path);
   return (
     <nav className="da-ana" aria-label="Analyse">

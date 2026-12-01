@@ -1,5 +1,6 @@
 "use client";
 
+import { AUDIT_VISIBLE } from "@/lib/fonctions";
 import type { ReactNode } from "react";
 import { Ic } from "@/components/carnet/ui";
 import { withBase } from "@/components/bs/ui";
@@ -52,7 +53,7 @@ const TEXTES: Record<Partie, { eyeb: string; titre: ReactNode; sous: string; gai
     ],
   },
   vivre: {
-    eyeb: "Analyse · Ta rentabilité",
+    eyeb: AUDIT_VISIBLE ? "Analyse · Ta rentabilité" : "Suivi · Ta rentabilité",
     titre: (
       <>
         Ton écurie <span className="vb-hl">te fait vivre</span>.
@@ -70,7 +71,7 @@ const TEXTES: Record<Partie, { eyeb: string; titre: ReactNode; sous: string; gai
 /** Ce que comprend l'abonnement unique, dans l'ordre de l'app. */
 const TOUT: [string, string][] = [
   ["cal", "Le planning"],
-  ["chart", "L’analyse : rentabilité, offre, visibilité"],
+  AUDIT_VISIBLE ? ["chart", "L’analyse : rentabilité, offre, visibilité"] : ["chart", "Le suivi : ton bilan, tes frais, tes objectifs"],
   ["horse", "Mon écurie : clients, chevaux, prestations"],
   ["globe", "Ton site"],
 ];

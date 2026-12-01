@@ -1,3 +1,4 @@
+import { AUDIT_VISIBLE } from "@/lib/fonctions";
 import { getSession, scopeOf } from "@/lib/account/session";
 
 /**
@@ -18,10 +19,10 @@ export interface Chemin {
 }
 export const CHEMIN_NEUF: Chemin = { but: null, passes: [] };
 
-/** Les quatre pas de chaque chemin. */
+/** Les pas de chaque chemin (quatre ; trois sans l'audit). */
 export const PAS: Record<But, string[]> = {
   reste: ["chevaux", "objectif", "seance", "bilan"],
-  places: ["fiche", "prix", "audit", "enveloppe"],
+  places: ["fiche", "prix", ...(AUDIT_VISIBLE ? ["audit"] : []), "enveloppe"],
   semaine: ["client", "note", "seance", "equipe"],
 };
 

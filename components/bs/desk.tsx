@@ -28,7 +28,7 @@ import { useBriques } from "@/components/bs/briques";
 import { estOuverte } from "@/lib/briques";
 import { nonVues, useDemandes } from "@/lib/account/demandes";
 import { adresseClient } from "@/lib/adresse-client";
-import { APPRENDRE_VISIBLE, ARGENT_VISIBLE, FACTURATION, QUATRE_PARTIES } from "@/lib/fonctions";
+import { AUDIT_VISIBLE, APPRENDRE_VISIBLE, ARGENT_VISIBLE, FACTURATION, QUATRE_PARTIES } from "@/lib/fonctions";
 
 /* ------------------------------------------------------------------ */
 /* L'écran large                                                        */
@@ -90,7 +90,7 @@ export function Sidebar() {
     { href: "/planning", ic: estOuverte(briques.etat.planning) ? "cal" : "lock", label: "Planning", key: "P", on: under(path, TAB_PLANNING) },
     { href: "/chevaux?vue=clients", ic: "horse", label: "Mon écurie", key: "E", on: under(path, TAB_ECURIE), badge: argent && count ? String(count) : undefined, cls: "attn" },
     { href: "/argent", ic: argent ? "euro" : "lock", label: "Suivi", key: "S", on: under(path, TAB_SUIVI) },
-    { href: "/te-trouver", ic: estOuverte(briques.etat.trouver) ? "chart" : "lock", label: "Analyse", key: "M", on: under(path, TAB_ANALYSE) },
+    ...(AUDIT_VISIBLE ? [{ href: "/te-trouver", ic: estOuverte(briques.etat.trouver) ? "chart" : "lock", label: "Analyse", key: "M", on: under(path, TAB_ANALYSE) }] : []),
     { href: "/ma-fiche", ic: "vitrine", label: "Vitrine", key: "V", on: under(path, TAB_VITRINE) },
     { href: "/demandes", ic: "mail", label: "Demandes", key: "D", on: under(path, ["/demandes"]), badge: demandes ? String(demandes) : undefined, cls: "attn" },
   ];
@@ -281,7 +281,7 @@ function PaletteInner() {
       { id: "a-depense", group: "Faire", label: "Noter une dépense", sub: "ou une recette", ic: "euro", run: add("depense") },
       ...(FACTURATION ? [{ id: "a-facturer", group: "Faire", label: "Faire payer tes clients", sub: c.due ? `${eurc(c.due)} en attente` : undefined, ic: "doc", run: go("/chevaux?vue=clients") }] : []),
       { id: "g-accueil", group: "Aller à", label: "Accueil", ic: "home", hint: "G A", run: go("/accueil") },
-      ...(QUATRE_PARTIES
+      ...(QUATRE_PARTIES && AUDIT_VISIBLE
         ? [
             { id: "g-analyse", group: "Aller à", label: "Analyse", sub: "ta rentabilité, ton offre, ta visibilité", ic: "chart", run: go("/argent") },
             { id: "g-trouver", group: "Aller à", label: "Ta visibilité", sub: "dans Analyse", ic: "search", hint: "G U", run: go("/te-trouver") },
@@ -443,7 +443,7 @@ const GOTO: Record<string, string> = {
   b: "/pilotage",
   s: QUATRE_PARTIES ? "/parcours/tarifs?retour=ma-fiche" : "/parcours/tarifs?retour=ecurie",
   o: "/ma-fiche",
-  ...(QUATRE_PARTIES ? { u: "/te-trouver", h: "/te-choisir" } : {}),
+  ...(QUATRE_PARTIES && AUDIT_VISIBLE ? { u: "/te-trouver", h: "/te-choisir" } : {}),
 };
 
 /** Les raccourcis des lignes du rond, dans la palette. */

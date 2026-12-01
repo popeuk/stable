@@ -1,5 +1,6 @@
 "use client";
 
+import { AUDIT_VISIBLE } from "@/lib/fonctions";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Ic, Face, eurc } from "@/components/carnet/ui";
@@ -1212,7 +1213,7 @@ export function Plus() {
     return (
       <div className="sheet-wrap open">
         <div className="scrim" onClick={close} />
-        <div ref={ref} className="pl-ev" role="dialog" aria-modal="true" aria-label="Ajouter" tabIndex={-1}>
+        <div ref={ref} className={`pl-ev${AUDIT_VISIBLE ? "" : " milieu"}`} role="dialog" aria-modal="true" aria-label="Ajouter" tabIndex={-1}>
           {[...CHOIX].reverse().map((c, i) => (
             <button key={c.id} type="button" className="pl-ch6" style={{ animationDelay: `${(CHOIX.length - 1 - i) * 0.025}s` }} onClick={() => choisir(c.id)}>
               <Ic n={c.i} className="" />

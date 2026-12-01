@@ -5,7 +5,7 @@ import { useBriques } from "@/components/bs/briques";
 import "@/app/carnet/briques.css";
 import "@/app/carnet/presence.css";
 import { estOuverte } from "@/lib/briques";
-import { APPRENDRE_VISIBLE, ARGENT_VISIBLE, QUATRE_PARTIES } from "@/lib/fonctions";
+import { AUDIT_VISIBLE, APPRENDRE_VISIBLE, ARGENT_VISIBLE, QUATRE_PARTIES } from "@/lib/fonctions";
 import "@/app/carnet/quatre.css";
 import "@/app/plus.css";
 import { nonVues, useDemandes } from "@/lib/account/demandes";
@@ -178,6 +178,13 @@ export function TabBar() {
             </span>
             <span aria-hidden="true">Planning</span>
           </Link>
+          {!AUDIT_VISIBLE && argent && (
+            <button type="button" className="pl-milieu" aria-label="Ajouter" onClick={() => openNoter(chevalDeLaFiche(path))}>
+              <i aria-hidden="true">
+                <Ic n="plus" className="" />
+              </i>
+            </button>
+          )}
           <Link href="/chevaux?vue=clients" scroll={false} aria-current={on(TAB_ECURIE)} aria-label={`Mon écurie${count ? ` : ${count} client${count > 1 ? "s" : ""} à faire payer` : ""}`}>
             <span className="ac-ic">
               <Ic n="horse" />
@@ -196,13 +203,15 @@ export function TabBar() {
             </span>
             <span aria-hidden="true">Suivi</span>
           </Link>
-          <Link href="/te-trouver" scroll={false} aria-current={on(TAB_ANALYSE)} aria-label={`Analyse${estOuverte(etat.trouver) ? "" : " : avec l’abonnement"}`}>
-            <span className="ac-ic">
-              <Ic n="chart" />
-              {!estOuverte(etat.trouver) && cadenas}
-            </span>
-            <span aria-hidden="true">Analyse</span>
-          </Link>
+          {AUDIT_VISIBLE && (
+            <Link href="/te-trouver" scroll={false} aria-current={on(TAB_ANALYSE)} aria-label={`Analyse${estOuverte(etat.trouver) ? "" : " : avec l’abonnement"}`}>
+              <span className="ac-ic">
+                <Ic n="chart" />
+                {!estOuverte(etat.trouver) && cadenas}
+              </span>
+              <span aria-hidden="true">Analyse</span>
+            </Link>
+          )}
         </div>
       </nav>
     );
@@ -301,7 +310,13 @@ export function TabBar() {
   );
 }
 
-/** Où le + se montre : les cinq onglets, leurs pages et les fiches. Pas sur un formulaire, ni dans la Vitrine ou les Réglages. */
+/** Sur la fiche d'un cheval, il est déjà choisi dans le +. */
+function chevalDeLaFiche(path: string) {
+  const id = path.startsWith("/ticket") ? new URLSearchParams(window.location.search).get("id") : null;
+  return id ? { horseIds: [id] } : {};
+}
+
+/** Où le + flottant se montre (l'audit visible ; sinon le + est au milieu de la barre) : les cinq onglets, leurs pages et les fiches. Pas sur un formulaire, ni dans la Vitrine ou les Réglages. */
 const AVEC_PLUS = ["/accueil", ...TAB_PLANNING, "/chevaux", "/clients", "/client", "/ticket", "/prestations", "/argent", "/tva", "/depenses", "/mois", ...TAB_ANALYSE];
 
 /**
@@ -315,16 +330,13 @@ export function BoutonPlus() {
   const openNoter = useUiStore((s) => s.openNoter);
   const ouverte = useUiStore((s) => s.noterOpen);
   const { etat } = useBriques();
-  if (!QUATRE_PARTIES || ouverte || !estOuverte(etat.argent) || !under(path, AVEC_PLUS)) return null;
+  if (!QUATRE_PARTIES || !AUDIT_VISIBLE || ouverte || !estOuverte(etat.argent) || !under(path, AVEC_PLUS)) return null;
   return (
     <button
       type="button"
       className="pl-fab"
       aria-label="Ajouter"
-      onClick={() => {
-        const id = path.startsWith("/ticket") ? new URLSearchParams(window.location.search).get("id") : null;
-        openNoter(id ? { horseIds: [id] } : {});
-      }}
+      onClick={() => openNoter(chevalDeLaFiche(path))}
     >
       <Ic n="plus" className="" />
     </button>
@@ -332,7 +344,7 @@ export function BoutonPlus() {
 }
 
 /** Ce que le message ne doit jamais couvrir : la barre du bas, les pieds d'action, le bandeau « Garde-les ». */
-const PIEDS = ".tb, .pl-fab, .foot, .es-keep, .nt-stick, .ch-stick, .sheet .btn.full";
+const PIEDS = ".tb, .pl-milieu, .pl-fab, .foot, .es-keep, .nt-stick, .ch-stick, .sheet .btn.full";
 
 /**
  * Le message du bas (« Étape franchie », « Annuler »). Il se pose au-dessus
