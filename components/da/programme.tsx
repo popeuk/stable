@@ -84,7 +84,7 @@ function Parcours() {
   const retour = () => aller(suite[Math.max(0, i - 1)]);
   const pause = () => {
     setProgramme({ at: today, besoin: repondues(e) >= 1 ? c.besoin : null, rentre: repondues(e) >= 2 ? c.rentre : null });
-    say("C’est gardé. Tu reprends ici depuis l’Accueil, quand tu veux.");
+    say("Tes réponses sont gardées. Tu pourras reprendre depuis l’Accueil.");
     quitterPleinEcran();
     router.push("/accueil");
   };
@@ -96,7 +96,7 @@ function Parcours() {
     const p = currentPeriod();
     const [y, m] = mois.split("-").map(Number);
     usePeriodStore.getState().step(y * 12 + m - (p.year * 12 + p.month));
-    say(`Objectif de ${esc(nomDuMois(mois))} posé : <strong>${esc(eur(c.besoin))}</strong>.`, () => {
+    say(`Objectif de ${esc(nomDuMois(mois))} enregistré : <strong>${esc(eur(c.besoin))}</strong>.`, () => {
       useDataStore.setState({ objectifs: avant });
       setProgramme({ fini: undefined });
     });
@@ -113,24 +113,24 @@ function Parcours() {
 
   if (!commence) {
     return (
-      <Cadre tete={<BoutonTete onClick={() => (quitterPleinEcran(), router.push("/accueil"))}>Retour</BoutonTete>} scene={<ProgrammeScene lieu={0} />} pied={<button type="button" className="btn pg-btn" onClick={commencer}>C’est parti</button>}>
+      <Cadre tete={<BoutonTete onClick={() => (quitterPleinEcran(), router.push("/accueil"))}>Retour</BoutonTete>} scene={<ProgrammeScene lieu={0} />} pied={<button type="button" className="btn pg-btn" onClick={commencer}>Commencer</button>}>
         <div ref={haut}>
           <h1 tabIndex={-1}>Ton objectif en trois questions</h1>
           <ul className="pg-q3">
             <li>
-              <b>Il te faut combien ?</b>
-              <p>L’écurie à payer, et ce que tu gardes pour toi.</p>
+              <b>De combien as-tu besoin ?</b>
+              <p>Les frais de l’écurie, et ce que tu veux garder pour toi.</p>
             </li>
             <li>
-              <b>Il rentre combien ?</b>
-              <p>Tes pensions, tes cours, ce que tu fais déjà.</p>
+              <b>Combien rentre déjà ?</b>
+              <p>Tes pensions, tes cours et le reste.</p>
             </li>
             <li>
-              <b>Il manque combien ?</b>
-              <p>Tu choisis quoi ajouter pour y arriver.</p>
+              <b>Combien te manque-t-il ?</b>
+              <p>Tu choisis ce que tu peux ajouter.</p>
             </li>
           </ul>
-          <p className="pg-sous">Une dizaine de minutes. Tu peux t’arrêter quand tu veux, tout est gardé.</p>
+          <p className="pg-sous">Compte une dizaine de minutes. Tu peux t’arrêter quand tu veux, tes réponses sont gardées.</p>
         </div>
       </Cadre>
     );
@@ -152,12 +152,12 @@ function Parcours() {
     ok = c.frais > 0;
     corps = (
       <>
-        <h1 tabIndex={-1}>Que paie l’écurie ?</h1>
-        <p className="pg-sous">Touche une ligne, mets un montant. À peu près suffit.</p>
+        <h1 tabIndex={-1}>Quels sont les frais de l’écurie ?</h1>
+        <p className="pg-sous">Touche une ligne et indique un montant, même approximatif.</p>
         <div className="pg-tuiles">
           {cats.map((x) => {
             const v = estimationDuPoste(data, x.id, period);
-            return <Tuile key={x.id} nom={estFraisCat(x.name) ? "Frais, en un total" : nomCourt(x.name)} valeur={v > 0 ? eur(v) : null} onClick={() => setFeuille({ k: "frais", id: x.id })} />;
+            return <Tuile key={x.id} nom={estFraisCat(x.name) ? "Total des frais" : nomCourt(x.name)} valeur={v > 0 ? eur(v) : null} onClick={() => setFeuille({ k: "frais", id: x.id })} />;
           })}
           <Tuile nom="Un autre frais" valeur={null} onClick={() => setFeuille({ k: "autre" })} />
         </div>
@@ -169,13 +169,13 @@ function Parcours() {
     ok = objective > 0;
     corps = (
       <>
-        <h1 tabIndex={-1}>Et pour toi ?</h1>
-        <p className="pg-sous">Ce que tu gardes chaque mois, une fois l’écurie payée.</p>
+        <h1 tabIndex={-1}>Combien veux-tu garder pour toi ?</h1>
+        <p className="pg-sous">Chaque mois, une fois les frais de l’écurie payés.</p>
         <p className="pg-grand" aria-hidden="true">
           {eur(toi)}
         </p>
         <input className="pg-curseur" type="range" min={0} max={Math.max(4000, Math.ceil(toi / 1000) * 1000)} step={TOI_PAS} value={toi} aria-label="Ce que tu gardes par mois" aria-valuetext={eur(toi)} onChange={(ev) => setObjective(Number(ev.target.value))} />
-        <p className="pg-note centre">{msa ? "Ta MSA est déjà dans tes frais. Reste ton impôt à prévoir." : "Sans MSA dans tes frais, garde de quoi la payer, et ton impôt."}</p>
+        <p className="pg-note centre">{msa ? "Ta MSA est déjà dans les frais. Pense aussi à ton impôt." : "Ta MSA n’est pas dans les frais : prévois de quoi la payer, ainsi que ton impôt."}</p>
       </>
     );
   } else if (e === "objectif") {
@@ -184,7 +184,7 @@ function Parcours() {
     lien = <Arreter onClick={pause} />;
     corps = (
       <>
-        <h1 tabIndex={-1}>Voilà ton objectif.</h1>
+        <h1 tabIndex={-1}>Voici ton objectif.</h1>
         <div className="pg-add" role="img" aria-label={`Frais ${eur(c.frais)} plus pour toi ${eur(toi)} égale objectif ${eur(c.besoin)}`}>
           <div>
             <small>Frais</small>
@@ -201,7 +201,7 @@ function Parcours() {
             <b>{eur(c.besoin)}</b>
           </div>
         </div>
-        <p className="pg-sous">Chaque mois, l’écurie doit faire rentrer {eur(c.besoin)}. On regarde maintenant ce qui rentre déjà.</p>
+        <p className="pg-sous">Chaque mois, l’écurie doit rapporter {eur(c.besoin)}. On regarde maintenant ce qui rentre déjà.</p>
       </>
     );
   } else if (e === "rentre") {
@@ -211,8 +211,8 @@ function Parcours() {
     const idees = PRESTATIONS_IDEES.filter((n) => !dejaLa([...noms, ...prests.map((p) => p.label)], n));
     corps = (
       <>
-        <h1 tabIndex={-1}>Qu’est-ce qui fait rentrer de l’argent ?</h1>
-        <p className="pg-sous">Touche une ligne, mets son prix et combien.</p>
+        <h1 tabIndex={-1}>Qu’est-ce qui te rapporte de l’argent ?</h1>
+        <p className="pg-sous">Touche une ligne, puis indique le prix et le nombre.</p>
         <div className="pg-tuiles">
           {c.lignes.filter((l) => l.pension && l.n > 0).map((l) => <Tuile key={l.id} nom={l.nom} valeur={eur(l.montant)} onClick={() => setFeuille({ k: "rentree", r: { t: "pension", nom: l.nom, ligne: l } })} />)}
           {PENSIONS_IDEES.filter((n) => !noms.includes(n)).map((n) => <Tuile key={n} nom={n} valeur={null} onClick={() => setFeuille({ k: "rentree", r: { t: "pension", nom: n } })} />)}
@@ -221,7 +221,7 @@ function Parcours() {
           {idees.map((n) => <Tuile key={n} nom={n} valeur={null} onClick={() => setFeuille({ k: "rentree", r: { t: "prestation", nom: n } })} />)}
           <Tuile nom="Autre chose" valeur={null} onClick={() => setFeuille({ k: "rentree", r: { t: "prestation", nom: "" } })} />
         </div>
-        {c.regulier > 0 && <p className="pg-note">Avec {eur(c.regulier)} par mois de forfaits et de recettes qui reviennent, déjà comptés.</p>}
+        {c.regulier > 0 && <p className="pg-note">Avec {eur(c.regulier)} par mois de forfaits et de recettes régulières, déjà comptés.</p>}
       </>
     );
   } else if (e === "noms") {
@@ -229,12 +229,12 @@ function Parcours() {
     corps = <Noms />;
   } else if (e === "manque") {
     scene = <ProgrammeScene lieu={2} />;
-    cta = manqueSeul > 0 ? "Choisir quoi ajouter" : "Continuer";
+    cta = manqueSeul > 0 ? "Voir ce que je peux ajouter" : "Continuer";
     lien = <Arreter onClick={pause} />;
     corps = (
       <>
-        <h1 tabIndex={-1}>{manqueSeul > 0 ? `Il te manque ${eur(manqueSeul)}.` : "Ton écurie y est déjà."}</h1>
-        <p className="pg-sous">{manqueSeul > 0 ? `${eur(c.rentre)} rentrent sur ${eur(c.besoin)}. Il reste à choisir comment trouver la différence.` : `${eur(c.rentre)} rentrent dans un mois normal, pour ${eur(c.besoin)} à couvrir.`}</p>
+        <h1 tabIndex={-1}>{manqueSeul > 0 ? `Il te manque ${eur(manqueSeul)}.` : "Ton objectif est déjà atteint."}</h1>
+        <p className="pg-sous">{manqueSeul > 0 ? `${eur(c.rentre)} rentrent sur ${eur(c.besoin)}. Regarde maintenant comment trouver le reste.` : `${eur(c.rentre)} rentrent dans un mois normal, pour ${eur(c.besoin)} à couvrir.`}</p>
         {chevaux > 0 && (
           <p className="pg-acquis">
             <Ic n="ck" className="" />
@@ -246,7 +246,7 @@ function Parcours() {
       </>
     );
   } else if (e === "ajouter") {
-    cta = c.manque > 0 ? "Continuer quand même" : "C’est mon plan";
+    cta = c.manque > 0 ? "Continuer quand même" : "Garder cet objectif";
     const pris = c.lignes.filter((l) => l.plus > 0);
     const changer = (l: Ligne, d: number) => {
       const plan = { ...pg.plan, [l.id]: Math.max(0, l.plus + d) };
@@ -255,8 +255,8 @@ function Parcours() {
     };
     corps = (
       <>
-        <h1 tabIndex={-1}>Qu’est-ce que tu ajoutes ?</h1>
-        <p className="pg-sous">{pris.length ? `${pris.some((l) => l.pension) ? "Une pension de plus prend une place, et du foin. " : ""}${pris.some((l) => !l.pension) ? "Le reste prend du temps. " : ""}Garde ce qui te paraît possible.` : "Appuie sur + là où c’est possible chez toi. Le jaune comble le vide."}</p>
+        <h1 tabIndex={-1}>Que peux-tu ajouter ?</h1>
+        <p className="pg-sous">{pris.length ? `${pris.some((l) => l.pension) ? "Une pension de plus, c’est une place et du foin en plus. " : ""}${pris.some((l) => !l.pension) ? "Le reste te demande du temps. " : ""}Choisis ce qui te paraît possible.` : "Appuie sur + sur les lignes que tu peux augmenter. La partie jaune montre ce que tu ajoutes."}</p>
         <ul className="pg-lignes">
           {c.lignes.map((l) => (
             <li key={l.id}>
@@ -315,7 +315,7 @@ function Parcours() {
             </ul>
           </>
         )}
-        {c.manque > 0 && <p className="pg-sous">Il reste {eur(c.manque)} à trouver. Tu pourras ajouter un sous-objectif quand tu veux.</p>}
+        {c.manque > 0 && <p className="pg-sous">Il reste {eur(c.manque)} à trouver. Tu pourras compléter plus tard.</p>}
       </>
     );
   }
@@ -380,7 +380,7 @@ function BoutonTete({ onClick, pause, children }: { onClick: () => void; pause?:
 }
 const Arreter = ({ onClick }: { onClick: () => void }) => (
   <button type="button" className="pg-lien" onClick={onClick}>
-    M’arrêter là
+    Faire une pause
   </button>
 );
 
@@ -472,8 +472,8 @@ function Noms() {
   };
   return (
     <>
-      <h1 tabIndex={-1}>{liste.length > 1 ? `Qui sont tes ${liste.length} chevaux ?` : "Qui est ce cheval ?"}</h1>
-      <p className="pg-sous">Leur nom, et à qui ils sont. Tu peux n’en mettre que quelques-uns.</p>
+      <h1 tabIndex={-1}>{liste.length > 1 ? `Comment s’appellent tes ${liste.length} chevaux ?` : "Comment s’appelle ce cheval ?"}</h1>
+      <p className="pg-sous">Indique leur nom et leur propriétaire. Tu pourras compléter plus tard.</p>
       <datalist id="pg-clients">
         {(people ?? []).filter((p) => p.active).map((p) => (
           <option key={p.id} value={p.name} />

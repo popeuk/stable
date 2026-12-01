@@ -366,10 +366,10 @@ describe("enMois, messageReprise, pourcentage réel", () => {
   });
 
   it("messageReprise : le chiffre est dit à part, il ne compte pas parmi les objectifs ; singulier pour 1", () => {
-    expect(messageReprise({ n: 3, ca: 4000 }, e, "d’octobre")).toBe("2 objectifs repris d’octobre, chiffre de 4000 € repris.");
-    expect(messageReprise({ n: 2, ca: 4000 }, e, "d’octobre")).toBe("1 objectif repris d’octobre, chiffre de 4000 € repris.");
+    expect(messageReprise({ n: 3, ca: 4000 }, e, "d’octobre")).toBe("2 objectifs repris d’octobre, montant visé de 4000 € repris.");
+    expect(messageReprise({ n: 2, ca: 4000 }, e, "d’octobre")).toBe("1 objectif repris d’octobre, montant visé de 4000 € repris.");
     expect(messageReprise({ n: 2 }, e, "d’octobre")).toBe("2 objectifs repris d’octobre.");
-    expect(messageReprise({ n: 1, ca: 4000 }, e, "d’octobre")).toBe("Chiffre de 4000 € repris d’octobre.");
+    expect(messageReprise({ n: 1, ca: 4000 }, e, "d’octobre")).toBe("Montant visé de 4000 € repris d’octobre.");
   });
 
   it("recopier rend le chiffre repris (copié, ou posé dans un « pas de chiffre »)", () => {

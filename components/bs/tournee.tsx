@@ -185,7 +185,7 @@ function TourneeEcran({ prev, onClose }: { prev: Vu | null; onClose: () => void 
                 <div>
                   <p className="ac-dt">{dt}</p>
                   <h2>Aujourd’hui</h2>
-                  <p>{restants.some((i) => i.type === "task") ? "Ce qui t’attend aujourd’hui. Tu coches les tâches dans le planning." : "Rien à cocher. Juste un coup d’œil."}</p>
+                  <p>{restants.some((i) => i.type === "task") ? "Ce qui t’attend aujourd’hui. Tu coches les tâches dans le planning." : "Tu n’as rien à cocher ici."}</p>
                 </div>
               </div>
               <div className="ac-scene">

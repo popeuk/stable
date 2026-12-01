@@ -110,7 +110,7 @@ export function VitrineTete({
             </div>
             <p>
               {n < total
-                ? "Une fiche plus remplie attire plus de visites, et ce sont les visites qui amènent les demandes."
+                ? "Une fiche complète aide un cavalier à se décider."
                 : "Ta fiche est complète. Pense à tenir tes places à jour."}
             </p>
           </div>
@@ -165,7 +165,7 @@ export function VitrineTete({
               ok={n >= total - 2}
               t="Ta fiche bestable.fr"
               v={`${n} sur ${total}`}
-              s="Elle compte quand quelqu’un cherche déjà près de chez toi. Elle n’amène pas de cavaliers à elle seule."
+              s="Elle aide ceux qui cherchent près de chez toi. À elle seule, elle ne suffit pas à remplir une écurie."
             />
             <Point
               ok={!!prix}
@@ -185,7 +185,7 @@ export function VitrineTete({
               }
               s={
                 places && placesAnciennes(f.places_maj)
-                  ? "Mises à jour il y a plus d’un mois : un geste pour dire si c’est toujours vrai."
+                  ? "Mises à jour il y a plus d’un mois. Est-ce toujours juste ?"
                   : "C’est la première chose que cherche un propriétaire qui déménage son cheval."
               }
             />
@@ -196,7 +196,7 @@ export function VitrineTete({
               s={
                 f.site.trim()
                   ? "Ton site est relié à ta fiche."
-                  : "Sans site, ta fiche bestable.fr ou une page Facebook parlent pour toi."
+                  : "Sans site, on peut te trouver sur ta fiche bestable.fr ou ta page Facebook."
               }
             />
           </div>

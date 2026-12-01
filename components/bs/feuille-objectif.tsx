@@ -104,7 +104,7 @@ export function FeuilleObjectif({ mois, onClose }: { mois: string; onClose: () =
               </label>
               <p className="pm-direct" aria-live="polite">
                 <b>{enPlus > 0 ? `${enPlus} de plus × ${eurc(prixP)} = ${eur(enPlus * prixP)}` : `${formule.n} en cours, déjà là`}</b>
-                {plan.cible > 0 && (plan.cible - plan.total - enPlus * prixP > 0 ? `Il resterait ${eur(plan.cible - plan.total - enPlus * prixP)} à couvrir sur tes ${eur(plan.cible)}.` : `Tes ${eur(plan.cible)} seraient couverts.`)}
+                {plan.cible > 0 && (plan.cible - plan.total - enPlus * prixP > 0 ? `Il te resterait ${eur(plan.cible - plan.total - enPlus * prixP)} à trouver sur ${eur(plan.cible)}.` : `Ton objectif de ${eur(plan.cible)} serait atteint.`)}
               </p>
             </>
           )
@@ -134,7 +134,7 @@ export function FeuilleObjectif({ mois, onClose }: { mois: string; onClose: () =
                     {n} × {eurc(choisie!.price)} = {eur(vise)}
                   </b>
                   {encaisse > 0 && `${eur(encaisse)} sont déjà rentrés ce mois-là. `}
-                  {plan.cible > 0 && (reste > 0 ? `Il resterait ${eur(reste)} à couvrir sur tes ${eur(plan.cible)}.` : `Tes ${eur(plan.cible)} seraient couverts.`)}
+                  {plan.cible > 0 && (reste > 0 ? `Il te resterait ${eur(reste)} à trouver sur ${eur(plan.cible)}.` : `Ton objectif de ${eur(plan.cible)} serait atteint.`)}
                 </p>
               )}
             </>

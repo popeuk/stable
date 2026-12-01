@@ -64,7 +64,7 @@ function Taux() {
 
   return (
     <Page className="da-tva">
-      <TeteVerte titre="Tes taux de TVA" sous="Tes montants sont notés TVA comprise : dis le taux une fois, le Suivi calcule le reste.">
+      <TeteVerte titre="Tes taux de TVA" sous="Tes montants sont notés TVA comprise. Indique chaque taux une seule fois, l’app fait le calcul.">
         <Chiffres
           items={[
             { n: eur(Math.round(t.tvaCollectee)), l: `de TVA sur ce qui rentre en ${nom}` },
@@ -86,13 +86,13 @@ function Taux() {
               <b>{eurc(t.fraisSansTaux)}</b> de frais sans taux.{" "}
             </>
           )}
-          Leur TVA n’est pas comptée tant que le taux n’est pas dit.
+          Leur TVA n’est pas comptée tant que le taux n’est pas indiqué.
         </p>
       )}
 
       <section className="da-tva-sec">
         <h2>Ce que tu vends</h2>
-        <p className="da-tva-aide">Le taux d’une prestation vaut pour ses séances ; celui d’une catégorie, pour tout le reste noté dessous.</p>
+        <p className="da-tva-aide">Le taux d’une prestation s’applique à ses séances. Celui d’une catégorie s’applique à tout ce que tu y notes.</p>
         <div className="da-tva-liste">
           {prestations.map((p) => (
             <div key={p.id} className="da-tva-ligne">
@@ -109,12 +109,12 @@ function Taux() {
 
       <section className="da-tva-sec">
         <h2>Ce que tu paies</h2>
-        <p className="da-tva-aide">Le taux compris dans ce que tu achètes : la TVA de tes frais se déduit de celle à reverser.</p>
+        <p className="da-tva-aide">Le taux de TVA de tes achats. Cette TVA est déduite de celle que tu dois reverser.</p>
         <div className="da-tva-liste">{trier(data.expenseCategories, frais).map((c) => ligne(c, frais, "depense"))}</div>
       </section>
 
       <p className="da-tva-note">
-        Le bon taux dépend de ce que tu vends (pension, enseignement, location…) et de ton statut : demande-le à ton comptable. L’app ne le devine jamais.{" "}
+        Le bon taux dépend de ce que tu vends (pension, enseignement, location…) et de ton statut : demande-le à ton comptable.{" "}
         <Link href="/argent">Revenir au Suivi</Link>
       </p>
       <div className="end" />

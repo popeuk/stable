@@ -92,9 +92,9 @@ export function Visite({ fin, auChoix = false, membre = false }: { fin: () => vo
       </div>
       <div className="gd-mots" key={i}>
         <h2 ref={titre} tabIndex={-1}>
-          {dernier ? "À toi." : e.titre}
+          {dernier ? "C’est à toi." : e.titre}
         </h2>
-        <p aria-live="polite">{dernier ? "Par quoi tu veux commencer ? Le reste attendra." : joue && e.apres ? e.apres : e.texte}</p>
+        <p aria-live="polite">{dernier ? "Par quoi veux-tu commencer ?" : joue && e.apres ? e.apres : e.texte}</p>
       </div>
       <div className="gd-scene" aria-hidden="true">
         <div className="gd-pays" ref={pays}>
@@ -115,14 +115,14 @@ export function Visite({ fin, auChoix = false, membre = false }: { fin: () => vo
           <div className="gd-choix">
             <Choix choisir={choisir} />
             <button type="button" className="gd-seul" onClick={fermer}>
-              Je regarde d’abord
+              Je préfère regarder d’abord
             </button>
           </div>
         ) : (
           <>
             {e.jeu && <Jeu key={e.jeu} k={e.jeu} joue={joue} jouer={() => setJoue(true)} geste={e.geste!} />}
             <button type="button" className="gd-avancer" onClick={() => (setJoue(false), membre && i === VISITE.length - 1 ? fermer() : setI(i + 1))} data-pret={!e.jeu || joue ? "" : undefined}>
-              {i === 0 ? "Me montrer, une minute" : !e.jeu || joue ? (i === VISITE.length - 1 ? (membre ? "Fermer" : "Commencer") : "Avancer") : "Avancer sans essayer"}
+              {i === 0 ? "Faire la visite, une minute" : !e.jeu || joue ? (i === VISITE.length - 1 ? (membre ? "Fermer" : "Commencer") : "Avancer") : "Continuer sans essayer"}
               <Ic n="arrow" className="" />
             </button>
           </>
@@ -169,7 +169,7 @@ function Jeu({ k, joue, jouer, geste }: { k: "valider" | "cheval" | "mois" | "le
         <>
           <span className="t">
             <b>{joue ? "4 200 € sur 5 000 €" : geste}</b>
-            <small>{joue ? "il manque 800 €, tu choisis quoi ajouter" : "ton chiffre du mois"}</small>
+            <small>{joue ? "il te manque 800 €" : "ton objectif du mois"}</small>
           </span>
           <span className="j" aria-hidden="true">
             <i />

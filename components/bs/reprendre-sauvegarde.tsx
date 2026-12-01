@@ -40,7 +40,7 @@ export async function reprendreSauvegarde(texte: string, demander: (q: Question)
   const question: Question = !depuisArrivee
     ? { titre: "Ouvrir cette sauvegarde ?", texte: "Elle remplace ce qui est dans l’app. Les factures faites après cette sauvegarde restent.", oui: "Oui, l’ouvrir" }
     : hasLocaleData()
-      ? { titre: "Ouvrir cette sauvegarde ?", texte: `Elle remplace l’essai rangé sur ${cetAppareil()}. Les factures faites après cette sauvegarde restent.`, oui: "Oui, l’ouvrir" }
+      ? { titre: "Ouvrir cette sauvegarde ?", texte: `Elle remplace l’essai enregistré sur ${cetAppareil()}. Les factures faites après cette sauvegarde restent.`, oui: "Oui, l’ouvrir" }
       : { titre: "Ouvrir cette sauvegarde ?", texte: `Ton écurie s’ouvre sur ${cetAppareil()}, sans compte. Tu pourras ensuite créer ton compte pour la garder.`, oui: "Oui, l’ouvrir" };
   // Ce qui s'imprime sur tes factures (IBAN, SIRET, nom) : dit avant d'ouvrir.
   const change = changementsVendeur(useDataStore.getState().billing, lu.data.billing);

@@ -67,7 +67,7 @@ describe("Feuille d'une séance : qui l'a créée, en tête", () => {
     useUiStore.setState({ seanceId: "s1" } as never);
     await act(async () => racine.render(createElement(SeanceSheet)));
     const pastilles = [...document.querySelectorAll(".jr-pills .pill")].map((x) => net(x.textContent));
-    expect(pastilles).toContain("30 € par cavalier, prix propres");
+    expect(pastilles).toContain("30 € par cavalier, prix personnalisés");
     // Sans prix propre : la pastille d'avant.
     useDataStore.setState({ seances: [{ ...s, participants: [{ personId: "a" }, { personId: "b" }] }] } as never);
     await act(async () => {});

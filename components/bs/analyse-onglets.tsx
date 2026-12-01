@@ -46,7 +46,7 @@ export function SuiviOnglets() {
   const frais = vue === "mouvements";
   return (
     <nav className="da-ana" aria-label="Suivi">
-      <TeteVerte titre="Suivi" sous="Ce que le mois rapporte et ce qu’il coûte.">
+      <TeteVerte titre="Suivi" sous="Ce que ton écurie rapporte et ce qu’elle coûte.">
         <SuiviTete />
       </TeteVerte>
       <Onglets

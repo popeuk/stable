@@ -388,7 +388,7 @@ function Compte() {
   if (s?.kind === "locale")
     return (
       <>
-        <p className="note">Ton écurie est rangée sur {ou.cet}, sans compte. Crée ton accès pour la retrouver ailleurs et ne rien perdre.</p>
+        <p className="note">Ton écurie est enregistrée sur {ou.cet}, sans compte. Crée ton accès pour la retrouver ailleurs et ne rien perdre.</p>
         <Link href="/compte/connexion?garder=1" className="btn full" style={{ marginTop: 12 }}>
           Créer mon compte
         </Link>
@@ -434,7 +434,7 @@ function OuNote() {
     <p className="note">
       {ou.compte
         ? `Ton écurie est ${ou.ou}. Ton téléphone et ton ordinateur la retrouvent avec ton e-mail. Une sauvegarde reste utile : un fichier à garder chez toi.`
-        : `Tout est rangé ${ou.ou}, et seulement là. Fais une sauvegarde ici pour la garder ailleurs, ou crée ton compte.`}
+        : `Tout est enregistré ${ou.ou}, et seulement là. Fais une sauvegarde ici pour la garder ailleurs, ou crée ton compte.`}
     </p>
   );
 }

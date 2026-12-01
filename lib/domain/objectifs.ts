@@ -247,11 +247,11 @@ export const dejaUnObjectif = (mois: string, ceMois?: string) => `déjà un obje
 /**
  * Le message de « Reprendre les objectifs » : seuls les ventes et les tâches
  * comptent comme objectifs (comme la tête) ; le chiffre d'affaires repris est
- * dit à part. « 2 objectifs repris, chiffre de 4 000 € repris. »
+ * dit à part. « 2 objectifs repris, montant visé de 4 000 € repris. »
  */
 export function messageReprise(r: { n: number; ca?: number }, eur: (n: number) => string, deNom: string): string {
   const autres = r.n - (r.ca !== undefined ? 1 : 0);
-  const chiffre = r.ca !== undefined ? `chiffre de ${eur(r.ca)} repris` : "";
+  const chiffre = r.ca !== undefined ? `montant visé de ${eur(r.ca)} repris` : "";
   if (autres <= 0) return `${chiffre.charAt(0).toUpperCase()}${chiffre.slice(1)} ${deNom}.`;
   return `${autres} objectif${autres > 1 ? "s" : ""} repris ${deNom}${chiffre ? `, ${chiffre}` : ""}.`;
 }

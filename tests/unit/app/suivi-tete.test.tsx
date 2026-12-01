@@ -34,7 +34,7 @@ const seance = (p: Partial<Seance>): Seance => ({ id: "s1", prestationId: "pr-co
 let racine: Root;
 let boite: HTMLDivElement;
 const clic = (b: HTMLElement) => act(async () => b.click());
-/** Sans chiffre, l'encart propose le programme ; « J'ai déjà mon chiffre » rend les montants à toucher. */
+/** Sans chiffre, l'encart propose le programme ; « Je connais déjà mon objectif » rend les montants à toucher. */
 const jAiMonChiffre = async () => {
   const b = boite.querySelector<HTMLButtonElement>(".oe-seul");
   if (b) await clic(b);
@@ -137,11 +137,11 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     expect(s.grand).toBe(`${fait()} sur 3 000 €`);
   });
 
-  it("objectif dépassé : « c'est fait, +{au-dessus} »", async () => {
+  it("objectif dépassé : « objectif atteint, +{au-dessus} »", async () => {
     useDataStore.setState({ objectifs: [obj({ id: "ca", kind: "ca", cible: 400, sort: 0 })] });
     const s = await lesDeux();
     expect(s.grand).toBe(`${fait()} sur 400 €`);
-    expect(s.haut).toBe(`c'est fait, +${net(eur(Math.round(revenu()) - 400))}`);
+    expect(s.haut).toBe(`objectif atteint, +${net(eur(Math.round(revenu()) - 400))}`);
     expect(s.a.bas).toContain(s.haut);
   });
 
@@ -157,11 +157,11 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
   it("rien de visé : le programme d'abord, à reprendre où il en était, rangé dans le Suivi après une semaine", async () => {
     await monterAccueil(false);
     expect(boite.querySelector(".oe-go")?.getAttribute("href")).toBe("/programme");
-    expect(net(boite.querySelector(".oe-go")?.textContent)).toBe("Trouver mon objectif");
+    expect(net(boite.querySelector(".oe-go")?.textContent)).toBe("Calculer mon objectif");
     expect(boite.querySelector(".oe-paliers")).toBeNull();
     await act(async () => useSettingsStore.getState().setProgramme({ etape: "rentre", at: "2026-11-27", besoin: 4920 }));
     expect(net(boite.querySelector(".oe-go")?.textContent)).toBe("Reprendre");
-    expect(net(boite.querySelector(".oe")!.textContent)).toContain("La suite : il rentre combien ?Il te faut4 920 €Il rentre?");
+    expect(net(boite.querySelector(".oe")!.textContent)).toContain("À suivre : combien rentre déjà ?Il te faut4 920 €Il rentre déjà?");
     await act(async () => useSettingsStore.getState().setProgramme({ at: "2026-11-20" }));
     expect(boite.querySelector(".oe-go")).toBeNull();
     act(() => racine.unmount());
@@ -209,7 +209,7 @@ describe("Accueil et Suivi : le chiffre d'affaires du mois et les objectifs tenu
     await clic(suiv);
     expect(usePeriodStore.getState().active).toEqual({ year: 2026, month: 12 });
     expect(suivi().titre).toBe("Objectif de décembre");
-    // « Un autre chiffre » reste sur décembre (il ne ramène pas au mois en cours).
+    // « Un autre montant » reste sur décembre (il ne ramène pas au mois en cours).
     await act(async () => boite.querySelector<HTMLAnchorElement>(".oe-q a")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
     expect(usePeriodStore.getState().active).toEqual({ year: 2026, month: 12 });
     expect(suivi().quand).toBe("à venir");

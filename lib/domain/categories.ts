@@ -11,12 +11,12 @@ import type { Category, StableData } from "@/lib/domain/types";
  */
 export const RECETTES_SYSTEME = [
   { name: "Pension", id: "rev-0", why: "les pensions de chaque mois se comptent toutes seules sous ce nom" },
-  { name: "Cours", id: "rev-1", why: "les cours et séances faits se rangent ici" },
-  { name: "Refacturation", id: "rev-7", why: "ce que tu fais payer au propriétaire se range ici" },
+  { name: "Cours", id: "rev-1", why: "les cours et séances faits sont comptés ici" },
+  { name: "Refacturation", id: "rev-7", why: "ce que tu fais payer au propriétaire est compté ici" },
 ] as const;
 export const DEPENSES_SYSTEME = [
-  { name: "Frais communs", why: "le total des frais de l’écurie, noté au départ, se range ici" },
-  { name: "Frais fixes", why: "le total des frais de l’écurie, noté au départ, se range ici" },
+  { name: "Frais communs", why: "le total des frais de l’écurie, noté au départ, est compté ici" },
+  { name: "Frais fixes", why: "le total des frais de l’écurie, noté au départ, est compté ici" },
 ] as const;
 
 const norm = (s: string) => s.trim().toLowerCase();

@@ -7,16 +7,16 @@
  * justes du monde du cheval, jamais de promesse. Styles : app/da.css (.da-mot).
  */
 const PHRASES = [
-  "Un cheval heureux, c’est la plus belle vitrine.",
-  "Les cavaliers restent pour l’ambiance que tu crées.",
-  "Chaque écurie avance à son rythme.",
-  "Une sellerie rangée, un esprit tranquille.",
-  "Ton meilleur argument : un cavalier qui sourit.",
-  "Les bons mois se préparent un peu chaque jour.",
-  "Un cheval ne triche pas. Tes chiffres non plus.",
-  "Au pas, au trot, au galop : tu avances.",
-  "Ce qui marche mérite d’être su.",
-  "Une belle écurie, ça se voit. Et ça se compte.",
+  "Bonne journée à l’écurie.",
+  "Bonne journée à toi et à tes chevaux.",
+  "Une chose à la fois.",
+  "Un café avant le foin ?",
+  "Pense à souffler un peu aujourd’hui.",
+  "Profite d’un moment avec tes chevaux.",
+  "On espère que les chevaux ont passé une bonne nuit.",
+  "Bon courage pour aujourd’hui.",
+  "Merci de prendre soin d’eux.",
+  "Belle journée à tous, à deux et à quatre jambes.",
 ];
 
 export function PhraseDuJour() {

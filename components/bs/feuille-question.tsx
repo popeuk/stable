@@ -50,7 +50,7 @@ export function FeuilleQuestion({ q, onClose }: { q: Question; onClose: () => vo
         r.en_attente
           ? "C’est gardé. Ça apparaîtra sur ta fiche dès qu’elle sera à ton nom."
           : j.n > avant
-            ? `<strong>Un flot de plus.</strong> Ta fiche : ${j.n} sur ${j.total}.`
+            ? `<strong>C’est enregistré.</strong> Ta fiche : ${j.n} sur ${j.total}.`
             : "C’est sur ta fiche bestable.fr.",
       );
       onClose();
@@ -62,8 +62,8 @@ export function FeuilleQuestion({ q, onClose }: { q: Question; onClose: () => vo
   }
 
   const titres: Record<Question, [string, string]> = {
-    places: ["Combien de places libres ?", "Le chiffre le plus regardé par les propriétaires. La date de mise à jour s’affiche."],
-    prix: ["La pension, à partir de combien ?", "Le prix le plus bas, par mois. Le détail de tes formules se règle dans Vitrine."],
+    places: ["Combien de places libres ?", "C’est ce que les propriétaires regardent d’abord. La date de mise à jour s’affiche."],
+    prix: ["La pension, à partir de combien ?", "Le prix le plus bas, par mois. Tu peux détailler tes formules dans la Vitrine."],
     propose: ["Ce que tu proposes", "Coche ce qui est vrai chez toi : ces informations servent aux filtres de recherche des cavaliers."],
     presentation: ["Ta présentation", "Quelques lignes sur ton écurie : le cadre, la vie des chevaux, ce qui la rend différente."],
     contact: ["Comment te joindre ?", "Les demandes des cavaliers arrivent à ton e-mail. Le téléphone est facultatif."],

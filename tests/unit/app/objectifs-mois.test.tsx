@@ -89,8 +89,8 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     expect(net(ca.querySelector(".da-obj-fig b")?.textContent)).toBe(net(eur(fait)));
     expect(net(ca.querySelector(".da-obj-fig small")?.textContent)).toBe("réalisés ce mois-ci");
     expect(ca.querySelector(".da-obj-barre")).toBeNull();
-    expect(net(ca.textContent)).toContain("Seul le réalisé compte : chaque prestation validée fait avancer la barre.");
-    expect(bouton(ca, /^Fixer le chiffre du mois$/)).toBeTruthy();
+    expect(net(ca.textContent)).toContain("La barre avance à chaque prestation validée.");
+    expect(bouton(ca, /^Fixer l'objectif du mois$/)).toBeTruthy();
   });
 
   it("le réglage de départ sert de cible ; « sur {cible} visés », barre plafonnée à 100 %", async () => {
@@ -109,7 +109,7 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     const ca = carte().querySelector(".da-obj-ca")!;
     expect(net(ca.querySelector(".da-obj-fig small")?.textContent)).toBe("réalisés en octobre");
     expect(ca.querySelector(".da-obj-barre")).toBeNull();
-    expect(bouton(ca, /^Fixer le chiffre du mois$/)).toBeTruthy();
+    expect(bouton(ca, /^Fixer l'objectif du mois$/)).toBeTruthy();
   });
 
   it("fixer le chiffre n'écrit que ce mois ; Échap annule ; un texte faux ne fait rien ; vide dit « pas de chiffre », même avec un départ ; le focus revient", async () => {
@@ -152,7 +152,7 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     expect(objectifs()).toEqual([{ id: expect.any(String), mois: "2026-11", kind: "ca", sort: 0 }]);
     expect(net(carte().querySelector(".da-obj-fig small")?.textContent)).toBe("réalisés ce mois-ci");
     expect(carte().querySelector(".da-obj-barre")).toBeNull();
-    expect(document.activeElement).toBe(bouton(carte(), /^Fixer le chiffre du mois$/));
+    expect(document.activeElement).toBe(bouton(carte(), /^Fixer l'objectif du mois$/));
   });
 
   it("les ventes : compteur, « {done} sur [−] {cible} [+] », reste et déjà prévues, atteint et de plus", async () => {
@@ -201,7 +201,7 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     await monter();
     await clic(bouton(lignesVente()[0], /^Retirer l'objectif Cours particulier$/));
     expect(objectifs()).toEqual([]);
-    expect(texte()).toContain("Aucun sous-objectif pour ce mois. Ajoute-en un plus bas : tant de cours, tant de pensions.");
+    expect(texte()).toContain("Pas encore de sous-objectif pour ce mois. Tu peux en ajouter un plus bas : un nombre de cours ou de pensions, par exemple.");
     const toast = useUiStore.getState().toast!;
     expect(net(toast.html)).toContain("Cours particulier");
     await act(async () => toast.undo!());
@@ -275,10 +275,10 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
       ],
     });
     await monter();
-    const b = bouton(carte(), /^Reprendre les objectifs d'octobre \(1, plus le chiffre\)$/);
+    const b = bouton(carte(), /^Reprendre les objectifs d'octobre \(1, et le montant visé\)$/);
     expect(b).toBeTruthy();
     await clic(b);
-    expect(net(useUiStore.getState().toast?.html)).toBe("1 objectif repris d'octobre, chiffre de 3 000 € repris.");
+    expect(net(useUiStore.getState().toast?.html)).toBe("1 objectif repris d'octobre, montant visé de 3 000 € repris.");
     const nov = objectifs().filter((o) => o.mois === "2026-11");
     expect(nov.map((o) => [o.kind, o.cible])).toEqual([
       ["ca", 3000],
@@ -316,8 +316,8 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
     await clic(bouton(carte(), /^Reprendre les objectifs d'octobre \(2\)$/));
     expect(net(useUiStore.getState().toast?.html)).toBe("2 objectifs repris d'octobre.");
     await act(async () => useDataStore.setState({ objectifs: [obj({ id: "c0", mois: "2026-10", kind: "ca", cible: 3000, sort: 0 })] }));
-    await clic(bouton(carte(), /^Reprendre le chiffre d'octobre$/));
-    expect(net(useUiStore.getState().toast?.html)).toBe("Chiffre de 3 000 € repris d'octobre.");
+    await clic(bouton(carte(), /^Reprendre le montant visé d'octobre$/));
+    expect(net(useUiStore.getState().toast?.html)).toBe("Montant visé de 3 000 € repris d'octobre.");
   });
 
   it("sur un autre mois, la feuille et le message de reprise disent le mois, pas « ce mois-ci »", async () => {
@@ -405,7 +405,7 @@ describe("Suivi : les objectifs du mois (28 novembre 2026)", () => {
   it("ce qu'il doit te rester (le net) reste réglable ici", async () => {
     useSettingsStore.setState({ objective: 1200 });
     await monter();
-    const label = [...carte().querySelectorAll("label.field")].find((l) => net(l.querySelector("span")?.textContent) === "Ce qu'il doit te rester chaque mois")!;
+    const label = [...carte().querySelectorAll("label.field")].find((l) => net(l.querySelector("span")?.textContent) === "Ce que tu veux garder chaque mois")!;
     const champ = label.querySelector<HTMLInputElement>("input")!;
     expect(champ.value).toBe("1200");
     await taper(champ, "1500");

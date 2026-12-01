@@ -119,7 +119,7 @@ function useChiffres(quoi: Lieu["chiffres"]): [string, string, string][] {
     if (quoi === "ecurie")
       return [
         [String((data.people ?? []).length), "Tes clients", "Les personnes qui ont une pension, un cours ou un forfait chez toi."],
-        [String(data.horses.filter((h) => !h.isArchived).length), "Tes chevaux", "Ceux qui vivent chez toi en ce moment. Un cheval parti garde son histoire."],
+        [String(data.horses.filter((h) => !h.isArchived).length), "Tes chevaux", "Ceux qui vivent chez toi en ce moment. Un cheval parti garde son historique."],
       ];
     if (quoi === "cheval") return [["", "Comment se calcule ce qu’il te laisse", "Ce qu’on te paie pour lui, moins ses soins, moins sa part des frais de l’écurie (foin, paille, loyer)."]];
     if (quoi === "client") return [["", "Comment se calcule ce qu’un client rapporte", "Ses pensions et ses séances validées du mois. Les frais n’y sont pas : ils sont comptés par cheval."]];
@@ -145,7 +145,7 @@ function Explique({ l, fermer }: { l: Lieu; fermer: () => void }) {
       </ul>
       {chiffres.length > 0 && (
         <>
-          <h3>{chiffres[0][0] ? "Tes chiffres, en clair" : "En clair"}</h3>
+          <h3>{chiffres[0][0] ? "Comprendre tes chiffres" : "En clair"}</h3>
           {chiffres.map(([v, t, x], k) => (
             <details key={t} open={k === 0}>
               <summary>
@@ -176,7 +176,7 @@ function Explique({ l, fermer }: { l: Lieu; fermer: () => void }) {
               ouvrirVisite(true);
             }}
           >
-            Choisir un chemin
+            Choisir par quoi commencer
           </button>
         )}
         <ContactOuvrir

@@ -465,7 +465,7 @@ export function Rejoindre({ ficheId = 0, creer = false, retrouver = false, depui
           <AvantApres f={fiche} />
           <div className="foot">
             <button type="button" className="btn full" onClick={() => aller("places")}>
-              Je veux celle de droite
+              Reprendre ma fiche
             </button>
             <p className="ar-proof">Gratuit · 0 % de commission · vérifiée à la main</p>
           </div>
@@ -590,7 +590,7 @@ export function Rejoindre({ ficheId = 0, creer = false, retrouver = false, depui
           </div>
           <div className="q rise" style={{ animationDelay: ".08s" }}>
             <h1>{listing?.status === "validee" ? "Ta fiche est à toi." : "Ton compte est ouvert."}</h1>
-            <p>{listing?.status === "validee" ? "Tout est prêt dans Be Stable." : "Tu peux te servir de l’app dès maintenant. Une petite vérification de notre côté, et tu reçois un e-mail dès que la fiche est à toi."}</p>
+            <p>{listing?.status === "validee" ? "Tout est prêt dans Be Stable." : "Tu peux te servir de l’app dès maintenant. De notre côté, on vérifie ta demande. Tu recevras un e-mail dès que la fiche sera à toi."}</p>
           </div>
           <div className="foot">
             <button type="button" className="btn full" onClick={() => compte && entrer(compte, "/accueil")}>

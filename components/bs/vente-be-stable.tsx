@@ -59,11 +59,11 @@ const TEXTES: Record<Partie, { eyeb: string; titre: ReactNode; sous: string; gai
         Ton écurie <span className="vb-hl">te fait vivre</span>.
       </>
     ),
-    sous: "Ce que te rapporte chaque cheval et chaque client, ce qu’il te reste à la fin du mois, et les pistes pour gagner plus, avec leurs conditions.",
+    sous: "Tu vois ce que chaque cheval et chaque client te rapporte, et ce qu’il te reste à la fin du mois.",
     gains: [
-      ["chart", "Ton bilan du mois en un coup d’œil, et ce qu’il te manque pour ton objectif."],
+      ["chart", "Ton bilan du mois, et ce qu’il te manque pour atteindre ton objectif."],
       ["people", "Ce que chaque client te rapporte vraiment, frais de ses chevaux compris."],
-      ["cal", "Ton planning : cours, stages, soins et équipe, qui comptent tout seuls dans ton bilan."],
+      ["cal", "Ton planning : une fois validés, tes cours et tes stages s’ajoutent à ton bilan."],
     ],
   },
 };
@@ -169,7 +169,7 @@ function Appel({ etat, clair = false }: { etat: EtatBrique; clair?: boolean }) {
   return (
     <div className="vb-appel">
       <p className="vb-fin">
-        <b>Ton essai est terminé.</b> Tout ce que tu as rempli est gardé, et revient dès l’abonnement, {PRIX_MOIS} par mois.
+        <b>Ton essai est terminé.</b> Tout ce que tu as noté est gardé. Tu le retrouves en t’abonnant, {PRIX_MOIS} par mois.
       </p>
     </div>
   );

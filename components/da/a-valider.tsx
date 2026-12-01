@@ -35,7 +35,7 @@ export function AValiderCarte({ dansLeVert }: { dansLeVert?: boolean }) {
       <b>{n}</b>
       <span>
         <strong>séance{n > 1 ? "s" : ""} à valider</strong>
-        <small>{total > 0 ? `+${eur(total)} au décompte une fois validée${n > 1 ? "s" : ""}` : "Dans le Planning, onglet À valider"}</small>
+        <small>{total > 0 ? `+${eur(total)} une fois validée${n > 1 ? "s" : ""}` : "Dans le Planning, onglet À valider"}</small>
       </span>
       <Ic n="arrow" className="" />
     </Link>

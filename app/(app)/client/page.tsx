@@ -461,7 +461,7 @@ function Fiche({ nom, mois }: { nom: string; mois: Period | null }) {
             {FACTURATION && (bill.rendu ?? 0) > 0 ? ` · ${eurc(bill.rendu ?? 0)} rendu${(bill.rendu ?? 0) > 1 ? "s" : ""}` : ""}
           </span>
         </h3>
-        {lignes.length ? <p className="cl-auto">Ce qui a eu lieu s’ajoute tout seul.</p> : <p className="cl-auto">Rien ce mois pour l’instant.</p>}
+        {lignes.length ? <p className="cl-auto">Les séances validées s’ajoutent automatiquement.</p> : <p className="cl-auto">Rien ce mois pour l’instant.</p>}
         {lignes.map((l) => (
           <Ligne key={l.id} l={l} onRetirer={retirer} />
         ))}

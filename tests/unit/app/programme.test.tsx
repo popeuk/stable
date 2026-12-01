@@ -58,8 +58,8 @@ describe("le programme « ton objectif », de bout en bout", () => {
 
   it("trois questions, une pause au milieu, et tout est à sa place", async () => {
     await monter();
-    await clic(/C'est parti/);
-    expect(titre()).toBe("Que paie l'écurie ?");
+    await clic(/^Commencer$/);
+    expect(titre()).toBe("Quels sont les frais de l'écurie ?");
     expect(bouton(/^Continuer$/).disabled).toBe(true);
     await clic(/^Foin/);
     await taper(feuille().querySelector<HTMLInputElement>("#pg-montant")!, "42000");
@@ -67,10 +67,10 @@ describe("le programme « ton objectif », de bout en bout", () => {
     await clic(/^Garder$/, feuille());
     expect(pan()).toEqual(["3 500 €", "?", "?"]);
     await clic(/^Continuer$/);
-    expect(titre()).toBe("Et pour toi ?");
+    expect(titre()).toBe("Combien veux-tu garder pour toi ?");
     expect(pan()[0]).toBe("4 700 €");
     await clic(/^Continuer$/);
-    expect(titre()).toBe("Voilà ton objectif.");
+    expect(titre()).toBe("Voici ton objectif.");
     await clic(/Voir ce qui rentre/);
 
     for (const [nom, prix, n] of [["Pension écurie active", "350", 8], ["Pension au pré", "255", 3]] as const) {
@@ -92,7 +92,7 @@ describe("le programme « ton objectif », de bout en bout", () => {
     act(() => racine.unmount());
     racine = createRoot(boite);
     await monter();
-    expect(titre()).toBe("Qu'est-ce qui fait rentrer de l'argent ?");
+    expect(titre()).toBe("Qu'est-ce qui te rapporte de l'argent ?");
     expect(pan()).toEqual(["4 700 €", "3 815 €", "?"]);
 
     // Une erreur se corrige : 8 chevaux deviennent 7, puis 8.
@@ -105,7 +105,7 @@ describe("le programme « ton objectif », de bout en bout", () => {
     await clic(/^Garder$/, feuille());
     await clic(/^Continuer$/);
 
-    expect(titre()).toBe("Qui sont tes 11 chevaux ?");
+    expect(titre()).toBe("Comment s'appellent tes 11 chevaux ?");
     const [nom, qui] = boite.querySelectorAll<HTMLInputElement>(".pg-noms input");
     await taper(nom, "Jasmin");
     await quitter(nom);
@@ -115,7 +115,7 @@ describe("le programme « ton objectif », de bout en bout", () => {
     expect((st().people ?? []).map((p) => p.name)).toContain("Léa");
     await clic(/^Continuer$/);
     expect(titre()).toBe("Il te manque 885 €.");
-    await clic(/Choisir quoi ajouter/);
+    await clic(/Voir ce que je peux ajouter/);
     await clic(/Un de plus : Pension écurie active/);
     await clic(/Quelque chose de nouveau/);
     await clic(/^Stage/, feuille());
@@ -123,7 +123,7 @@ describe("le programme « ton objectif », de bout en bout", () => {
     await taper([...feuille().querySelectorAll("input")].at(-1)!, "9");
     await clic(/^Ajouter$/, feuille());
     expect(pan()).toEqual(["4 700 €", "4 705 €", "5 €"]);
-    await clic(/C'est mon plan/);
+    await clic(/Garder cet objectif/);
     expect(titre()).toBe("Décembre : 4 700 €.");
     await clic(/Voir mon mois/);
 
@@ -139,7 +139,7 @@ describe("le programme « ton objectif », de bout en bout", () => {
     useDataStore.setState({ horses: [{ id: "h", stableId: "s", name: "Jasmin", pension: 400, pensionType: "Pension box", entryDate: "2026-01-01", exitDate: null, isArchived: false }], recurringExpenses: [{ id: "r", stableId: "s", label: "Foin", categoryId: "exp-s-0", amount: 200, isShared: true, frequency: "monthly", startDate: "2026-01-01", endDate: null, source: "manual" }] });
     useSettingsStore.setState({ objective: 100 });
     await monter();
-    await clic(/C'est parti/);
+    await clic(/^Commencer$/);
     expect(net(bouton(/^Foin/).textContent)).toBe("Foin200 €");
     await clic(/^Continuer$/);
     await clic(/^Continuer$/);
@@ -151,7 +151,7 @@ describe("le programme « ton objectif », de bout en bout", () => {
     await clic(/^Garder$/, feuille());
     expect(st().horses).toHaveLength(1);
     await clic(/^Continuer$/);
-    expect(titre()).toBe("Ton écurie y est déjà.");
+    expect(titre()).toBe("Ton objectif est déjà atteint.");
     await clic(/^Continuer$/);
     expect(titre()).toBe("Décembre : 300 €.");
   });

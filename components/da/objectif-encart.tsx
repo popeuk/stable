@@ -68,7 +68,7 @@ function Guide({ p, fait, onSeul }: { p: Programme | null; fait: number; onSeul:
           <b>{eur(fait)}</b> encaissés
         </p>
       )}
-      <p className="oe-guide">{p ? ["La suite : il te faut combien ?", "La suite : il rentre combien ?", "La suite : il manque combien ?"][n] : "Combien ton écurie doit faire rentrer\u00a0? Trois questions, et tu le sais."}</p>
+      <p className="oe-guide">{p ? ["À suivre : de combien as-tu besoin ?", "À suivre : combien rentre déjà ?", "À suivre : combien te manque-t-il ?"][n] : "Combien doit rapporter ton écurie chaque mois\u00a0? Réponds à trois questions pour le savoir."}</p>
       {p && n > 0 && (
         <dl className="oe-trouve">
           <div>
@@ -76,16 +76,16 @@ function Guide({ p, fait, onSeul }: { p: Programme | null; fait: number; onSeul:
             <dd>{p.besoin ? eur(p.besoin) : "?"}</dd>
           </div>
           <div>
-            <dt>Il rentre</dt>
+            <dt>Il rentre déjà</dt>
             <dd>{p.rentre ? eur(p.rentre) : "?"}</dd>
           </div>
         </dl>
       )}
       <Link href="/programme" className="oe-go">
-        {p ? "Reprendre" : "Trouver mon objectif"}
+        {p ? "Reprendre" : "Calculer mon objectif"}
       </Link>
       <button type="button" className="oe-seul" onClick={onSeul}>
-        J’ai déjà mon chiffre
+        Je connais déjà mon objectif
       </button>
     </>
   );
@@ -104,7 +104,7 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, re
   const [seul, setSeul] = useState(false);
   const pct = cible ? Math.round((fait / cible) * 100) : 0;
   const manque = Math.max(0, cible - fait);
-  const reste = manque ? `plus que ${eur(manque)}` : fait > cible ? `c’est fait, +${eur(fait - cible)}` : "c’est fait";
+  const reste = manque ? `plus que ${eur(manque)}` : fait > cible ? `objectif atteint, +${eur(fait - cible)}` : "objectif atteint";
   const paliers = paliersDe(reference);
 
   const choisir = (p: number) => {
@@ -157,7 +157,7 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, re
           </p>
           <Regle fait={fait} cible={0} marques={[]} />
           <div className="oe-bas">
-            <span>{tenus.total ? "Pas de chiffre visé ce mois-là" : "Pas d’objectif ce mois-là"}</span>
+            <span>{tenus.total ? "Pas d’objectif ce mois-là" : "Pas d’objectif ce mois-là"}</span>
             {lien}
           </div>
         </>
@@ -170,7 +170,7 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, re
             Ton objectif {deMois(nomDuMois(venir))} est prêt : {eur(aVenir)}.
           </p>
           <button type="button" className="oe-seul" onClick={() => setSeul(true)}>
-            En poser un pour {nom}
+            Fixer un objectif pour {nom}
           </button>
         </>
       ) : guide ? (
@@ -189,9 +189,9 @@ export function ObjectifEncart({ t, fait, cible, nom, mois, quand, peutFixer, re
             ))}
           </div>
           <p className="oe-q">
-            Touche le chiffre que tu vises {mois === periodKey(currentPeriod()) ? "ce mois-ci" : `en ${nom}`}.{" "}
+            Choisis ton objectif {mois === periodKey(currentPeriod()) ? "ce mois-ci" : `en ${nom}`}.{" "}
             <Link href="/argent#objectifs" onClick={auClic}>
-              Un autre chiffre
+              Un autre montant
             </Link>
           </p>
         </>

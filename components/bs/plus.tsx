@@ -47,7 +47,7 @@ const CHOIX: { id: Choix; l: string; s: string; i: string }[] = [
   { id: "seance", l: "Prestation", s: "cours, stage, journée", i: "cal" },
   { id: "rdv", l: "Rendez-vous", s: "ou tâche, sans argent", i: "clock" },
   { id: "soin", l: "Soin", s: "maréchal, véto", i: "syringe" },
-  { id: "argent", l: "Argent", s: "ça rentre, ça sort", i: "euro" },
+  { id: "argent", l: "Argent", s: "une recette ou une dépense", i: "euro" },
   { id: "client", l: "Client", s: "un nouveau", i: "people" },
   { id: "cheval", l: "Cheval", s: "un nouveau", i: "horse" },
 ];
@@ -391,8 +391,8 @@ export function Plus() {
     };
     corps = (
       <>
-        <h3 className="pl-q">{depuisFiche ? "Tu proposes toujours ça ?" : "Qu’est-ce que tu proposes ?"}</h3>
-        <p className="pl-exp">{depuisFiche ? "C’est sur ta fiche bestable.fr. Décoche ce qui n’est plus vrai." : "Coche ce qui est vrai. On te le demande une fois, tout se change après."}</p>
+        <h3 className="pl-q">{depuisFiche ? "C’est toujours ce que tu proposes ?" : "Qu’est-ce que tu proposes ?"}</h3>
+        <p className="pl-exp">{depuisFiche ? "C’est ce qu’indique ta fiche bestable.fr. Décoche ce que tu ne proposes plus." : "Coche ce que tu proposes. Tu pourras le modifier plus tard."}</p>
         <div className="pl-g d">
           {offres.map((o) => {
             const on = choisies.includes(o.label);
@@ -548,7 +548,7 @@ export function Plus() {
         {champ("pl-nom", nom, setNom, choix === "soin" ? "Ex. : Parage" : d.sens === "in" ? "Ex. : Vente d’une selle" : "Ex. : Réparation du tracteur", "C’est quoi ?", valider)}
         {tente && !nom.trim() && (
           <p className="nt-miss" role="alert">
-            Dis d’abord ce que c’est.
+            Donne-lui d’abord un nom.
           </p>
         )}
         {ok("Continuer", valider)}
@@ -652,7 +652,7 @@ export function Plus() {
         </div>
         {tente && !d.quoi.trim() && (
           <p className="nt-miss" role="alert">
-            Dis d’abord ce que c’est.
+            Donne-lui d’abord un nom.
           </p>
         )}
       </>
@@ -702,7 +702,7 @@ export function Plus() {
       <>
         <h3 className="pl-q">{questionDedans(dedansQ.nom, eurc(dedansQ.montant))}</h3>
         <p className="pl-exp">
-          Oui : ce poste reste à {eurc(dedansQ.montant)} en tout ce mois-ci. Non : la dépense s’ajoute aux {eurc(dedansQ.montant)}.
+          Si oui, le total du mois reste à {eurc(dedansQ.montant)}. Si non, la dépense s’ajoute à ces {eurc(dedansQ.montant)}.
         </p>
         {ok("Oui, c’est dedans", () => dire(true))}
         <button type="button" className="btn line full" onClick={() => dire(false)}>
@@ -844,7 +844,7 @@ export function Plus() {
               Garder ce prix pour les prochaines fois
             </label>
           )}
-          {choix === "seance" && !sansPrix && !d.custom.trim() && <p className="pl-exp">Ce prix vaut pour cette fois. Celui de la prestation se change dans Mon écurie.</p>}
+          {choix === "seance" && !sansPrix && !d.custom.trim() && <p className="pl-exp">Ce prix ne vaut que pour cette fois. Pour le changer partout, va dans Mon écurie.</p>}
           {ok("C’est bon", () => {
             if (sansPrix && garder && tape) {
               prixAvant.current = prixAvant.current ?? { id: p.id, price: p.price };
@@ -1166,7 +1166,7 @@ export function Plus() {
         )}
         {revient.length > 0 && (
           <>
-            <h3 className="pl-q">Ça revient ?</h3>
+            <h3 className="pl-q">Est-ce que ça se répète ?</h3>
             <div className="pl-g d">{revient.map((r) => tuile(r.l, r.l, "", () => changer(r.p), { on: r.on, presse: r.on }))}</div>
             {d.connu === "fois" && <ChoixFois fois={d.fois ?? 4} onChange={(fois) => changer({ fois })} />}
             {serie && (
@@ -1176,14 +1176,14 @@ export function Plus() {
               </label>
             )}
             {choix === "soin" && d.revientJours ? <p className="pl-exp">La prochaine échéance est notée {jourLabel(addDays(d.date, d.revientJours), today)}.</p> : null}
-            {choix === "argent" && d.moneyRep !== "once" ? <p className="pl-exp">Elle va dans tes frais réguliers et compte chaque mois.</p> : null}
+            {choix === "argent" && d.moneyRep !== "once" ? <p className="pl-exp">Elle est ajoutée à tes frais réguliers, chaque mois.</p> : null}
           </>
         )}
         {!personne && (
           <button type="button" className="pl-plus" onClick={() => aller("details")}>
             <span>
               <b>Plus de détails</b>
-              <small>{resume() || "tout ce qui se règle en plus"}</small>
+              <small>{resume() || "toutes les options"}</small>
             </span>
             <Ic n="chev" className="" />
           </button>

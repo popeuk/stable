@@ -466,7 +466,7 @@ export function ArriveeFiche({ ficheId = 0, nouvelle, onRetour }: { ficheId?: nu
               <Flot />
             </span>
             <p>
-              <b>Ton premier flot.</b> Les suivants viendront avec tes photos et ce que tu proposes.
+              <b>Ta fiche est bien commencée.</b> Pour la compléter, ajoute des photos et ce que tu proposes.
             </p>
           </div>
         )}

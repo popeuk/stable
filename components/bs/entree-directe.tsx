@@ -439,7 +439,7 @@ export function ChercheEcurie({
           <span>
             <b>Mon écurie n’est pas dans l’annuaire</b>
             <small>
-              Tu l’ajoutes : nom, commune, type. Puis les mêmes étapes.
+              Ajoute-la avec son nom, sa commune et son type.
             </small>
           </span>
           <Ic n="chev" className="chev" />

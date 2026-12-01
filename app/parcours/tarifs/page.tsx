@@ -64,7 +64,7 @@ function Tarifs() {
         retour={retour}
         n={2}
         title={retour ? "Mes prix" : "Tes prix"}
-        sub={commune !== null ? "Ta pension est fixée. Ajoute le prix de tes cours si tu en donnes." : "Ce que chaque propriétaire te paie par mois. Ensuite, l’app la compte toute seule."}
+        sub={commune !== null ? "Ta pension est fixée. Ajoute le prix de tes cours si tu en donnes." : "Ce que chaque propriétaire te paie par mois. Ensuite, l’app la compte automatiquement."}
       />
       <div className="obn-corps">
       {commune !== null ? (
@@ -178,7 +178,7 @@ function Tarifs() {
         </button>
       )}
       <Tip ill="carnet-buste">
-        <b>Ces prix se remplissent tout seuls</b> quand tu notes un cours. Tu peux toujours les changer juste pour une fois.
+        <b>Ces prix se remplissent automatiquement</b> quand tu notes un cours. Tu peux toujours les changer juste pour une fois.
       </Tip>
       </div>
       <button

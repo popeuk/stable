@@ -113,7 +113,7 @@ function MonSite() {
   if (etat === "aucune" || !f)
     return (
       <Seul>
-        <Hello title="Ton site se fait à partir de ta fiche." sub="Retrouve d’abord ton écurie sur bestable.fr et mets-la à ton nom. Ton site sera prêt juste après, avec ce que tu y as mis. C’est gratuit." />
+        <Hello title="Ton site est fait à partir de ta fiche." sub="Retrouve d’abord ton écurie sur bestable.fr et mets-la à ton nom. Ton site sera prêt juste après, avec ce que tu y as mis. C’est gratuit." />
         <div className="pad rise" style={{ marginTop: 16, animationDelay: ".1s" }}>
           <Link href="/compte/inscription?retrouver=1" className="btn full">
             Trouver mon écurie
@@ -130,14 +130,14 @@ function MonSite() {
   const hello = demo ? (
     <Hello title="Le site d’une écurie, déjà fait." sub="Voici celui de l’écurie d’exemple, fabriqué à partir de sa fiche bestable.fr. Avec ton compte, c’est le tien qui s’affiche ici." />
   ) : (
-    <Hello title="Ton site est prêt." sub={`On l’a fait à partir de ta fiche bestable.fr. Regarde-le. S’il te convient, ${f.title || "ton écurie"} a son site en ligne en un geste.`} />
+    <Hello title="Ton site est prêt." sub={`On l’a fait à partir de ta fiche bestable.fr. Regarde-le. S’il te convient, tu peux le publier.`} />
   );
 
   const apercu = (
     <div className="ms-ap rise" style={{ animationDelay: ".1s" }}>
       <SiteApercu f={f} metier={metier} adresse={adresse} choix={choix} />
       <p className="ec-help ms-ap-note">
-        {demo ? "Une écurie inventée, pour l’exemple." : "Ce qui manque à ta fiche manque à ton site : chaque photo, chaque formule ajoutée l’enrichit."}{" "}
+        {demo ? "Une écurie inventée, pour l’exemple." : "Ton site reprend ta fiche : tout ce que tu y ajoutes apparaît aussi ici."}{" "}
         {!demo && (
           <Link href="/ma-fiche" className="lnk" style={{ fontSize: 12 }}>
             Compléter ma fiche
@@ -165,7 +165,7 @@ function MonSite() {
           <b>Tout se modifie ici</b>, dans l’app, par toi.
         </li>
         <li>
-          <b>{PRIX_MOIS} par mois, tout compris</b> : ton site, Te trouver, Te choisir, ton bilan, ton planning.
+          <b>{PRIX_MOIS} par mois, tout compris</b> : ton site, ton planning, tes clients et ton bilan.
         </li>
       </ul>
     </Sec>
@@ -178,7 +178,7 @@ function MonSite() {
         Voir le site de mon écurie
         <Ic n="arrow" className="" />
       </Link>
-      <small>Crée ton compte et retrouve ton écurie : ton site se fait tout seul.</small>
+      <small>Crée ton compte et retrouve ton écurie : ton site est créé automatiquement.</small>
     </div>
   ) : briques.etat.site === "bientot" ? (
     <Alerte id="site" />

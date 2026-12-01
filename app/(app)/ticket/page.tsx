@@ -169,14 +169,14 @@ function Ticket({ horse }: { horse: Horse }) {
           <p className="note ch-lead">
             {net >= 0 ? (
               <>
-                Soins et foin payés, {horse.name} te laisse <Money v={net} /> ce mois.
+                Une fois ses soins et son foin payés, {horse.name} te laisse <Money v={net} /> ce mois.
               </>
             ) : estAuGerant(horse) ? (
               <>
                 Avec ses soins et sa part des frais, {horse.name} te coûte {eur(-net)} ce mois.
               </>
             ) : (
-              selonSexe(horse, `${horse.name} mange plus qu’il ne paie.`, `${horse.name} mange plus qu’elle ne paie.`, `${horse.name} coûte plus que sa pension.`)
+              `${horse.name} coûte plus que sa pension.`
             )}
           </p>
         )}

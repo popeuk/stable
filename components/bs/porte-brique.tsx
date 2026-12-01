@@ -51,7 +51,7 @@ const TEXTES: Record<"argent" | "planning", { titre: string; sous: string; ill: 
   },
   planning: {
     titre: "Le planning",
-    sous: "Tes cours, tes stages, les soins de la journée et ton équipe. Les cours notés comptent tout seuls dans ton bilan.",
+    sous: "Tes cours, tes stages, les soins de la journée et ton équipe. Les cours validés s’ajoutent automatiquement à ton bilan.",
     ill: "equipe",
   },
 };
@@ -113,7 +113,7 @@ export function OffreUnique({ ill }: { ill?: IllName }) {
     <section className="bq-al d">
       {ill && <Ill n={ill} className="bq-al-ill" />}
       <h2>7 jours pour essayer tout Be Stable</h2>
-      <p>Te trouver, te choisir, ton bilan, tes clients, ton planning, ton site. L’essai démarre quand tu touches le bouton, sans carte bancaire. Ensuite {PRIX_MOIS} par mois, tout compris.</p>
+      <p>Ton planning, tes clients, ton bilan et ton site. L’essai démarre quand tu touches le bouton, sans carte bancaire. Ensuite {PRIX_MOIS} par mois, tout compris.</p>
       <button type="button" className="btn full" onClick={commencerEssai}>
         Commencer mes 7 jours
       </button>
@@ -122,7 +122,7 @@ export function OffreUnique({ ill }: { ill?: IllName }) {
     <section className="bq-al d">
       {ill && <Ill n={ill} className="bq-al-ill" />}
       <h2>Ton essai est terminé</h2>
-      <p>Tout ce que tu as rempli est gardé, simplement masqué. Tout reprend dès l’abonnement, {PRIX_MOIS} par mois, tout compris, sur bestable.fr. Ta fiche et tes demandes restent gratuites.</p>
+      <p>Tout ce que tu as noté est gardé. Tu le retrouves en t’abonnant, {PRIX_MOIS} par mois, tout compris, sur bestable.fr. Ta fiche et tes demandes restent gratuites.</p>
     </section>
   );
 }

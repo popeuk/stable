@@ -93,7 +93,7 @@ export function ContactFeuille({ onClose, ecran }: { onClose: () => void; ecran?
                     <input className="input" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="toi@exemple.fr" />
                   </label>
                 )}
-                <p className="note">Part avec ton message : le nom de ton écurie, l’écran où tu es, la version de l’app, ton navigateur, la taille de ton écran et sa langue. Aucun chiffre.</p>
+                <p className="note">On joint à ton message : le nom de ton écurie, l’écran où tu es, la version de l’app, ton navigateur, la taille de ton écran et sa langue. Aucun chiffre de ton écurie n’est envoyé.</p>
                 {err && (
                   <p className="ct-err" role="alert">
                     {err}

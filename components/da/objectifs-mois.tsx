@@ -104,7 +104,7 @@ export function ObjectifsMois() {
   return (
     <section className="bm-carte da-obj" aria-label={`Objectifs ${deMois}`} id="objectifs">
       <h3 className="bm-phrase">Objectifs {deMois}</h3>
-      <p className="bm-aide">Ton chiffre du mois, les prestations et les pensions qui le remplissent, tes tâches importantes</p>
+      <p className="bm-aide">Ton objectif du mois, comment l’atteindre, et tes tâches importantes</p>
 
       <ChiffreDuMois key={mois} mois={mois} fait={fait} cible={cible} />
 
@@ -118,7 +118,7 @@ export function ObjectifsMois() {
           )}
         </div>
         {ventes.length === 0 ? (
-          <p className="da-obj-vide">Aucun sous-objectif pour ce mois. Ajoute-en un plus bas : tant de cours, tant de pensions.</p>
+          <p className="da-obj-vide">Pas encore de sous-objectif pour ce mois. Tu peux en ajouter un plus bas : un nombre de cours ou de pensions, par exemple.</p>
         ) : (
           ventes.map((v) => <LigneVente key={v.id} v={v} plan={plan.ventes.find((x) => x.id === v.id)} mois={mois} libelle={libelle(v)} onRetirer={() => retirerAvecRetour(v, libelle(v))} />)
         )}
@@ -152,7 +152,7 @@ export function ObjectifsMois() {
 
       {moisVide && nAvant + caAvant > 0 && (
         <button type="button" className="btn line da-obj-reprendre" onClick={reprendre}>
-          {nAvant > 0 ? `Reprendre les objectifs ${deNom(nomDuMois(avant))} (${nAvant}${caAvant ? ", plus le chiffre" : ""})` : `Reprendre le chiffre ${deNom(nomDuMois(avant))}`}
+          {nAvant > 0 ? `Reprendre les objectifs ${deNom(nomDuMois(avant))} (${nAvant}${caAvant ? ", et le montant visé" : ""})` : `Reprendre le montant visé ${deNom(nomDuMois(avant))}`}
         </button>
       )}
 
@@ -163,7 +163,7 @@ export function ObjectifsMois() {
 
       <div className="da-obj-net">
         <label className="field">
-          <span>Ce qu’il doit te rester chaque mois</span>
+          <span>Ce que tu veux garder chaque mois</span>
           <span className="input">
             <input inputMode="decimal" defaultValue={montantEnTexte(objective)} placeholder="0" onChange={(e) => setObjective(montantOuZero(e.target.value))} />
             <span className="u">€</span>
@@ -173,7 +173,7 @@ export function ObjectifsMois() {
       </div>
       {QUATRE_PARTIES && mois >= periodKey(currentPeriod()) && (
         <Link href="/programme" className="bm-lien">
-          {encours ? "Reprendre les trois questions" : "Trouver mon objectif en trois questions"} <Ic n="arrow" className="" />
+          {encours ? "Reprendre les trois questions" : "Calculer mon objectif en trois questions"} <Ic n="arrow" className="" />
         </Link>
       )}
       <Link href="/argent?vue=leviers" className="bm-lien">
@@ -187,7 +187,7 @@ export function ObjectifsMois() {
 function ChiffreDuMois({ mois, fait, cible }: { mois: string; fait: number; cible: number }) {
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState("");
-  // Après Enregistrer, Entrée ou Échap, le focus revient sur « Modifier » / « Fixer le chiffre du mois ».
+  // Après Enregistrer, Entrée ou Échap, le focus revient sur « Modifier » / « Fixer l’objectif du mois ».
   const lien = useRef<HTMLButtonElement>(null);
   const rendre = useRef(false);
   useEffect(() => {
@@ -243,7 +243,7 @@ function ChiffreDuMois({ mois, fait, cible }: { mois: string; fait: number; cibl
         </div>
       ) : (
         <div className="da-obj-pied">
-          <p>Seul le réalisé compte : chaque prestation validée fait avancer la barre.</p>
+          <p>La barre avance à chaque prestation validée.</p>
           <button
             type="button"
             ref={lien}
@@ -252,7 +252,7 @@ function ChiffreDuMois({ mois, fait, cible }: { mois: string; fait: number; cibl
               setEdit(true);
             }}
           >
-            {cible > 0 ? "Modifier" : "Fixer le chiffre du mois"}
+            {cible > 0 ? "Modifier" : "Fixer l’objectif du mois"}
           </button>
         </div>
       )}

@@ -330,7 +330,7 @@ function Equipe() {
         )}
         <div className="pad rise" style={{ animationDelay: ".22s" }}>
           <p className="note jr-small">
-            {vue !== "tableau" ? "" : desk ? "Glisse une tâche d’une colonne à l’autre (au doigt : appui long). " : "Appuie longuement sur une tâche pour la glisser d’une colonne à l’autre. "}Quand une tâche qui a un coût passe en « {lists.find((l) => l.isDone)?.title ?? "Fait"} », le montant va dans les frais de l’écurie, partagé entre les chevaux. Les tâches avec une date apparaissent aussi dans le planning.
+            {vue !== "tableau" ? "" : desk ? "Glisse une tâche d’une colonne à l’autre (au doigt : appui long). " : "Garde le doigt sur une tâche pour la déplacer d’une colonne à l’autre. "}Quand une tâche qui a un coût passe en « {lists.find((l) => l.isDone)?.title ?? "Fait"} », le montant est ajouté aux frais de l’écurie et partagé entre les chevaux. Les tâches avec une date apparaissent aussi dans le planning.
           </p>
         </div>
         <div className="end" />

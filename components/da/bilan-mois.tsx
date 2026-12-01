@@ -96,7 +96,7 @@ export function BilanClos({ apres }: { apres?: ReactNode }) {
       {/* 2. La fin du mois */}
       {ceMois && (
         <section className="bm-carte" aria-label="La fin du mois">
-          <h3 className="bm-phrase">{Math.round(b.prevu) !== 0 ? `Si tout ce qui est prévu se fait, tu finis le mois à ${signe(b.finDeMois)}.` : `Rien d’autre n’est prévu : tu finis le mois à ${signe(b.finDeMois)}.`}</h3>
+          <h3 className="bm-phrase">{Math.round(b.prevu) !== 0 ? `Si tout se passe comme prévu, il te restera en fin de mois : ${signe(b.finDeMois)}.` : `Rien d’autre n’est prévu. Il te restera en fin de mois : ${signe(b.finDeMois)}.`}</h3>
           <div className="bm-temps">
             <div className="bm-temps-barre">
               <i className="fait" style={{ width: `${Math.max(4, Math.round((Math.max(0, b.reste) / echelle) * 100))}%` }} />

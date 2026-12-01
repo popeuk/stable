@@ -12,21 +12,21 @@ const e = (n: number) => eur(n).replace(/\s/g, " ");
 const RAISONS = [
   {
     k: "Peu de demandes",
-    t: "Alors la question est la demande autour de toi, plus que ta fiche. Ta fiche bestable.fr est ce que les cavaliers voient d’abord de ton écurie : prix, places, photos.",
+    t: "C’est peut-être la demande autour de toi qui manque. Vérifie quand même que ta fiche bestable.fr montre bien tes prix, tes places et tes photos.",
     lien: { href: "/ma-fiche", label: "Voir ma fiche" },
   },
   {
     k: "Je choisis qui j’accueille",
-    t: "Alors ce n’est pas un manque à gagner, c’est ta façon de tenir l’écurie. Le bilan n’en parle plus.",
+    t: "C’est ton choix. Le bilan n’en parlera plus.",
   },
   {
     k: "Un départ récent",
-    t: "Souvent une affaire de saison. Une annonce sur ta fiche, avec tes vraies photos et ce qui est compris, part en quelques minutes.",
+    t: "C’est souvent une question de saison. Tu peux mettre ta fiche à jour en quelques minutes, avec tes photos et ce qui est compris.",
     lien: { href: "/ma-fiche", label: "Compléter ma fiche" },
   },
   {
     k: "Je ne sais pas",
-    t: "C’est la première chose à savoir avant de chercher un cavalier : est-ce qu’on te demande, et ce que proposent les écuries du coin.",
+    t: "Commence par là : regarde si on te demande des places, et ce que proposent les écuries du coin.",
     lien: { href: "/ma-fiche", label: "Voir ma fiche" },
   },
 ] as const;
@@ -63,33 +63,33 @@ export function BilanLecture({ l }: { l: LectureBilan }) {
               Tes frais et les soins partagés entre tes chevaux{l.miens ? ", les tiens compris" : ""}.{" "}
               {l.ecart !== null && l.ecart > 0
                 ? l.cours > 0
-                  ? `Chaque pension laisse un écart d’environ ${e(l.ecart)} : ce sont tes cours et tes prestations, environ ${e(l.cours)} par mois, qui le comblent.`
-                  : `Chaque pension laisse un écart d’environ ${e(l.ecart)}. Tes cours, une fois notés, diront s’ils le comblent.`
+                  ? `Il manque environ ${e(l.ecart)} par pension. Tes cours et tes prestations, environ ${e(l.cours)} par mois, aident à compenser.`
+                  : `Il manque environ ${e(l.ecart)} par pension. Note tes cours pour voir s’ils compensent.`
                 : l.ecart !== null && l.ecart < 0
-                  ? `Chaque pension paie sa part et laisse environ ${e(-l.ecart)} de plus.`
-                  : "Chaque pension paie juste sa part."}
+                  ? `Chaque pension couvre ses frais et te laisse environ ${e(-l.ecart)}.`
+                  : "Chaque pension couvre tout juste ses frais."}
             </p>
             <Ill n="tete" className="bl-cst-ill" />
           </div>
           {l.memePlein && (
             <div className="bl-note">
-              <b>Même pleine, ta pension ne paie pas tes frais.</b>
+              <b>Même complète, l’écurie ne couvre pas ses frais avec les pensions.</b>
               <p>
                 Avec tes {l.memePlein.places} places en pension, il manque encore environ {e(l.memePlein.manque)} par mois.{" "}
-                {l.cours > 0 ? "Tes cours ne sont pas un plus : ils tiennent l’écurie." : "Ce sont tes cours et tes prestations qui feront la différence : note-les, et le bilan te dira s’ils suffisent."}
+                {l.cours > 0 ? "Ce sont tes cours qui équilibrent l’écurie." : "Ce sont tes cours et tes prestations qui feront la différence : note-les, et le bilan te dira s’ils suffisent."}
               </p>
             </div>
           )}
           {l.miens > 0 && (
             <div className="bl-note">
-              <b>{l.miens > 1 ? "Tes chevaux comptent" : "Ton cheval compte"} dans les frais.</b>
-              <p>Environ {e(l.coutMiens)} par mois. Ce n’est pas une erreur, c’est un choix ; il est juste utile de le voir dans le calcul.</p>
+              <b>{l.miens > 1 ? "Tes chevaux comptent" : "Ton cheval compte"} dans tes frais.</b>
+              <p>Environ {e(l.coutMiens)} par mois. C’est ton choix, autant l’avoir en tête dans le calcul.</p>
             </div>
           )}
         </>
       )}
 
-      <h2 className="bl-h2">Les pistes, et ce qu’elles demandent</h2>
+      <h2 className="bl-h2">Ce que tu peux essayer</h2>
       {l.libres !== null && l.libres > 0 && (
         <Piste
           n={1}
@@ -134,7 +134,7 @@ export function BilanLecture({ l }: { l: LectureBilan }) {
           ko="tes clients sont là pour le prix, ou si une écurie voisine propose la même chose moins cher."
         >
           <div className="bl-ways">
-            <p className="bl-q">Trois façons de bouger, chacune avec son prix</p>
+            <p className="bl-q">Trois façons de revoir tes prix</p>
             <div>
               <b>Le nouveau prix pour les nouveaux arrivants</b>
               <small>Aucun risque pour tes clients actuels. Le gain vient lentement.</small>

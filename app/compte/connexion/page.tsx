@@ -443,21 +443,18 @@ export default function Page() {
               <div className="q rise">
                 <h1>Ton compte</h1>
                 <p>
-                  Ton e-mail, puis un code. Ensuite, ton écurie. Tes chiffres
-                  vont dans ton compte.
+                  On t’envoie un code par e-mail, puis tu retrouves ton écurie. Tes chiffres sont gardés dans ton compte.
                 </p>
               </div>
             ) : (
               // Le haut de la page de connexion de bestable.fr (27 octobre 2026) : un seul compte, une seule porte.
               <div className="cx rise">
                 <h1 className="cx-t">
-                  Le pied à l’étrier, sans{" "}
+                  Connecte-toi sans{" "}
                   <span className="cx-hl">mot de passe</span>.
                 </h1>
                 <p className="cx-lead">
-                  Ton adresse e-mail, un code à six chiffres, et tu retrouves ta
-                  fiche, tes places libres et tes demandes. Le même compte que
-                  sur bestable.fr.
+                  Indique ton e-mail : on t’envoie un code à six chiffres. C’est le même compte que sur bestable.fr.
                 </p>
                 <div className="cx-carte">
                   <div

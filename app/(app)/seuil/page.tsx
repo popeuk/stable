@@ -100,7 +100,7 @@ function Seuil() {
             <b>
               {free > 1 ? `Remplir tes ${free} places libres, c’est ce qui te rapporterait le plus.` : "Remplir ta place libre, c’est ce qui te rapporterait le plus."}
             </b>{" "}
-            Tu y es : chaque cheval en plus, c’est presque toute sa pension qui te reste.
+            Tous tes frais sont payés : presque toute la pension d’un cheval en plus te revient.
           </Tip>
         )}
         {ok && !above && !horsPlaces && (

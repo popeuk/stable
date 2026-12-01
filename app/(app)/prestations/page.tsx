@@ -108,7 +108,7 @@ function Prestations() {
       </Sec>
       <div className="pad rise" style={{ marginTop: 14, animationDelay: ".36s" }}>
         <Tip ill="sacoche">
-          <b>Un nouveau prix compte pour la suite.</b> Les séances déjà prévues gardent l’ancien.
+          <b>Un nouveau prix s’applique aux séances que tu ajoutes ensuite.</b> Les séances déjà prévues gardent l’ancien.
         </Tip>
       </div>
       <Link href="/argent?vue=leviers" className="ec-lcard rise" style={{ animationDelay: ".42s" }}>

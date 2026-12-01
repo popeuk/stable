@@ -415,7 +415,7 @@ function Clients({ bascule, versChevaux }: { bascule: React.ReactNode; versCheva
       .
     </p>
   );
-  const vide = rows.length === 0 ? <p className="note cl-vide">Un nom noté dans une séance devient un client tout seul.</p> : (FACTURATION ? !owe.length && !ok.length : !rapportent.length) ? <p className="note cl-vide">Personne à ce nom.</p> : null;
+  const vide = rows.length === 0 ? <p className="note cl-vide">Un nom noté dans une séance s’ajoute à tes clients.</p> : (FACTURATION ? !owe.length && !ok.length : !rapportent.length) ? <p className="note cl-vide">Personne à ce nom.</p> : null;
   const feuille = ajout && <AjouterClient onClose={() => setAjout(false)} />;
 
   if (desk) {
@@ -505,7 +505,7 @@ function Clients({ bascule, versChevaux }: { bascule: React.ReactNode; versCheva
                   { n: rows.length, l: rows.length > 1 ? "clients" : "client" },
                 ]
               : [
-                  { n: eurc(rapporte), l: `te rapportent en ${moisDe().toLowerCase()}` },
+                  { n: eurc(rapporte), l: `de recettes en ${moisDe().toLowerCase()}` },
                   { n: rows.length, l: rows.length > 1 ? "clients" : "client" },
                 ]
           }
@@ -520,7 +520,7 @@ function Clients({ bascule, versChevaux }: { bascule: React.ReactNode; versCheva
       {tete}
       {QUATRE_PARTIES && rows.length === 1 && (
         <Moment image="client" titre="Ton premier client." cle="premier-client">
-          Ce que ce client te rapporte se compte ici.
+          Tu verras ici ce qu’il te rapporte.
         </Moment>
       )}
       {FACTURATION && <FinDuMois today={today} />}
@@ -614,7 +614,7 @@ function ASurveiller({ delay }: { delay: number }) {
       <Link href={`/ticket?id=${h.id}`} className="ch-watch">
         <Face horse={h} />
         <span style={{ minWidth: 0 }}>
-          <b>{selonSexe(h, `${h.name} mange plus qu’il ne paie.`, `${h.name} mange plus qu’elle ne paie.`, `${h.name} coûte plus que sa pension.`)}</b>
+          <b>{`${h.name} coûte plus que sa pension.`}</b>
           <small>
             {late && `${cap(CARE_META[late.kind].label.toLowerCase())} en retard de ${-late.daysLeft} jour${-late.daysLeft > 1 ? "s" : ""}. `}
             {floor && h.pension ? `À ${eur(floor)} au lieu de ${eur(h.pension)}, sa pension couvrirait ses frais.` : selonSexe(h, "Ce mois, il te coûte plus qu’il ne te rapporte.", "Ce mois, elle te coûte plus qu’elle ne te rapporte.", "Ce mois, ce cheval te coûte plus qu’il ne te rapporte.")}
@@ -631,7 +631,7 @@ function ANommer({ horses, delay }: { horses: Horse[]; delay: number }) {
   if (!horses.length) return null;
   return (
     <Sec ill="carnet-buste" title="Donne un nom à tes chevaux" delay={delay}>
-      <p className="note ch-cnt">Tu les as comptés en essayant l’app. Un nom, une robe : tu les reconnais tout de suite.</p>
+      <p className="note ch-cnt">Tu les as comptés en essayant l’app. Ajoute leur nom et leur robe pour les reconnaître.</p>
       <div className="rows">
         {horses.map((h) => (
           <Link key={h.id} href={`/saisie/cheval?edit=${h.id}`} className="li">
@@ -710,7 +710,7 @@ function Chevaux({ bascule }: { bascule: React.ReactNode }) {
             <p className="k">{month}</p>
             <h2>Tes chevaux</h2>
             <p>
-              Ce mois, tes chevaux {net >= 0 ? "te laissent" : "te coûtent"} <Money v={net} plain /> à eux tous, une fois leurs frais payés. Clique un cheval pour voir le détail.
+              Ce mois, tes chevaux {net >= 0 ? "te laissent" : "te coûtent"} <Money v={net} plain /> en tout, une fois leurs frais payés. Clique sur un cheval pour voir le détail.
             </p>
           </div>
           <Link href={ajouter} className="btn">
@@ -805,7 +805,7 @@ function Chevaux({ bascule }: { bascule: React.ReactNode }) {
           {n > 0 && (
             <Chiffres
               items={[
-                { n: eur(Math.abs(net)), l: `${net >= 0 ? "te laissent" : "te coûtent"} en ${month.toLowerCase()}` },
+                { n: eur(Math.abs(net)), l: `${net >= 0 ? "qu’il te reste" : "qu’il te manque"} en ${month.toLowerCase()}` },
                 { n: dueHorses.length, l: dueHorses.length > 1 ? "soins à prévoir" : "soin à prévoir", chaud: dueHorses.length > 0 },
               ]}
             />
@@ -824,7 +824,7 @@ function Chevaux({ bascule }: { bascule: React.ReactNode }) {
             </span>{" "}
             ce mois.
           </h2>
-          <p>Une fois payés leurs soins et leur part des frais. Touche un cheval pour ouvrir sa fiche.</p>
+          <p>Une fois leurs soins et leur part des frais payés. Touche un cheval pour ouvrir sa fiche.</p>
         </div>
       )}
       <ASurveiller delay={0.12} />

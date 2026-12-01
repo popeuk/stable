@@ -105,7 +105,7 @@ function Planning() {
         <b>{nAV}</b>
         <span>
           <strong>séance{nAV > 1 ? "s" : ""} à valider</strong>
-          <small>{totalAV > 0 ? `${sg(totalAV)} au décompte une fois validée${nAV > 1 ? "s" : ""}` : "Elles ne comptent pas tant qu’elles ne sont pas validées"}</small>
+          <small>{totalAV > 0 ? `${sg(totalAV)} une fois validée${nAV > 1 ? "s" : ""}` : "Elles ne comptent pas tant qu’elles ne sont pas validées"}</small>
         </span>
         <Ic n="chev" className="chev" />
       </Link>

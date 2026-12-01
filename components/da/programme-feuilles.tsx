@@ -93,9 +93,9 @@ export function FeuilleFrais({ catId, period, onClose }: { catId: string; period
     onClose();
   };
   return (
-    <FeuilleBas titre={total ? "Frais, en un total" : nomAffiche(cat.name)} onClose={onClose} premier="#pg-montant">
+    <FeuilleBas titre={total ? "Total des frais" : nomAffiche(cat.name)} onClose={onClose} premier="#pg-montant">
       <div className="pad sc-form pg-form">
-        {total && <p className="cl-hint">Ce total s’ajoute aux lignes que tu remplis. Garde l’un ou l’autre.</p>}
+        {total && <p className="cl-hint">Ce total s’ajoute aux autres lignes : remplis l’un ou l’autre.</p>}
         <ChampFrais init={init} onGarder={poser} onRetirer={init.montant > 0 ? () => poser(0) : undefined} />
       </div>
     </FeuilleBas>
@@ -173,7 +173,7 @@ export function FeuillePension({ r, neuf, onClose }: { r: De<"pension">; neuf?: 
       <FeuilleBas titre={r.nom} onClose={onClose}>
         <div className="pad sc-form pg-form">
           <p className="cl-hint">
-            {r.ligne!.n} en cours, {eur(r.ligne!.montant)} par mois. Ces pensions se changent sur la fiche de chaque cheval.
+            {r.ligne!.n} en cours, {eur(r.ligne!.montant)} par mois. Pour modifier ces pensions, ouvre la fiche de chaque cheval.
           </p>
           <Link href="/chevaux?vue=chevaux" className="btn pg-btn">
             Voir les chevaux
@@ -187,9 +187,9 @@ export function FeuillePension({ r, neuf, onClose }: { r: De<"pension">; neuf?: 
     <FeuilleBas titre={r.nom} onClose={onClose} premier="#pg-prix">
       <div className="pad sc-form pg-form">
         <Euros id="pg-prix" label={varies ? "Prix le plus courant, par mois" : "Prix par mois"} value={prix} onChange={setPrix} onEntree={garder} />
-        {varies && <p className="cl-hint">Les chevaux à un autre prix ne changent pas.</p>}
+        {varies && <p className="cl-hint">Les chevaux qui paient un autre prix ne changent pas.</p>}
         <div className="field">
-          <span>{neuf ? "Combien tu en vises en plus" : "Combien de chevaux"}</span>
+          <span>{neuf ? "Combien en plus" : "Combien de chevaux"}</span>
           <Stepper value={n} onChange={setN} min={min} max={60} />
         </div>
         {!neuf && n0 > 0 && n === min && min > 0 && <p className="cl-hint">Un cheval déjà nommé se retire depuis sa fiche.</p>}
@@ -242,7 +242,7 @@ export function FeuillePrestation({ r, neuf, onClose }: { r: De<"prestation">; n
         )}
         <Euros id="pg-prix" label={norm(r.nom) === norm("Stage") ? "Prix du stage, par cavalier" : "Prix, par cavalier ou par séance"} value={prix} onChange={setPrix} />
         <label className="field">
-          <span>{neuf ? "Combien tu en vises par mois" : "Combien dans un mois normal"}</span>
+          <span>{neuf ? "Combien par mois, comme objectif" : "Combien dans un mois normal"}</span>
           <span className="input">
             <input inputMode="numeric" autoComplete="off" placeholder="0" value={qte} onChange={(e) => setQte(e.target.value.replace(/\D/g, "").slice(0, 4))} onKeyDown={entree(garder)} />
           </span>

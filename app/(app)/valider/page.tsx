@@ -68,7 +68,7 @@ function AValider() {
     const somme = ss.reduce((t, s) => t + montant(s), 0);
     say(
       ss.length > 1
-        ? `${ss.length} séances validées${somme ? `, <strong>${sg(somme)}</strong> au décompte` : ""}.`
+        ? `${ss.length} séances validées${somme ? `, <strong>${sg(somme)}</strong> ajoutés à ton mois` : ""}.`
         : `Validée : <strong>${esc(ss[0].title)}</strong>${somme ? `, ${sg(somme)}` : ""}.`,
       () => useDataStore.setState(snap),
     );
@@ -80,7 +80,7 @@ function AValider() {
       <div className="jr-valider">
         <Hello
           title={n ? `${n} séance${n > 1 ? "s" : ""} à valider` : "Tout est validé"}
-          sub={n ? "Une séance ne compte au décompte qu’une fois validée. Pas eu lieu ? Ouvre-la pour l’annuler." : "Les séances passées arriveront ici, à valider d’un geste."}
+          sub={n ? "Une séance est comptée dans ton mois une fois validée. Si elle n’a pas eu lieu, ouvre-la pour l’annuler." : "Tes séances passées apparaîtront ici. Tu pourras les valider d’un geste."}
         />
         {n > 0 && (
           <div className="pad rise" style={{ animationDelay: ".08s", marginTop: 8 }}>
@@ -121,7 +121,7 @@ function AValider() {
                       <time>{s.journee ? "Journée" : heure(s.start)}</time>
                       <button type="button" className="jr-open" onClick={() => openSeance(s.id)} title="Ouvrir la séance">
                         <b>{s.title}</b>
-                        <small>{qui.length ? qui.join(", ") : s.horseIds.length ? `${s.horseIds.length} cheva${s.horseIds.length > 1 ? "ux" : "l"}` : "Sans inscrit"}</small>
+                        <small>{qui.length ? qui.join(", ") : s.horseIds.length ? `${s.horseIds.length} cheva${s.horseIds.length > 1 ? "ux" : "l"}` : "Personne d’inscrit"}</small>
                       </button>
                       <span className="amt">{m ? sg(m) : ""}</span>
                       {plusieurs ? (
@@ -138,14 +138,14 @@ function AValider() {
                 })}
               </div>
               {simples.length > 1 && simples.length < j.seances.length && (
-                <p className="note av-note">« Tout valider » laisse de côté les cours à plusieurs : dis qui était là.</p>
+                <p className="note av-note">« Tout valider » ne concerne pas les cours en groupe : indique d’abord qui était là.</p>
               )}
             </Sec>
           );
         })}
         {n === 0 && QUATRE_PARTIES && (
-          <Moment image="boucle" titre="La journée est bouclée.">
-            Rien n’attend. Le décompte du mois est à jour.
+          <Moment image="boucle" titre="Tout est validé pour aujourd’hui.">
+            Il n’y a plus rien à valider, ton mois est à jour.
           </Moment>
         )}
         {n === 0 && !QUATRE_PARTIES && (
@@ -154,7 +154,7 @@ function AValider() {
             <p style={{ margin: 0 }}>
               <b className="jr-ok">Rien n’attend.</b>
               <br />
-              Le décompte du mois est à jour.
+              Ton mois est à jour.
             </p>
           </div>
         )}

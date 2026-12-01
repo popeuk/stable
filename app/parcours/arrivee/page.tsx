@@ -133,7 +133,7 @@ function Reste() {
             Créer mon compte
             <Ic n="arrow" className="" />
           </Link>
-          <p className="ar-proof">C’est gratuit. Ton e-mail, un code, et tes chiffres sont à l’abri.</p>
+          <p className="ar-proof">C’est gratuit. Avec ton e-mail, tes chiffres sont sauvegardés.</p>
           <button type="button" className="lnk" onClick={essayerPlus}>
             Essayer le + d’abord
           </button>

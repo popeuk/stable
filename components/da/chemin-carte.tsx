@@ -19,7 +19,7 @@ import "@/app/guide.css";
  * novembre 2026) : un pas, son pourquoi, sa durée. L'app reconnaît les pas déjà
  * faits ; fini ou refermé, la carte ne revient pas toute seule.
  */
-const NOTER: TextePas = { titre: "Note ta première séance", pourquoi: "Une fois passée, tu la valides, et elle compte dans ton mois.", duree: "Trois touches", href: "+", bouton: "Essayer le +", image: "client" };
+const NOTER: TextePas = { titre: "Note ta première séance", pourquoi: "Quand elle a eu lieu, tu la valides et elle est comptée dans ton mois.", duree: "Quelques secondes", href: "+", bouton: "Essayer le +", image: "client" };
 const H = [64, 50, 44, 56];
 const ou = (k: number, n: number) => ({ left: `${4 + (k / (n - 1)) * 92}%`, top: `${H[k]}%` });
 
@@ -31,14 +31,14 @@ export function CheminCarte({ question }: { question: boolean }) {
   const fermer = () => {
     const avant = chemin;
     setChemin({ ferme: true });
-    say("C’est refermé. Tu peux reprendre un chemin avec la gérante, en bas.", () => useSettingsStore.setState({ chemin: avant }));
+    say("C’est masqué. Pour le retrouver, touche la gérante en bas de l’écran.", () => useSettingsStore.setState({ chemin: avant }));
   };
   if (chemin?.but) return <Carte but={chemin.but} passes={chemin.passes} fermer={fermer} />;
   if (!question) return null;
   return (
     <section className="gd-question" aria-label="Par quoi commencer">
       <div className="gd-q-h">
-        <h2>Par quoi tu veux commencer ?</h2>
+        <h2>Par quoi veux-tu commencer ?</h2>
         <button type="button" className="gd-x" onClick={fermer} aria-label="Fermer">
           <Ic n="x" className="" />
         </button>
@@ -75,8 +75,8 @@ function Carte({ but, passes, fermer }: { but: But; passes: string[]; fermer: ()
   const suite = pas.slice(i + 1).find((x) => !passes.includes(x));
   const aller = () => (t!.href === "+" ? openNoter({}) : router.push(t!.href));
   return (
-    <section className="gd-chemin" aria-label={`Ton chemin : ${BUTS.find((b) => b.k === but)!.titre}`}>
-      <div className="gd-fil" role="img" aria-label={t ? `Pas ${i + 1} sur ${n}` : "Chemin fini"}>
+    <section className="gd-chemin" aria-label={`Tes étapes : ${BUTS.find((b) => b.k === but)!.titre}`}>
+      <div className="gd-fil" role="img" aria-label={t ? `Étape ${i + 1} sur ${n}` : "Étapes terminées"}>
         <svg viewBox="0 0 320 44" preserveAspectRatio="none" aria-hidden="true">
           <path d="M8 30C60 8 90 36 140 24S230 10 312 26" />
         </svg>
@@ -89,12 +89,12 @@ function Carte({ but, passes, fermer }: { but: But; passes: string[]; fermer: ()
       <div className="gd-etape" key={id ?? "fin"}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={imgVoyage(t?.image ?? "tenu")} alt="" width={900} height={500} />
-        <button type="button" className="gd-x" onClick={fermer} aria-label="Refermer ce chemin">
+        <button type="button" className="gd-x" onClick={fermer} aria-label="Masquer ces étapes">
           <Ic n="x" className="" />
         </button>
         <div className="gd-e-t">
-          <h2>{t ? t.titre : "Tu as tout en main."}</h2>
-          <p>{t ? t.pourquoi : "Ce chemin est fini. Tu peux en prendre un autre."}</p>
+          <h2>{t ? t.titre : "C’est terminé, bravo !"}</h2>
+          <p>{t ? t.pourquoi : "Tu as fait toutes les étapes. Tu peux en choisir d’autres."}</p>
         </div>
         {t ? (
           <>
@@ -110,7 +110,7 @@ function Carte({ but, passes, fermer }: { but: But; passes: string[]; fermer: ()
           </>
         ) : (
           <button type="button" className="gd-go" onClick={() => setChemin({ but: null, passes: [], ferme: false })}>
-            Prendre un autre chemin
+            Voir les autres étapes
           </button>
         )}
       </div>

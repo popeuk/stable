@@ -654,7 +654,7 @@ function NoterInner() {
           Revenir
         </button>
         <Q>{questionDedans(dedansQ.nom, eurc(dedansQ.montant))}</Q>
-        <p className="note">Oui : ce poste reste à {eurc(dedansQ.montant)} en tout ce mois-ci. Non : la dépense s’ajoute aux {eurc(dedansQ.montant)}.</p>
+        <p className="note">Si oui, le total du mois reste à {eurc(dedansQ.montant)}. Si non, la dépense s’ajoute à ces {eurc(dedansQ.montant)}.</p>
         <div className="nt-stick">
           <button type="button" className="btn full nt-ok" onClick={() => setDedansQ({ ...dedansQ, mois: 1 })}>
             Oui, c’est dedans

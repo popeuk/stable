@@ -77,16 +77,16 @@ export function SuiviTete() {
       {ceMois && <AValiderCarte dansLeVert />}
       <Chiffres
         items={[
-          { n: eur(Math.round(tva.caTTC)), l: "de CA TTC", href: "/argent" },
+          { n: eur(Math.round(tva.caTTC)), l: "de recettes TTC", href: "/argent" },
           { n: eur(Math.round(tva.fraisTTC)), l: "de frais TTC", href: "/argent?vue=mouvements" },
           tva.recettesSansTaux > 0
-            ? { n: "?", l: "TVA : taux à dire", href: "/tva" }
+            ? { n: "?", l: "TVA : taux à indiquer", href: "/tva" }
             : { n: eur(Math.abs(Math.round(tva.aReverser))), l: tva.aReverser >= 0 ? "de TVA à reverser" : "de TVA à récupérer", href: "/tva" },
         ]}
       />
       {tva.recettesSansTaux === 0 && tva.fraisSansTaux > 0 && (
         <Link href="/tva" className="da-tva-note-vert">
-          <span>Des frais n’ont pas de taux de TVA : leur TVA n’est pas déduite.</span>
+          <span>Certains frais n’ont pas de taux de TVA : leur TVA n’est pas déduite.</span>
           <Ic n="arrow" className="" />
         </Link>
       )}

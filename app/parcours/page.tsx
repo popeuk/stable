@@ -15,9 +15,9 @@ import { OBSTACLE_META, estAMoi, fraisDuMois, useParcours } from "@/components/b
  * viennent en utilisant l'app restent discrètes, sous le chemin.
  */
 const CHAPITRES: { id: ObstacleId; ill: IllName; alt: string; dit: string }[] = [
-  { id: "chevaux", ill: "tete", alt: "Un cheval passe la tête.", dit: "Combien sont chez toi, et ce qu’ils paient." },
+  { id: "chevaux", ill: "tete", alt: "Un cheval passe la tête.", dit: "Combien tu en accueilles et à quel prix." },
   { id: "tarifs", ill: "sacoche", alt: "Une sacoche pleine de pièces.", dit: "La pension, et tes cours si tu en donnes." },
-  { id: "factures", ill: "brouette", alt: "La gérante pousse une brouette de foin.", dit: "Foin, paille, loyer… À peu près, ça suffit." },
+  { id: "factures", ill: "brouette", alt: "La gérante pousse une brouette de foin.", dit: "Foin, paille, loyer… Un montant approximatif suffit." },
 ];
 const ENSUITE: ObstacleId[] = ["journee", "ticket", "seuil"];
 
@@ -65,17 +65,17 @@ function Parcours() {
 
       <div className="pas-hero">
         <div className="pas-hero-t rise">
-          <h1 className="pas-t1">{setupDone ? "Ton écurie est prête." : premiere ? "Trois questions, et tu vois ton bilan." : "On continue ?"}</h1>
+          <h1 className="pas-t1">{setupDone ? "Ton écurie est prête." : premiere ? "Réponds à trois questions pour voir ton bilan." : "On continue ?"}</h1>
           <p className="pas-sub">
             {setupDone
               ? tout
-                ? "Tu as fait le tour. Ton bilan t’attend."
-                : "Le reste vient tout seul, en utilisant l’app."
+                ? "C’est terminé. Tu peux voir ton bilan."
+                : "Le reste se complétera en utilisant l’app."
               : premiere
-                ? "Trois minutes. Des chiffres à peu près suffisent, tu pourras tout changer."
+                ? "Compte trois minutes. Des montants approximatifs suffisent, tu pourras tout modifier."
                 : reste === 1
-                  ? "Encore une question, et tu vois ton bilan."
-                  : "Encore deux questions, et tu vois ton bilan."}
+                  ? "Encore une question avant de voir ton bilan."
+                  : "Encore deux questions avant de voir ton bilan."}
           </p>
         </div>
         <Ill n={setupDone ? "rosette" : "carnet"} className="pas-hero-ill" prio alt={setupDone ? "La gérante brandit une rosette." : "La gérante, son carnet à la main."} />

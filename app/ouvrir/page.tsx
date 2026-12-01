@@ -97,7 +97,7 @@ export default function Page() {
             <>
               <div className="q rise" style={{ animationDelay: ".08s" }}>
                 <h1>Ta fiche t’attend.</h1>
-                <p>Un geste et elle est à toi : tu corriges tes prix, tes places et tes photos, et tu reçois les demandes des cavaliers. Sans mot de passe.</p>
+                <p>Mets-la à ton nom pour corriger tes prix, tes places et tes photos, et recevoir les demandes des cavaliers. Pas besoin de mot de passe.</p>
               </div>
               {err && (
                 <p className="ar-err" role="alert">

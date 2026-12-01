@@ -38,13 +38,13 @@ const COUL = ["v0", "v1", "v2", "v3"];
 export function PlanMois({ p }: { p: PlanDuMois }) {
   const parts = [
     { id: "pensions", l: p.ventes.some((v) => v.dejaLa !== undefined) ? "Autres pensions" : "Pensions du mois", n: p.pensions, d: "", c: "pe" },
-    { id: "autres", l: "Autres rentrées déjà là", n: p.autres, d: "", c: "au" },
+    { id: "autres", l: "Autres recettes déjà comptées", n: p.autres, d: "", c: "au" },
     ...p.ventes.map((v, i) => ({ id: v.id, l: v.libelle, n: v.apport, d: v.dejaLa !== undefined ? detailPension(v) : v.prix > 0 ? `${v.quantite} × ${eur(v.prix)}${v.encaisse > v.vise ? ", dépassé" : ""}` : "", c: COUL[i % COUL.length] })),
   ].filter((x) => x.n > 0);
   const echelle = Math.max(p.cible, p.total, 1);
   return (
     <div className="pm" aria-live="polite">
-      <h4>{p.cible > 0 ? `Ce qui remplit tes ${eur(p.cible)}` : "Ce que tu vises au minimum"}</h4>
+      <h4>{p.cible > 0 ? `Comment atteindre tes ${eur(p.cible)}` : "Ce que tu vises au minimum"}</h4>
       <p className="pm-total">
         <b>{eur(p.total)}</b> {p.cible > 0 ? `prévus sur ${eur(p.cible)}` : "prévus au minimum"}
       </p>
@@ -67,7 +67,7 @@ export function PlanMois({ p }: { p: PlanDuMois }) {
       </ul>
       {p.cible > 0 && (
         <p className={`pm-fin${p.manque > 0 ? "" : " ok"}`}>
-          <span>{p.manque > 0 ? "Encore à couvrir" : p.marge > 0 ? "Objectif couvert, avec en plus" : "Objectif couvert"}</span>
+          <span>{p.manque > 0 ? "Encore à trouver" : p.marge > 0 ? "Objectif atteint sur le papier, avec en plus" : "Objectif atteint sur le papier"}</span>
           {(p.manque > 0 || p.marge > 0) && <b>{eur(p.manque || p.marge)}</b>}
         </p>
       )}

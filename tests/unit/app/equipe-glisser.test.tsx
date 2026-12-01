@@ -75,7 +75,7 @@ describe("Équipe : glisser une tâche au doigt (I-043)", () => {
   });
 
   it("au téléphone, le texte d'aide parle de l'appui long", () => {
-    expect(net(boite.textContent)).toContain("Appuie longuement sur une tâche pour la glisser d’une colonne à l’autre.");
+    expect(net(boite.textContent)).toContain("Garde le doigt sur une tâche pour la déplacer d’une colonne à l’autre.");
   });
 
   it("appui long, glisser au-dessus de « En cours », lâcher : la tâche y passe, avec « Annuler »", async () => {

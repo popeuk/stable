@@ -26,7 +26,7 @@ const cible = (): HTMLElement | null => {
 };
 
 const USAGES: { i: string; t: string; s: string }[] = [
-  { i: "cal", t: "Une séance", s: FACTURATION ? "Cours, balade, stage. Elle compte dans ce que te doit le cavalier, et dans ton bilan." : "Cours, balade, stage. Elle compte dans ce que te rapporte le cavalier, et dans ton bilan." },
+  { i: "cal", t: "Une séance", s: FACTURATION ? "Cours, balade, stage. Elle compte dans ce que te doit le cavalier, et dans ton bilan." : "Cours, balade ou stage. Elle est comptée dans ton bilan." },
   { i: "syringe", t: "Un soin", s: "Maréchal, véto, vaccin." },
   { i: "clock", t: "Une tâche ou un rendez-vous", s: "Avec ou sans heure." },
   { i: "euro", t: "De l’argent", s: "Ce qui rentre, ce qui sort." },
@@ -109,7 +109,7 @@ export function TutoPlus() {
           aria-label="Ouvrir le + et noter"
         />
         <div className="tp-carte" style={pos}>
-          <h2 id="tp-t">Le +, c’est là que tout se note</h2>
+          <h2 id="tp-t">Tout s’ajoute avec le +</h2>
           <ul>
             {USAGES.map((u) => (
               <li key={u.t}>
@@ -123,7 +123,7 @@ export function TutoPlus() {
           </ul>
           <p className="tp-voix">
             <Ic n="mic" className="" />
-            Ou dis-le à voix haute : « cours collectif mardi 18 h avec Léa ».
+            Tu peux aussi le dire à voix haute : « cours collectif mardi 18 h avec Léa ».
           </p>
           <p className="tp-go">{rond ? "Touche le + pour noter ton premier cours." : "Clique sur Ajouter pour noter ton premier cours."}</p>
           <button ref={bouton} type="button" className="tp-tard" onClick={() => setTuto(false)}>

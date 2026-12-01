@@ -86,7 +86,7 @@ export function AccueilQuatre() {
           ) : chezToi ? (
             <p>{chezToi} chez toi.</p>
           ) : (
-            <p>Ton écurie commence ici.</p>
+            <p>On commence par tes chevaux.</p>
           )}
         </div>
       </div>
@@ -96,8 +96,8 @@ export function AccueilQuatre() {
           {guide && <CheminCarte question={question} />}
           {vide && <Rentabilite />}
           {vide && argent && !guide && (
-            <Moment image="accueil" titre="Ici, c’est chez toi." href="/saisie/cheval" lien="Ajouter mon premier cheval">
-              Le pré attend tes chevaux.
+            <Moment image="accueil" titre="Bienvenue chez toi." href="/saisie/cheval" lien="Ajouter mon premier cheval">
+              Ajoute tes chevaux pour commencer.
             </Moment>
           )}
           {sansFiche && vide && !guide && trouver}
@@ -176,7 +176,7 @@ function MoisFini() {
   };
   return (
     <Moment image={tenu ? "tenu" : "boucle"} titre={tenu ? `${Nom} est tenu.` : `${Nom} : ${eur(fait)} sur ${eur(cible)}.`} cle={`fini-${avant}`} href="/programme" lien="Ajuster">
-      {tenu ? `${eur(fait)} encaissés sur ${eur(cible)} visés. ` : ""}Tu gardes le même objectif en {nomDuMois(mois)} ?
+      {tenu ? `${eur(fait)} encaissés sur ${eur(cible)} visés. ` : ""}Veux-tu garder le même objectif en {nomDuMois(mois)} ?
       <button type="button" className="voy-moment-l" onClick={garder}>
         Garder le même
       </button>
@@ -282,7 +282,7 @@ export function Rentabilite() {
       onClick={() => usePeriodStore.getState().reset()}
     >
       {!ouverte ? (
-        <p className="q5-vide">Ton chiffre d’affaires du mois, face à ce que tu vises.</p>
+        <p className="q5-vide">Ce qui est rentré ce mois-ci, par rapport à ton objectif.</p>
       ) : !ready ? (
         <p className="q5-vide">…</p>
       ) : (

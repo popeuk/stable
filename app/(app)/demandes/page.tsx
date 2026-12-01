@@ -131,13 +131,13 @@ function Demandes() {
       ) : etat !== "pret" || !fiche ? (
         <Vide
           titre="Les demandes des cavaliers arriveront ici"
-          texte="Quand un cavalier t’écrit depuis ta fiche, sa demande arrive ici, sur l’accueil et par e-mail. Il faut pour cela que ta fiche soit à ton nom."
+          texte="Quand un cavalier t’écrit depuis ta fiche, sa demande arrive ici, sur l’accueil et par e-mail. Pour en recevoir, mets ta fiche à ton nom."
           bouton="Voir ma fiche"
         />
       ) : demandes.length === 0 ? (
         <Vide
           titre="Les demandes des cavaliers arriveront ici"
-          texte="Quand un cavalier t’écrit depuis ta fiche, sa demande arrive ici, sur l’accueil et par e-mail. Tu réponds en deux gestes."
+          texte="Quand un cavalier t’écrit depuis ta fiche, sa demande arrive ici, sur l’accueil et par e-mail. Tu peux répondre directement depuis l’app."
           bouton="Compléter ma fiche"
           plus="Une fiche avec ses prix, ses places et des photos reçoit plus de demandes."
         />
@@ -388,7 +388,7 @@ function Detail({
           <span>
             {dernier
               ? `${dernier.comment === "appel" ? "Appel" : "Réponse envoyée"} ${quandFait(dernier.quand)}.`
-              : "Réponse faite."}{" "}
+              : "Tu as répondu."}{" "}
             {!dernier ? (
               <button type="button" className="lnk" onClick={() => marquer(d.id, false)}>
                 Remettre à répondre

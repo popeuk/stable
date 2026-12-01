@@ -204,7 +204,7 @@ function Inner({ seance }: { seance: Seance }) {
         <div className="jr-pills">
           <span className={`pill${!passee && seance.status === "planned" ? " ink" : ""}`}>{etat}</span>
           {/* Des places à un autre prix (prix propres) : la pastille le dit, comme le total de l'appel les compte. */}
-          <span className="pill">{seance.unitPrice > 0 ? `${eurc(seance.unitPrice)} ${parCheval ? "par cheval" : "par cavalier"}${aDesPrixPropres(seance) ? ", prix propres" : ""}` : aDesPrixPropres(seance) ? "Prix propres" : "Pas de prix pour l’instant"}</span>
+          <span className="pill">{seance.unitPrice > 0 ? `${eurc(seance.unitPrice)} ${parCheval ? "par cheval" : "par cavalier"}${aDesPrixPropres(seance) ? ", prix personnalisés" : ""}` : aDesPrixPropres(seance) ? "Prix personnalisés" : "Pas de prix pour l’instant"}</span>
           {seance.seriesId && <span className="pill">revient, {series.length} séances en tout</span>}
         </div>
         <p className="k jr-k">
@@ -266,7 +266,7 @@ function Inner({ seance }: { seance: Seance }) {
           ))}
         {vide &&
           (passee && seance.status !== "cancelled" ? (
-            <p className="note">Personne d’inscrit, donc rien à compter. Ajoute qui est venu, et la séance comptera pour eux.</p>
+            <p className="note">Personne n’est inscrit, donc rien n’est compté. Ajoute les cavaliers qui sont venus.</p>
           ) : (
             <p className="note">
               Personne d’inscrit pour l’instant{collectif && seance.places ? ` · ${seance.places} place${seance.places > 1 ? "s" : ""} libre${seance.places > 1 ? "s" : ""}` : ""}. Elle ne rapporte rien tant que personne n’y est inscrit.
@@ -381,7 +381,7 @@ function Inner({ seance }: { seance: Seance }) {
           </label>
         </div>
         {scopePicker}
-        <p className="note">Seul ce que tu changes bouge. Si tu changes la date, les autres séances se décalent d’autant.</p>
+        <p className="note">Seul ce que tu modifies change. Si tu déplaces la date, les autres séances se décalent d’autant.</p>
         <button type="button" className="btn full jr-btn-top" disabled={end <= start} onClick={saveEdit}>
           Enregistrer
         </button>
@@ -483,7 +483,7 @@ function Inscrire({ seance, passee }: { seance: Seance; passee: boolean }) {
 
   return (
     <div className="field" style={{ marginTop: 14 }}>
-      <span>{plein ? "C’est complet" : passee ? (seance.participants.length ? "Quelqu’un d’autre est venu ?" : "Ajoute qui est venu") : "Inscrire"}</span>
+      <span>{plein ? "C’est complet" : passee ? (seance.participants.length ? "Quelqu’un d’autre est venu ?" : "Ajouter un cavalier venu") : "Inscrire"}</span>
       {!plein && (
         <>
           {habit.length > 0 && (
