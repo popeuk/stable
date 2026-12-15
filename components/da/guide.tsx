@@ -7,6 +7,7 @@ import { useBriques } from "@/components/bs/briques";
 import { estOuverte } from "@/lib/briques";
 import { getSession } from "@/lib/account/session";
 import { estMembre, lireVu, pasDeLEcran, visiteDeBienvenue } from "@/lib/guide";
+import { QUATRE_PARTIES } from "@/lib/fonctions";
 import { useDataStore } from "@/stores/data-store";
 import { useSettingsStore } from "@/stores/settings-store";
 
@@ -90,7 +91,8 @@ export function Guide() {
   // Ouvrir l'écran suffit : lire son mois, voir son audit, l'enveloppe, les tâches.
   useEffect(() => {
     const id = pasDeLEcran(path);
-    if (id && chemin?.but && !chemin.ferme && !chemin.passes.includes(id)) setChemin({ passes: [...chemin.passes, id] });
+    // Avec le sommaire (quatre parties), il n'y a plus de chemin à choisir : tous les pas comptent.
+    if (id && (chemin?.but || QUATRE_PARTIES) && !chemin?.ferme && !(chemin?.passes ?? []).includes(id)) setChemin({ passes: [...(chemin?.passes ?? []), id] });
   }, [path, chemin, setChemin]);
 
   const visite = !!demandee || visiteDeBienvenue({ vue, path, vide, argent, lu, membre: estMembre() });
@@ -106,7 +108,7 @@ export function Guide() {
           }}
         />
       ) : (
-        pose && argent && <ACote path={path} muet={/^\/accueil\/?$/.test(path) && !estMembre() && !chemin?.ferme && (!!chemin?.but || vide)} />
+        pose && argent && <ACote path={path} muet={/^\/accueil\/?$/.test(path) && !estMembre() && !chemin?.ferme && (QUATRE_PARTIES || !!chemin?.but || vide)} />
       )}
     </>
   );

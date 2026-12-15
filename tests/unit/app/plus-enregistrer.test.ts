@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDemoData } from "@/lib/data/demo-data";
 import { draftFor, habitudes } from "@/lib/domain/ajouter";
 import { defaire, enregistrer, poser } from "@/components/bs/noter-enregistrer";
@@ -11,9 +11,14 @@ const st = () => useDataStore.getState();
 const ctx = () => ({ h: habitudes(st(), T), horses: st().horses.filter((h) => !h.isArchived), prenom: "Claire" });
 const compte = () => Object.fromEntries((["seances", "careEvents", "revenues", "directExpenses", "sharedExpenses", "recurringExpenses", "tasks", "prestations", "people"] as const).map((k) => [k, (st()[k] ?? []).length]));
 
+// Le test se passe le 30 novembre : un soin du 2 décembre est à venir, pas déjà payé.
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(T + "T12:00:00"));
   useDataStore.setState({ ...buildDemoData(new Date(T + "T12:00:00")), recurringExpenses: [] });
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe("le + enregistre et défait", () => {
   it("un stage de trois jours avec un nouveau client : une séance, une prestation, une personne", () => {

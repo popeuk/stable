@@ -1,4 +1,4 @@
-import type { But } from "@/lib/guide";
+import type { But, Partie } from "@/lib/guide";
 
 /**
  * Les mots de l'accompagnement : à quoi ça sert, pourquoi, quoi faire. Aucune
@@ -19,6 +19,13 @@ export const BUTS: { k: But; titre: string; texte: string; image: "tenu" | "dema
   { k: "semaine", titre: "Mieux m’organiser", texte: "Mon planning, les soins et les tâches au même endroit.", image: "boucle" },
 ];
 
+/** Les trois parties du sommaire : les mots de l'entrée, choisis par Samuel. */
+export const PARTIES: Record<Partie, { titre: string; fin: string }> = {
+  trouve: { titre: "Qu’on te trouve", fin: "Un cavalier qui cherche près de chez toi trouve ton écurie." },
+  choisisse: { titre: "Qu’on te choisisse", fin: "Il voit tes prix et tes places, et il peut t’écrire." },
+  vives: { titre: "Que tu en vives", fin: "Tu sais ce que ton écurie te rapporte chaque mois." },
+};
+
 export interface TextePas {
   titre: string;
   pourquoi: string;
@@ -37,6 +44,10 @@ export const TEXTES_PAS: Record<string, TextePas> = {
   prix: { titre: "Indique tes prix et tes places", pourquoi: "Un cavalier sait tout de suite si ton écurie lui convient.", duree: "3 minutes", href: "/ma-fiche", bouton: "Compléter ma fiche", image: "client" },
   audit: { titre: "Regarde-toi comme un cavalier", pourquoi: "Ce qui tient déjà, et le premier geste utile.", duree: "2 minutes", href: "/te-trouver", bouton: "Voir mon audit", image: "boucle" },
   enveloppe: { titre: "Regarde où arrivent les demandes", pourquoi: "Elles arrivent dans l’enveloppe, en haut de l’écran.", duree: "Quelques secondes", href: "/demandes", bouton: "Voir les demandes", image: "demande" },
+  photos: { titre: "Ajoute trois photos", pourquoi: "Le pré ou la cour, les abris, le foin. Prises au téléphone, c’est parfait.", duree: "5 minutes", href: "/ma-fiche?partie=photos", bouton: "Ajouter des photos", image: "accueil" },
+  propose: { titre: "Dis ce que tu proposes", pourquoi: "Hébergement, installations, services : les cavaliers s’en servent pour chercher.", duree: "3 minutes", href: "/ma-fiche?partie=propose", bouton: "Compléter ma fiche", image: "client" },
+  presentation: { titre: "Présente ton écurie", pourquoi: "Quelques lignes sur le lieu et la vie des chevaux. C’est ce qui te distingue.", duree: "5 minutes", href: "/ma-fiche?partie=contact", bouton: "Écrire ma présentation", image: "boucle" },
+  email: { titre: "Indique ton e-mail", pourquoi: "Les demandes des cavaliers arrivent à cette adresse.", duree: "1 minute", href: "/ma-fiche?partie=contact", bouton: "Ajouter mon e-mail", image: "demande" },
   client: { titre: "Ajoute un client", pourquoi: "Son nom suffit pour commencer.", duree: "1 minute", href: "/chevaux?vue=clients", bouton: "Voir mes clients", image: "client" },
   note: { titre: "Note un rendez-vous", pourquoi: "Un cours, un soin, le maréchal : tout s’ajoute avec le bouton +.", duree: "Quelques secondes", href: "+", bouton: "Essayer le +", image: "accueil" },
   equipe: { titre: "Partage les tâches avec ton équipe", pourquoi: "Tu écris ce qu’il y a à faire, et chacun le voit.", duree: "2 minutes", href: "/equipe", bouton: "Voir les tâches", image: "boucle" },

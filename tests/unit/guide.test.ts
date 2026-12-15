@@ -52,3 +52,29 @@ describe("À côté de toi", () => {
     expect(JSON.stringify([VISITE, BUTS, TEXTES_PAS])).not.toContain("—");
   });
 });
+
+describe("le sommaire de l'écurie (de A à Z)", () => {
+  it("commence par la fiche, et tient la troisième partie à part sans l'argent", async () => {
+    const { ouJenSuis, SOMMAIRE } = await import("@/lib/guide");
+    const o = ouJenSuis(RIEN, []);
+    expect(o.ici).toEqual({ id: "fiche", partie: "trouve" });
+    expect(o.faits).toBe(0);
+    expect(o.total).toBe(SOMMAIRE.flatMap((p) => p.pas).length);
+    expect(ouJenSuis(RIEN, [], false).parties.map((p) => p.k)).toEqual(["trouve", "choisisse"]);
+  });
+  it("coche tout seul ce que l'app sait, et garde l'ordre pour la suite", async () => {
+    const { ouJenSuis } = await import("@/lib/guide");
+    const o = ouJenSuis({ ...RIEN, fiche: true, photos: true, chevaux: 9 }, ["enveloppe"]);
+    expect(o.faits).toBe(4);
+    expect(o.ici).toEqual({ id: "propose", partie: "trouve" });
+    expect(o.parties[0].faits).toBe(2);
+  });
+  it("chaque pas a ses mots, et chaque partie son titre", async () => {
+    const { SOMMAIRE } = await import("@/lib/guide");
+    const { PARTIES, TEXTES_PAS } = await import("@/lib/guide-textes");
+    for (const p of SOMMAIRE) {
+      expect(PARTIES[p.k].titre).toBeTruthy();
+      for (const id of p.pas) expect(TEXTES_PAS[id], id).toBeDefined();
+    }
+  });
+});

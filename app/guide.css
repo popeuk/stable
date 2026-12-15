@@ -130,3 +130,42 @@ html[data-taille="tres-grand"] .carnet :is(.gd-jeu .v, .gd-avancer) { font-size:
 @media (max-height: 640px) { .carnet .gd-mots h2 { font-size: 34px; } .carnet .gd-scene { height: 44dvh; } .carnet .gd-mots { min-height: 120px; } }
 @media (min-width: 1024px) { .carnet.gd-visite > :is(.gd-haut, .gd-mots, .gd-bas) { width: min(560px, 100%); margin-inline: auto; } .carnet.gd-cote { left: 252px; right: auto; max-width: 400px; bottom: 20px; } .carnet .gd-pays { min-width: 100%; height: auto; width: max(100%, 1920px); } }
 @media (prefers-reduced-motion: reduce) { .gd-visite *, .gd-question > button, .gd-etape, .gd-bulle, .gd-fil img { animation: none !important; transition: none !important; } }
+
+/* ---- D. Ton écurie, de A à Z (15 décembre 2026) : le sommaire de l'écurie, en haut de l'accueil ---- */
+.carnet .sm { margin: 14px var(--gut) 0; padding: 16px 16px 6px; border-radius: 14px; background: var(--sheet, #fff); box-shadow: var(--da-ombre-carte); animation: gd-mots .5s cubic-bezier(.22, 1, .36, 1) backwards; }
+.carnet .sm-h { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px; }
+.carnet .sm-h h2 { margin: 0; font-size: 23px; font-weight: 780; line-height: 1.05; letter-spacing: -.035em; font-variation-settings: "wdth" 86; text-wrap: balance; }
+.carnet .sm-h p { margin: 3px 0 0; font-size: 14px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.carnet .sm-pc { font-size: 26px; font-weight: 800; letter-spacing: -.03em; font-variation-settings: "wdth" 84; color: var(--vert); font-variant-numeric: tabular-nums; }
+.carnet .sm-h .gd-x { margin-right: -10px; }
+.carnet .sm-barre { height: 8px; margin: 12px 0 14px; border-radius: 4px; background: var(--mist); overflow: hidden; }
+.carnet .sm-barre i { display: block; height: 100%; min-width: 8px; border-radius: 4px; background: var(--vert); transition: width .8s cubic-bezier(.22, 1, .36, 1); }
+.carnet .sm-ici { position: relative; overflow: hidden; padding: 16px; border-radius: 12px; background: #0B3325; color: #fff; animation: gd-mots .45s cubic-bezier(.22, 1, .36, 1) backwards; }
+.carnet .sm-ici > img { position: absolute; right: -8%; top: 0; width: 60%; height: 132px; object-fit: cover; object-position: 60% 100%; -webkit-mask: linear-gradient(90deg, transparent, #000 55%), linear-gradient(#000 60%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 55%) intersect, linear-gradient(#000 60%, transparent); }
+.carnet .sm-ici-t { position: relative; max-width: 66%; min-height: 92px; }
+.carnet .sm-fini .sm-ici-t { max-width: none; min-height: 0; }
+.carnet .sm-ici small { display: inline-block; padding: 2px 8px; border-radius: 6px; background: var(--rose); font-size: 12.5px; font-weight: 700; color: var(--vert-deep); }
+.carnet .sm-ici h3 { margin: 8px 0 0; font-size: 22px; font-weight: 780; line-height: 1.06; letter-spacing: -.03em; font-variation-settings: "wdth" 86; color: #fff; text-wrap: balance; }
+.carnet .sm-ici p { margin: 6px 0 0; font-size: 15px; line-height: 1.4; color: #D5E5DC; text-wrap: pretty; }
+.carnet .sm-ici .gd-go { margin-top: 12px; }
+.carnet .sm-parties { list-style: none; margin: 8px 0 0; padding: 0; }
+.carnet .sm-parties > li + li { border-top: 1px solid var(--line); }
+.carnet .sm-p { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 0; border: 0; background: none; font: inherit; text-align: left; color: var(--ink); cursor: pointer; }
+.carnet .sm-p > svg { width: 17px; height: 17px; fill: none; stroke: var(--ink3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s; }
+.carnet .sm-parties li[data-vue] .sm-p > svg { transform: rotate(90deg); }
+.carnet .sm-no { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line); font-size: 14px; font-weight: 750; color: var(--ink2); }
+.carnet .sm-no.ici { background: var(--rose); box-shadow: none; color: var(--vert-deep); }
+.carnet .sm-no.fini { background: var(--vert); box-shadow: none; color: #fff; }
+.carnet .sm-no svg, .carnet .sm-c svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.carnet .sm-p-t b { display: block; font-size: 17px; font-weight: 750; line-height: 1.2; }
+.carnet .sm-p-t small { display: block; margin-top: 1px; font-size: 13.5px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.carnet .sm-pas { padding: 0 0 12px 42px; animation: gd-mots .35s cubic-bezier(.22, 1, .36, 1) backwards; }
+.carnet .sm-pas ul { list-style: none; margin: 0; padding: 0; }
+.carnet .sm-pas li button { display: grid; grid-template-columns: 22px 1fr; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 15.5px; text-align: left; color: var(--ink); cursor: pointer; }
+.carnet .sm-c { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink3); }
+.carnet .sm-pas li.fait .sm-c { background: var(--vert); box-shadow: none; color: #fff; }
+.carnet .sm-pas li.fait .sm-pas-t { color: var(--ink2); }
+.carnet .sm-pas li.ici .sm-c { background: var(--rose); box-shadow: inset 0 0 0 2px var(--vert-deep); }
+.carnet .sm-pas li.ici .sm-pas-t { font-weight: 720; }
+.carnet .sm-fin { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--vert) 8%, var(--paper, #fff)); font-size: 14px; line-height: 1.4; color: var(--ink); }
+.carnet .sm-fin b { color: var(--vert); }

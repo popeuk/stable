@@ -35,6 +35,11 @@ export interface Sait {
   objectif: boolean;
   fiche: boolean;
   prix: boolean;
+  /** Les points de la fiche (lib/presence.ts) : vrais quand ils sont « ok ». Absents : pas encore lus. */
+  photos?: boolean;
+  propose?: boolean;
+  presentation?: boolean;
+  email?: boolean;
 }
 export function pasFait(id: string, sait: Sait, passes: string[]): boolean {
   if (passes.includes(id)) return true;
@@ -53,6 +58,11 @@ export function pasFait(id: string, sait: Sait, passes: string[]): boolean {
       return sait.fiche;
     case "prix":
       return sait.prix;
+    case "photos":
+    case "propose":
+    case "presentation":
+    case "email":
+      return !!sait[id];
     default:
       return false;
   }
@@ -61,6 +71,37 @@ export function pasFait(id: string, sait: Sait, passes: string[]): boolean {
 export function pasIci(but: But, sait: Sait, passes: string[]): number {
   const i = PAS[but].findIndex((id) => !pasFait(id, sait, passes));
   return i < 0 ? PAS[but].length : i;
+}
+
+/**
+ * Le sommaire de l'écurie (15 décembre 2026, Samuel : « que ce soit utilisé pour
+ * améliorer l'app ») : comme la formation, une seule liste dans l'ordre, rangée
+ * sous les trois mots de l'entrée, et un seul bouton pour continuer. Remplace le
+ * choix « Par quoi veux-tu commencer ? » quand les quatre parties sont allumées.
+ */
+export type Partie = "trouve" | "choisisse" | "vives";
+export const SOMMAIRE: { k: Partie; pas: string[] }[] = [
+  { k: "trouve", pas: ["fiche", "photos", "propose"] },
+  { k: "choisisse", pas: ["prix", "presentation", "email", "enveloppe"] },
+  { k: "vives", pas: ["chevaux", "client", "objectif", "seance", "bilan"] },
+];
+
+export interface OuJenSuis {
+  parties: { k: Partie; pas: { id: string; fait: boolean }[]; faits: number }[];
+  faits: number;
+  total: number;
+  /** Le premier pas qui reste, dans l'ordre ; null quand tout est fait. */
+  ici: { id: string; partie: Partie } | null;
+}
+/** Où en est l'écurie dans son sommaire. `argent` : sans la partie argent, la troisième partie n'est pas montrée. */
+export function ouJenSuis(sait: Sait, passes: string[], argent = true): OuJenSuis {
+  const parties = SOMMAIRE.filter((p) => argent || p.k !== "vives").map((p) => {
+    const pas = p.pas.map((id) => ({ id, fait: pasFait(id, sait, passes) }));
+    return { k: p.k, pas, faits: pas.filter((x) => x.fait).length };
+  });
+  const tous = parties.flatMap((p) => p.pas.map((x) => ({ ...x, partie: p.k })));
+  const reste = tous.find((x) => !x.fait);
+  return { parties, faits: tous.filter((x) => x.fait).length, total: tous.length, ici: reste ? { id: reste.id, partie: reste.partie } : null };
 }
 
 /** Les pas qui se font en ouvrant l'écran. */

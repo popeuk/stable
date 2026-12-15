@@ -19,7 +19,6 @@ import { useUiStore } from "@/stores/ui-store";
 import { monthBreakdown } from "@/lib/domain/ticket";
 import { addMonths, currentPeriod, periodKey } from "@/lib/utils/period";
 import { usePresence } from "@/components/bs/presence";
-import { useEcurieVide, useVuDuGuide } from "@/components/da/guide";
 import { estMembre } from "@/lib/guide";
 import { getSession } from "@/lib/account/session";
 import type { Fiche } from "@/lib/account/api";
@@ -31,7 +30,7 @@ import { AValiderCarte } from "@/components/da/a-valider";
 import { useGrille } from "@/components/da/grille-audit";
 import { noteDe, premiersGestes } from "@/lib/audit/grille";
 
-const CheminCarte = dynamic(() => import("@/components/da/chemin-carte").then((m) => m.CheminCarte), { ssr: false });
+const SommaireCarte = dynamic(() => import("@/components/da/sommaire-carte").then((m) => m.SommaireCarte), { ssr: false });
 
 /**
  * L'accueil des cinq onglets (26 novembre 2026, décision de Samuel), dans
@@ -53,12 +52,9 @@ export function AccueilQuatre() {
   const argent = estOuverte(useBriques().etat.argent);
   const vide = pret && chevaux + clients === 0;
 
-  // L'accompagnement : le chemin choisi, ou la question tant que l'écurie est vide. Un seul départ à la fois.
+  // Ton écurie, de A à Z (15 décembre 2026) : le sommaire en haut, un seul départ. Il remplace « Par quoi veux-tu commencer ? ».
   const chemin = useSettingsStore((s) => s.chemin);
-  const neuve = useEcurieVide();
-  const vuGuide = useVuDuGuide();
-  const question = neuve && argent && !estMembre() && !!vuGuide.visite;
-  const guide = argent && !estMembre() && !chemin?.ferme && (!!chemin?.but || question);
+  const guide = !estMembre() && !chemin?.ferme;
 
   const sansFiche = etat !== "inconnu" && etat !== "erreur" && (etat === "aucune" || !fiche || !etapes);
   // On ouvre sur le lieu et ceux qu'il abrite (30 novembre 2026), avant tout chiffre d'argent.
@@ -86,15 +82,15 @@ export function AccueilQuatre() {
           ) : chezToi ? (
             <p>{chezToi} chez toi.</p>
           ) : (
-            <p>On commence par tes chevaux.</p>
+            <p>Un pas à la fois.</p>
           )}
         </div>
       </div>
       {etat !== "inconnu" && etat !== "erreur" && (
         <>
           {fiche && <FicheCarte fiche={fiche} />}
-          {guide && <CheminCarte question={question} />}
-          {vide && <Rentabilite />}
+          {guide && <SommaireCarte argent={argent} />}
+          {vide && !guide && <Rentabilite />}
           {vide && argent && !guide && (
             <Moment image="accueil" titre="Bienvenue chez toi." href="/saisie/cheval" lien="Ajouter mon premier cheval">
               Ajoute tes chevaux pour commencer.
@@ -104,7 +100,7 @@ export function AccueilQuatre() {
           <MoisTenu />
           <MoisFini />
           <Recaps vide={vide} />
-          {sansFiche && !vide && trouver}
+          {sansFiche && !vide && !guide && trouver}
           <div className="voy-mot">
             <PhraseDuJour />
           </div>

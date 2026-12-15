@@ -8,6 +8,7 @@ import { useFeuille } from "@/components/bs/feuille";
 import { imgVoyage } from "@/components/da/voyage";
 import { Choix } from "@/components/da/guide-choix";
 import { noterVu, type But } from "@/lib/guide";
+import { QUATRE_PARTIES } from "@/lib/fonctions";
 import { VISITE } from "@/lib/guide-textes";
 import { placesAuPre, PIED } from "@/lib/voyage";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -94,7 +95,7 @@ export function Visite({ fin, auChoix = false, membre = false }: { fin: () => vo
         <h2 ref={titre} tabIndex={-1}>
           {dernier ? "C’est à toi." : e.titre}
         </h2>
-        <p aria-live="polite">{dernier ? "Par quoi veux-tu commencer ?" : joue && e.apres ? e.apres : e.texte}</p>
+        <p aria-live="polite">{dernier ? (QUATRE_PARTIES ? "Tes étapes t’attendent sur l’accueil, dans l’ordre." : "Par quoi veux-tu commencer ?") : joue && e.apres ? e.apres : e.texte}</p>
       </div>
       <div className="gd-scene" aria-hidden="true">
         <div className="gd-pays" ref={pays}>
@@ -111,7 +112,12 @@ export function Visite({ fin, auChoix = false, membre = false }: { fin: () => vo
         </div>
       </div>
       <div className="gd-bas">
-        {dernier ? (
+        {dernier && QUATRE_PARTIES ? (
+          <button type="button" className="gd-avancer" data-pret="" onClick={() => (fermer(), router.push("/accueil"))}>
+            Voir mes étapes
+            <Ic n="arrow" className="" />
+          </button>
+        ) : dernier ? (
           <div className="gd-choix">
             <Choix choisir={choisir} />
             <button type="button" className="gd-seul" onClick={fermer}>

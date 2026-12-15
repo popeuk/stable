@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Ic, eur } from "@/components/carnet/ui";
@@ -9,6 +10,8 @@ import { withBase } from "@/components/bs/ui";
 import { useVuDuGuide } from "@/components/da/guide";
 import { imgVoyage } from "@/components/da/voyage";
 import { estMembre, lireVu, noterVu, ouvrirVisite } from "@/lib/guide";
+import { QUATRE_PARTIES } from "@/lib/fonctions";
+import { useSettingsStore } from "@/stores/settings-store";
 import { lieuDuGuide, type Lieu } from "@/lib/guide-textes";
 import { monthBreakdown } from "@/lib/domain/ticket";
 import { currentPeriod } from "@/lib/utils/period";
@@ -130,6 +133,7 @@ function useChiffres(quoi: Lieu["chiffres"]): [string, string, string][] {
 function Explique({ l, fermer }: { l: Lieu; fermer: () => void }) {
   const chiffres = useChiffres(l.chiffres);
   const say = useUiStore((s) => s.say);
+  const router = useRouter();
   return (
     <div className="gd-explique">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -173,10 +177,14 @@ function Explique({ l, fermer }: { l: Lieu; fermer: () => void }) {
             type="button"
             onClick={() => {
               fermer();
-              ouvrirVisite(true);
+              if (QUATRE_PARTIES) {
+                // Le sommaire de l'accueil (sommaire-carte.tsx) : on le rouvre, il n'y a plus de choix à faire.
+                useSettingsStore.getState().setChemin({ ferme: false });
+                router.push("/accueil");
+              } else ouvrirVisite(true);
             }}
           >
-            Choisir par quoi commencer
+            {QUATRE_PARTIES ? "Revoir mes étapes" : "Choisir par quoi commencer"}
           </button>
         )}
         <ContactOuvrir
